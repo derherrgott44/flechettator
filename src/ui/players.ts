@@ -1,0 +1,19 @@
+/** Longueur maximale d'un nom de joueur. */
+export const MAX_NAME_LENGTH = 8;
+
+/**
+ * Prépare les noms saisis pour la partie : espaces de bord retirés, nom tronqué
+ * à 8 caractères, champ vide (ou fait d'espaces) remplacé par `J1`, `J2`…
+ * selon sa position.
+ */
+export function normalizeNames(raw: string[]): string[] {
+  return raw.map((name, i) => name.trim().slice(0, MAX_NAME_LENGTH) || `J${i + 1}`);
+}
+
+/** Renvoie une copie de `list` où l'élément d'indice `from` est déplacé à l'indice `to`. */
+export function moveItem<T>(list: T[], from: number, to: number): T[] {
+  const copy = [...list];
+  const [item] = copy.splice(from, 1);
+  copy.splice(to, 0, item);
+  return copy;
+}

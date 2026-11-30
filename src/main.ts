@@ -1,6 +1,3 @@
-import { fr } from './i18n/fr';
+import { navigate } from './ui/router';
 
-const app = document.querySelector<HTMLElement>('#app');
-if (app) {
-  app.textContent = fr.appName;
-}
+navigate('home');

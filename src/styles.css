@@ -29,3 +29,157 @@ body {
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
     env(safe-area-inset-left);
 }
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.75rem;
+}
+
+h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+.button {
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 1px solid #4a4d55;
+  border-radius: 8px;
+  background: #3a3d44;
+}
+
+.button:disabled {
+  opacity: 0.35;
+}
+
+.home {
+  min-height: 100vh;
+  justify-content: center;
+  text-align: center;
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.resume-game,
+.start-game {
+  background: var(--mark);
+  border-color: var(--mark);
+  font-weight: bold;
+}
+
+.notice {
+  margin: 0;
+  padding: 12px;
+  border-left: 4px solid var(--mark);
+  background: #34363d;
+  text-align: left;
+}
+
+.version {
+  opacity: 0.6;
+  font-size: 0.85rem;
+}
+
+.setup-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.player-count {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.player-count legend {
+  margin-bottom: 8px;
+  padding: 0;
+}
+
+.count-option {
+  flex: 1;
+}
+
+.count-option[aria-pressed='true'] {
+  background: var(--mark);
+  border-color: var(--mark);
+}
+
+.player-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.player-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.player-row.dragging {
+  opacity: 0.7;
+}
+
+.drag-handle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  min-height: 48px;
+  font-size: 1.5rem;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.player-name {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 1px solid #4a4d55;
+  border-radius: 8px;
+  background: #1f2025;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.recent-player {
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 1px solid #4a4d55;
+  border-radius: 24px;
+  background: #34363d;
+}
