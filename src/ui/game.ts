@@ -2,11 +2,14 @@ import { computeState, isDeadTarget, isMarkAllowed } from '../cricket/engine';
 import { TARGETS, type GameState, type Mark, type Target } from '../cricket/types';
 import { fr } from '../i18n/fr';
 import { keepScreenOn, releaseScreen, vibrate } from '../platform';
-import { loadGame, saveGame } from '../storage';
+import { clearGame, loadGame, saveGame } from '../storage';
+import { openDialog } from './dialog';
 import { fitText } from './fit';
 import { navigate } from './router';
 
 const BULL: Target = 25;
+/** Délai minimal entre l'armement et la confirmation de l'abandon (ms). */
+const ABANDON_CONFIRM_DELAY_MS = 300;
 
 /** Symbole d'une case selon le nombre de marques : `/`, `✕`, puis `⊗` à partir de 3. */
 export function symbolFor(marks: number): '' | '/' | '✕' | '⊗' {
@@ -41,7 +44,7 @@ export function onVictory(cb: VictoryCallback | null): void {
 
 /**
  * Écran de partie : grille des numéros (20 → 15 puis B) avec une colonne par
- * joueur et la ligne des scores en haut, boutons « Annuler » et « Quitter ».
+ * joueur et la ligne des scores en haut, boutons « Corriger » et « Quitter ».
  *
  * L'état est toujours recalculé depuis le journal sauvegardé. La grille est
  * construite une seule fois puis mise à jour sur place à chaque marque pour
@@ -171,16 +174,12 @@ export function render(root: HTMLElement): void {
 
   const actions = document.createElement('div');
   actions.className = 'game-actions';
-  const undo = button(fr.undo, 'button undo');
+  const undo = button(fr.correct, 'button undo');
   undo.id = 'undo';
   undo.addEventListener('click', undoLast);
   const quit = button(fr.quit, 'button quit');
   quit.id = 'quit';
-  quit.addEventListener('click', () => {
-    if (!confirm(fr.quitConfirm)) return;
-    releaseScreen();
-    navigate('home');
-  });
+  quit.addEventListener('click', confirmQuit);
   actions.append(undo, quit);
 
   screen.append(table, actions);
@@ -192,6 +191,52 @@ export function render(root: HTMLElement): void {
   update(state);
   void keepScreenOn();
   if (state.winner !== null) victoryCallback?.(state, context);
+}
+
+/**
+ * Fenêtre « Quitter » : continuer (ou Échap, ou toucher le fond), quitter en
+ * gardant la partie pour la reprendre depuis l'accueil, ou l'abandonner.
+ * L'abandon demande un second toucher (le libellé devient « Confirmer
+ * l'abandon ? ») puis efface la sauvegarde : l'accueil ne propose plus de
+ * reprise. Chaque ouverture repart d'un abandon non armé.
+ */
+function confirmQuit(): void {
+  /** Instant où l'abandon a été armé (0 = non armé). */
+  let abandonArmedAt = 0;
+  const close = openDialog({
+    title: fr.quitTitle,
+    message: fr.quitMessage,
+    actions: [
+      { label: fr.keepPlaying, kind: 'primary', id: 'keep-playing', onSelect: () => close() },
+      {
+        label: fr.quitForLater,
+        id: 'quit-for-later',
+        onSelect: () => {
+          close();
+          releaseScreen();
+          navigate('home');
+        },
+      },
+      {
+        label: fr.abandonGame,
+        kind: 'danger',
+        id: 'abandon-game',
+        onSelect: (button) => {
+          if (abandonArmedAt === 0) {
+            abandonArmedAt = Date.now();
+            button.textContent = fr.abandonConfirm;
+            return;
+          }
+          // Un double-toucher involontaire ne doit pas armer et confirmer d'un coup.
+          if (Date.now() - abandonArmedAt < ABANDON_CONFIRM_DELAY_MS) return;
+          close();
+          releaseScreen();
+          clearGame();
+          navigate('home');
+        },
+      },
+    ],
+  });
 }
 
 function setText(el: HTMLElement, text: string): void {

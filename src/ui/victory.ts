@@ -9,8 +9,8 @@ import { navigate } from './router';
  * Écran de victoire, en surimpression de l'écran de partie : nom du gagnant,
  * scores finaux et trois choix.
  *
- * - « Annuler » retire la marque gagnante et referme l'écran : la partie
- *   reprend (l'écran de partie ne prévient pas de nouveau après une annulation)
+ * - « Corriger » retire la marque gagnante et referme l'écran : la partie
+ *   reprend (l'écran de partie ne prévient pas de nouveau après une correction)
  *   et l'écran est de nouveau maintenu allumé.
  * - « Rejouer » repart des mêmes joueurs avec un journal vide.
  * - « Nouvelle partie » efface la sauvegarde et ouvre la préparation.
@@ -59,7 +59,7 @@ export function showVictory(state: GameState, { screen, players, undo }: Victory
   const actions = document.createElement('div');
   actions.className = 'actions';
   actions.append(
-    actionButton(fr.undo, 'victory-undo', 'button', () => {
+    actionButton(fr.correct, 'victory-undo', 'button', () => {
       overlay.remove();
       undo();
       void keepScreenOn();

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { Mark } from '../src/cricket/types';
 import {
   clearGame,
+  forgetPlayer,
   loadGame,
   loadRecentPlayers,
   rememberPlayers,
@@ -93,5 +94,24 @@ describe('joueurs récents', () => {
   it('conserve au plus 10 noms', () => {
     rememberPlayers(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L']);
     expect(loadRecentPlayers()).toHaveLength(10);
+  });
+
+  it('oublie un joueur quelle que soit la casse, sans toucher aux autres ni à la partie', () => {
+    rememberPlayers(['Léa', 'Tom', 'Max']);
+    saveGame({ players: ['Tom', 'Léa'], log: [{ player: 0, target: 20 }] });
+    forgetPlayer('tom');
+    expect(loadRecentPlayers()).toEqual(['Léa', 'Max']);
+    expect(loadGame()).toEqual({
+      status: 'ok',
+      game: { v: 1, players: ['Tom', 'Léa'], log: [{ player: 0, target: 20 }] },
+    });
+  });
+
+  it('ne fait rien quand le joueur à oublier est inconnu ou la liste vide', () => {
+    forgetPlayer('Léa');
+    expect(loadRecentPlayers()).toEqual([]);
+    rememberPlayers(['Léa']);
+    forgetPlayer('Zoé');
+    expect(loadRecentPlayers()).toEqual(['Léa']);
   });
 });

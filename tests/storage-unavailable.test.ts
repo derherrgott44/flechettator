@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { loadGame, loadRecentPlayers } from '../src/storage';
+import { forgetPlayer, loadGame, loadRecentPlayers, rememberPlayers } from '../src/storage';
 import { currentScreen, navigate } from '../src/ui/router';
 import { startGame } from '../src/ui/setup';
 
@@ -56,6 +56,13 @@ describe('stockage inaccessible (SecurityError)', () => {
     // La partie reste reprenable tant que la page est ouverte.
     navigate('game');
     expect(cell(0, 20).textContent).toBe('/');
+  });
+
+  it('oublie un joueur récent sans erreur, le temps de la session', () => {
+    rememberPlayers(['Zoé', 'Max']);
+    expect(() => forgetPlayer('zoé')).not.toThrow();
+    expect(loadRecentPlayers()).not.toContain('Zoé');
+    expect(loadRecentPlayers()).toContain('Max');
   });
 });
 

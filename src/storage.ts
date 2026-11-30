@@ -133,3 +133,17 @@ export function rememberPlayers(names: string[]): void {
   }
   writeItem(RECENT_PLAYERS_KEY, JSON.stringify(merged.slice(0, MAX_RECENT_PLAYERS)));
 }
+
+/**
+ * Retire `name` des joueurs récents, quelle que soit la casse (« tom » retire
+ * « Tom »). Sans effet si le nom n'y figure pas. Ne touche pas à la partie
+ * sauvegardée. En cas d'échec de `localStorage`, la liste réduite est gardée
+ * en mémoire le temps de la session, comme pour {@link rememberPlayers}.
+ */
+export function forgetPlayer(name: string): void {
+  const key = name.toLowerCase();
+  const recent = loadRecentPlayers();
+  const kept = recent.filter((player) => player.toLowerCase() !== key);
+  if (kept.length === recent.length) return;
+  writeItem(RECENT_PLAYERS_KEY, JSON.stringify(kept));
+}

@@ -122,15 +122,115 @@ describe('écran de partie', () => {
     expect(currentScreen()).toBe('home');
   });
 
-  it('quitte après confirmation en gardant la partie', () => {
+  it('libelle « Corriger » le bouton qui retire la dernière marque', () => {
     startTwoPlayers();
-    tap(0, 20);
-    vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
-    app.querySelector<HTMLButtonElement>('#quit')!.click();
-    expect(currentScreen()).toBe('game');
-    app.querySelector<HTMLButtonElement>('#quit')!.click();
-    expect(currentScreen()).toBe('home');
-    expect(savedLog()).toEqual([{ player: 0, target: 20 }]);
+    expect(app.querySelector('#undo')?.textContent).toBe('Corriger');
+  });
+
+  describe('fenêtre « Quitter »', () => {
+    function dialog(): HTMLElement | null {
+      return document.querySelector<HTMLElement>('.dialog');
+    }
+
+    function dialogButtons(): HTMLButtonElement[] {
+      return [...(dialog()?.querySelectorAll('button') ?? [])];
+    }
+
+    /** Ouvre la fenêtre « Quitter » d'une partie Léa/Tom où Léa a marqué un 20. */
+    function openQuit(): void {
+      startTwoPlayers();
+      tap(0, 20);
+      app.querySelector<HTMLButtonElement>('#quit')!.click();
+    }
+
+    it('s’ouvre au style de l’application, sans boîte native', () => {
+      const confirm = vi.spyOn(window, 'confirm');
+      openQuit();
+      expect(confirm).not.toHaveBeenCalled();
+      expect(dialog()?.getAttribute('role')).toBe('dialog');
+      expect(dialog()?.textContent).toContain('Quitter la partie ?');
+      expect(dialog()?.textContent).toContain(
+        'Elle est sauvegardée : vous pourrez la reprendre depuis l’accueil.',
+      );
+      expect(dialogButtons().map((b) => b.textContent)).toEqual([
+        'Continuer à jouer',
+        'Quitter et reprendre plus tard',
+        'Abandonner la partie',
+      ]);
+      expect(document.activeElement).toBe(dialogButtons()[0]);
+      expect(dialogButtons()[2].classList.contains('danger')).toBe(true);
+    });
+
+    it('« Continuer à jouer » ferme la fenêtre et laisse la partie en l’état', () => {
+      openQuit();
+      dialogButtons()[0].click();
+      expect(dialog()).toBeNull();
+      expect(currentScreen()).toBe('game');
+      expect(savedLog()).toEqual([{ player: 0, target: 20 }]);
+    });
+
+    it('Échap ou un toucher sur le fond valent « Continuer à jouer »', () => {
+      openQuit();
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      expect(dialog()).toBeNull();
+      app.querySelector<HTMLButtonElement>('#quit')!.click();
+      dialog()!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      dialog()!.click();
+      expect(dialog()).toBeNull();
+      expect(currentScreen()).toBe('game');
+    });
+
+    it('« Quitter et reprendre plus tard » revient à l’accueil en gardant la partie', () => {
+      openQuit();
+      dialogButtons()[1].click();
+      expect(dialog()).toBeNull();
+      expect(currentScreen()).toBe('home');
+      expect(savedLog()).toEqual([{ player: 0, target: 20 }]);
+      expect(app.querySelector('.resume-game')).not.toBeNull();
+    });
+
+    it('« Abandonner la partie » ignore un double-toucher trop rapide', () => {
+      vi.useFakeTimers();
+      try {
+        openQuit();
+        const abandon = dialogButtons()[2];
+        abandon.click();
+        vi.advanceTimersByTime(100);
+        abandon.click();
+        expect(currentScreen()).toBe('game');
+        expect(savedLog()).toHaveLength(1);
+        vi.advanceTimersByTime(300);
+        abandon.click();
+        expect(currentScreen()).toBe('home');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('« Abandonner la partie » demande un second toucher puis efface la partie', () => {
+      vi.useFakeTimers();
+      openQuit();
+      const abandon = dialogButtons()[2];
+      abandon.click();
+      expect(abandon.textContent).toBe('Confirmer l’abandon ?');
+      expect(currentScreen()).toBe('game');
+      expect(savedLog()).toHaveLength(1);
+      vi.advanceTimersByTime(400);
+      abandon.click();
+      vi.useRealTimers();
+      expect(dialog()).toBeNull();
+      expect(currentScreen()).toBe('home');
+      expect(loadGame()).toEqual({ status: 'none' });
+      expect(app.querySelector('.resume-game')).toBeNull();
+    });
+
+    it('repart de « Abandonner la partie » à chaque ouverture', () => {
+      openQuit();
+      dialogButtons()[2].click();
+      dialogButtons()[0].click();
+      app.querySelector<HTMLButtonElement>('#quit')!.click();
+      expect(dialogButtons()[2].textContent).toBe('Abandonner la partie');
+    });
   });
 
   it('prévient quand une marque donne la victoire et bloque ensuite la grille', () => {

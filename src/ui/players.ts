@@ -17,3 +17,18 @@ export function moveItem<T>(list: T[], from: number, to: number): T[] {
   copy.splice(to, 0, item);
   return copy;
 }
+
+/**
+ * Renvoie une copie de `list` mélangée uniformément (Fisher-Yates) : chaque
+ * ordre a la même probabilité. `random` renvoie un nombre de [0, 1[ comme
+ * `Math.random` (remplaçable pour les tests). La liste d'origine n'est pas
+ * modifiée.
+ */
+export function shuffle<T>(list: T[], random: () => number = Math.random): T[] {
+  const copy = [...list];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}

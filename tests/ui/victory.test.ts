@@ -80,10 +80,11 @@ describe('écran de victoire', () => {
     expect(overlay!.querySelectorAll('.final-score')).toHaveLength(2);
   });
 
-  it('« Annuler » retire la dernière marque, ferme l’écran et rend la grille jouable', () => {
+  it('« Corriger » retire la dernière marque, ferme l’écran et rend la grille jouable', () => {
     startAlmostWon();
     win();
     const before = savedGame().log.length;
+    expect(app.querySelector('#victory-undo')?.textContent).toBe('Corriger');
     click('#victory-undo');
     expect(app.querySelector('#victory')).toBeNull();
     expect(savedGame().log).toHaveLength(before - 1);
@@ -100,7 +101,7 @@ describe('écran de victoire', () => {
     expect(app.querySelectorAll('#victory')).toHaveLength(1);
   });
 
-  it('relâche le verrou d’écran à l’affichage et le reprend avec « Annuler »', async () => {
+  it('relâche le verrou d’écran à l’affichage et le reprend avec « Corriger »', async () => {
     const releases = fakeWakeLock();
     startAlmostWon();
     await flush();

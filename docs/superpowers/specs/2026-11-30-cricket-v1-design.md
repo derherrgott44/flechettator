@@ -42,7 +42,7 @@ Le modèle de référence est une application existante (capture fournie par le 
 - **Marque** : chaque toucher sur une case ajoute 1 marque au joueur sur ce numéro. Un double se saisit en 2 touchers, un triple en 3. Bull : l'anneau extérieur (25) = 1 marque, le centre (double bull, 50) = 2 marques, donc 2 touchers.
 - **Fermeture** : un numéro est fermé pour un joueur à 3 marques.
 - **Points** : chaque marque au-delà de la 3ᵉ rapporte la valeur du numéro (Bull = 25) au joueur, **à condition qu'au moins un adversaire n'ait pas encore fermé ce numéro**.
-- **Case inerte** *(choix assistant)* : quand un joueur a fermé un numéro et que tous ses adversaires l'ont aussi fermé, un toucher sur sa case ne fait rien (ni marque, ni vibration, rien d'enregistré). « Annuler » ne porte donc que sur des marques réellement comptées.
+- **Case inerte** *(choix assistant)* : quand un joueur a fermé un numéro et que tous ses adversaires l'ont aussi fermé, un toucher sur sa case ne fait rien (ni marque, ni vibration, rien d'enregistré). « Corriger » ne porte donc que sur des marques réellement comptées.
 - **Numéro mort** : quand tous les joueurs ont fermé un numéro, la ligne est grisée.
 - **Victoire** : un joueur gagne dès qu'il a fermé les 7 numéros **et** que son score est ≥ celui de chacun des autres joueurs. Vérifiée après chaque marque, pour le joueur qui vient de marquer *(choix assistant : à égalité, le premier à remplir la condition gagne)*. Un joueur qui a tout fermé mais est mené au score continue de marquer sur les numéros encore ouverts chez un adversaire ; la partie se termine quand un joueur remplit la condition. Pas de bouton « Terminer » : « Quitter » suffit *(choix assistant)*.
 - **Partie à 1 joueur** (entraînement) : pas d'adversaire, donc aucun point ; la partie se termine quand les 7 numéros sont fermés.
@@ -60,7 +60,9 @@ Le modèle de référence est une application existante (capture fournie par le 
 - Choix du nombre de joueurs : 1 à 4.
 - Un champ prénom par joueur, 15 caractères max ; vide → nom par défaut `J1`, `J2`…
 - **Joueurs récents** proposés en puces à toucher (stockés localement, les plus récents d'abord, ~10 max).
+- **Supprimer un joueur récent** *(évolution V1.1)* : appui long (~500 ms) sur une puce → fenêtre de confirmation « Supprimer {nom} des joueurs récents ? » avec **Garder** / **Supprimer**. L'appui long est annulé si le doigt se relève, quitte la puce ou bouge de plus de 10 px ; il ne remplit pas de champ et le menu contextuel natif est bloqué. « Supprimer » retire le nom de la liste stockée (sans tenir compte de la casse) ; les champs déjà remplis et la partie en cours ne sont pas touchés. Texte d'aide discret sous les puces : « Appui long pour supprimer un joueur ».
 - Ordre des joueurs modifiable par glisser-déposer (indicatif : l'application ne gère pas les tours), codé sans bibliothèque (Pointer Events), avec boutons ↑/↓ en complément pour l'accessibilité *(choix assistant)*.
+- **Ordre aléatoire** *(évolution V1.1)* : bouton « 🎲 Ordre aléatoire » qui mélange uniformément (Fisher-Yates) les noms des joueurs en jeu ; les champs au-delà du nombre choisi ne bougent pas. On joue dans l'ordre affiché (pas de numéro ni de pastille). Bouton inactif avec un seul joueur *(choix assistant)*. « Rejouer » garde l'ordre de la partie précédente.
 - Bouton **Commencer**.
 
 ### 5.3 Partie
@@ -75,7 +77,7 @@ Score    40      0      0     25
  16     ( )    ( )     ✕     ( )
  15     ( )     /     ( )    ( )
   B     ( )    ( )    ( )     ⊗
-[            ANNULER              ]
+[            CORRIGER             ]
 ```
 
 - Grille : numéros à gauche (20 en haut → 15, puis B), une colonne par joueur, scores en haut.
@@ -83,22 +85,26 @@ Score    40      0      0     25
 - Symboles : 1 marque `/`, 2 marques `✕`, 3 marques `⊗`. Au-delà, le symbole reste `⊗` et le score augmente.
 - **Saisie libre** : toucher n'importe quelle case ajoute une marque à ce joueur sur ce numéro. Pas de joueur actif.
 - **Retour immédiat** à chaque marque : clignotement de la case + vibration courte (`navigator.vibrate`).
-- **Annuler** : retire la dernière marque ajoutée, quel que soit le joueur ; illimité jusqu'au début de la partie.
+- **Corriger** (nommé « Annuler » en V1 ; renommé en *évolution V1.1*, comportement inchangé) : retire la dernière marque ajoutée, quel que soit le joueur ; illimité jusqu'au début de la partie.
 - Zones tactiles ≥ 48 × 48 px, en portrait.
 - **Écran maintenu allumé** pendant la partie (Wake Lock API), relâché en dehors ; ré-acquis automatiquement au retour de l'application au premier plan (`visibilitychange`). Si l'API est indisponible ou refusée, la partie continue sans avertissement *(choix assistant)*.
 - Moyen de quitter la partie (menu ou bouton discret) avec confirmation ; la partie reste sauvegardée pour être reprise.
+- **Fenêtre « Quitter »** *(évolution V1.1, remplace la boîte native du navigateur)* : fenêtre au style de l'application, titre « Quitter la partie ? », texte « Elle est sauvegardée : vous pourrez la reprendre depuis l'accueil. », trois boutons pleine largeur empilés :
+  - **Continuer à jouer** (bouton principal, focus à l'ouverture) : ferme la fenêtre ; Échap et un toucher sur le fond font de même ;
+  - **Quitter et reprendre plus tard** : retour à l'accueil, partie conservée (bouton « Reprendre ») ;
+  - **Abandonner la partie** (rouge, en bas) : 1er toucher → le libellé devient « Confirmer l'abandon ? » ; 2e toucher → la sauvegarde est effacée et l'accueil ne propose plus de reprise.
 
 ### 5.4 Victoire
 - Annonce du gagnant et des scores finaux, en surimpression du tableau.
-- **Annuler** (si la dernière marque était une erreur → retour à la partie).
+- **Corriger** (si la dernière marque était une erreur → retour à la partie ; nommé « Annuler » en V1, renommé en *évolution V1.1*).
 - **Rejouer avec les mêmes joueurs**.
 - **Nouvelle partie** (retour à la préparation).
 - Une partie terminée n'est pas conservée (pas d'historique).
 
 ## 6. Persistance
 
-- **Partie en cours** : stockée sous forme de **journal des marques** (joueur, numéro, dans l'ordre) d'où l'on recalcule marques, points et victoire ; « Annuler » retire la dernière entrée *(choix assistant)*. Sauvegardée automatiquement après chaque marque ou annulation ; restaurée au relancement (bouton « Reprendre »).
-- **Fin de partie** : la sauvegarde est conservée tant que l'écran de victoire est affiché (« Reprendre » rouvre cet écran, d'où « Annuler » reste possible) ; elle est effacée après « Rejouer » ou « Nouvelle partie » *(choix assistant)*.
+- **Partie en cours** : stockée sous forme de **journal des marques** (joueur, numéro, dans l'ordre) d'où l'on recalcule marques, points et victoire ; « Corriger » retire la dernière entrée *(choix assistant)*. Sauvegardée automatiquement après chaque marque ou annulation ; restaurée au relancement (bouton « Reprendre »).
+- **Fin de partie** : la sauvegarde est conservée tant que l'écran de victoire est affiché (« Reprendre » rouvre cet écran, d'où « Corriger » reste possible) ; elle est effacée après « Rejouer » ou « Nouvelle partie » *(choix assistant)*.
 - **Version du format** : les données stockées portent un numéro de version. Une partie sauvegardée dans un format incompatible après une mise à jour est abandonnée avec un message, sans migration en V1 *(choix assistant)*.
 - **Joueurs récents** : liste de prénoms.
 - Rien d'autre n'est stocké.
