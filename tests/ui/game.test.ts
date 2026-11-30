@@ -127,6 +127,143 @@ describe('écran de partie', () => {
     expect(app.querySelector('#undo')?.textContent).toBe('Corriger');
   });
 
+  describe('« Corriger » et « Rétablir » (évolution V1.2)', () => {
+    function redo(): HTMLButtonElement {
+      return app.querySelector<HTMLButtonElement>('#redo')!;
+    }
+
+    function undo(): void {
+      app.querySelector<HTMLButtonElement>('#undo')!.click();
+    }
+
+    afterEach(() => {
+      delete (navigator as { vibrate?: unknown }).vibrate;
+    });
+
+    function mockVibrate() {
+      const vibrate = vi.fn();
+      Object.defineProperty(navigator, 'vibrate', { value: vibrate, configurable: true });
+      return vibrate;
+    }
+
+    it('« Corriger » vibre et fait clignoter la case de la marque retirée', () => {
+      const vibrate = mockVibrate();
+      startTwoPlayers();
+      tap(1, 25);
+      tap(0, 20);
+      vibrate.mockClear();
+      undo();
+      expect(vibrate).toHaveBeenCalledTimes(1);
+      expect(cell(0, 20).classList.contains('flash-b')).toBe(true);
+      undo();
+      expect(vibrate).toHaveBeenCalledTimes(2);
+      expect(cell(1, 25).classList.contains('flash-b')).toBe(true);
+    });
+
+    it('« Corriger » sur un journal vide ne vibre ni ne clignote', () => {
+      const vibrate = mockVibrate();
+      startTwoPlayers();
+      undo();
+      expect(vibrate).not.toHaveBeenCalled();
+      expect(app.querySelector('.flash-a, .flash-b')).toBeNull();
+      expect(redo().disabled).toBe(true);
+    });
+
+    it('« Corriger » est désactivé tant qu’il n’y a aucune marque à retirer', () => {
+      startTwoPlayers();
+      const correct = app.querySelector<HTMLButtonElement>('#undo')!;
+      expect(correct.disabled).toBe(true);
+      tap(0, 20);
+      expect(correct.disabled).toBe(false);
+      undo();
+      expect(correct.disabled).toBe(true);
+      redo().click();
+      expect(correct.disabled).toBe(false);
+    });
+
+    it('« Rétablir » est placé entre « Corriger » et « Quitter », désactivé au départ', () => {
+      startTwoPlayers();
+      const ids = [...app.querySelectorAll('.game-actions button')].map((b) => b.id);
+      expect(ids).toEqual(['undo', 'redo', 'quit']);
+      expect(redo().textContent).toBe('Rétablir');
+      expect(redo().disabled).toBe(true);
+    });
+
+    it('corriger deux fois puis rétablir deux fois restaure le journal dans l’ordre', () => {
+      startTwoPlayers();
+      tap(0, 20);
+      tap(1, 19);
+      tap(0, 25);
+      undo();
+      undo();
+      expect(savedLog()).toEqual([{ player: 0, target: 20 }]);
+      expect(redo().disabled).toBe(false);
+      redo().click();
+      expect(savedLog()).toEqual([
+        { player: 0, target: 20 },
+        { player: 1, target: 19 },
+      ]);
+      expect(cell(1, 19).textContent).toBe('/');
+      expect(redo().disabled).toBe(false);
+      redo().click();
+      expect(savedLog()).toEqual([
+        { player: 0, target: 20 },
+        { player: 1, target: 19 },
+        { player: 0, target: 25 },
+      ]);
+      expect(cell(0, 25).textContent).toBe('/');
+      expect(redo().disabled).toBe(true);
+    });
+
+    it('« Rétablir » vibre et fait clignoter la case rétablie', () => {
+      const vibrate = mockVibrate();
+      startTwoPlayers();
+      tap(1, 18);
+      tap(0, 20);
+      undo();
+      vibrate.mockClear();
+      redo().click();
+      expect(vibrate).toHaveBeenCalledTimes(1);
+      expect(cell(0, 20).classList.contains('flash-a')).toBe(true);
+    });
+
+    it('une nouvelle marque vide la pile de rétablissement', () => {
+      startTwoPlayers();
+      tap(0, 20);
+      tap(0, 19);
+      undo();
+      expect(redo().disabled).toBe(false);
+      tap(1, 18);
+      expect(redo().disabled).toBe(true);
+      redo().click();
+      expect(savedLog()).toEqual([
+        { player: 0, target: 20 },
+        { player: 1, target: 18 },
+      ]);
+    });
+
+    it('la pile n’est pas sauvegardée : réafficher l’écran désactive « Rétablir »', () => {
+      startTwoPlayers();
+      tap(0, 20);
+      undo();
+      expect(redo().disabled).toBe(false);
+      navigate('game');
+      expect(redo().disabled).toBe(true);
+      redo().click();
+      expect(savedLog()).toEqual([]);
+    });
+
+    it('affiche un picto SVG décoratif devant « Corriger » et « Rétablir »', () => {
+      startTwoPlayers();
+      for (const id of ['#undo', '#redo']) {
+        const svg = app.querySelector(`${id} svg`);
+        expect(svg).not.toBeNull();
+        expect(svg!.getAttribute('aria-hidden')).toBe('true');
+        expect(app.querySelector(id)!.firstChild).toBe(svg);
+      }
+    });
+  });
+
   describe('fenêtre « Quitter »', () => {
     function dialog(): HTMLElement | null {
       return document.querySelector<HTMLElement>('.dialog');

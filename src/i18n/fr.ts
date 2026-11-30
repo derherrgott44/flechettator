@@ -22,6 +22,7 @@ export const fr = {
   score: 'Score',
   bull: 'B',
   correct: 'Corriger',
+  redo: 'Rétablir',
   quit: 'Quitter',
   quitTitle: 'Quitter la partie ?',
   quitMessage: 'Elle est sauvegardée : vous pourrez la reprendre depuis l’accueil.',

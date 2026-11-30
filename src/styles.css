@@ -293,14 +293,28 @@ input {
   }
 }
 
+/* « Corriger », « Rétablir », « Quitter » sur une ligne, même à 360 px de large. */
 .game-actions {
   display: flex;
-  gap: 12px;
+  gap: 8px;
+}
+
+.game-actions .button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 4px;
+  white-space: nowrap;
 }
 
 .undo {
-  flex: 1;
   font-weight: bold;
+}
+
+/* Picto décoratif devant le texte d'un bouton (couleur du texte). */
+.button > .icon {
+  flex-shrink: 0;
+  margin-right: 4px;
+  vertical-align: -4px;
 }
 
 .quit {

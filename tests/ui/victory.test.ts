@@ -151,6 +151,60 @@ describe('écran de victoire', () => {
     expect(currentScreen()).toBe('setup');
   });
 
+  it('« Corriger » vibre et fait clignoter la case de la marque gagnante (évolution V1.2)', () => {
+    const vibrate = vi.fn();
+    Object.defineProperty(navigator, 'vibrate', { value: vibrate, configurable: true });
+    try {
+      startAlmostWon();
+      win();
+      vibrate.mockClear();
+      click('#victory-undo');
+      expect(vibrate).toHaveBeenCalledTimes(1);
+      expect(
+        app.querySelector('button.cell[data-player="0"][data-target="25"]')!.classList.contains('flash-b'),
+      ).toBe(true);
+    } finally {
+      delete (navigator as { vibrate?: unknown }).vibrate;
+    }
+  });
+
+  it('« Rétablir » après « Corriger » depuis la victoire rouvre l’écran de victoire', () => {
+    startAlmostWon();
+    win();
+    const won = savedGame().log;
+    click('#victory-undo');
+    const redo = app.querySelector<HTMLButtonElement>('#redo')!;
+    expect(redo.disabled).toBe(false);
+    redo.click();
+    expect(savedGame().log).toEqual(won);
+    expect(app.querySelectorAll('#victory')).toHaveLength(1);
+    expect(app.querySelector('#victory .winner-name')?.textContent).toBe('Léa');
+    expect(redo.disabled).toBe(true);
+  });
+
+  it('« Rétablir » de la marque gagnante corrigée sur l’écran de partie déclenche la victoire', () => {
+    startAlmostWon();
+    win();
+    click('#victory-undo');
+    win();
+    click('#victory-undo');
+    click('#undo');
+    expect(app.querySelector('#victory')).toBeNull();
+    click('#redo');
+    expect(app.querySelector('#victory')).toBeNull();
+    click('#redo');
+    expect(app.querySelectorAll('#victory')).toHaveLength(1);
+  });
+
+  it('affiche un picto SVG décoratif devant « Corriger »', () => {
+    startAlmostWon();
+    win();
+    const svg = app.querySelector('#victory-undo svg');
+    expect(svg?.getAttribute('aria-hidden')).toBe('true');
+    expect(app.querySelector('#victory-undo')!.firstChild).toBe(svg);
+    expect(app.querySelector('#victory-undo')?.textContent).toBe('Corriger');
+  });
+
   it('se réaffiche à la reprise d’une partie gagnée sauvegardée', () => {
     saveGame({ players: ['Léa', 'Tom'], log: [...ALMOST_WON, { player: 0, target: 25 }] });
     navigate('game');

@@ -77,7 +77,7 @@ Score    40      0      0     25
  16     ( )    ( )     ✕     ( )
  15     ( )     /     ( )    ( )
   B     ( )    ( )    ( )     ⊗
-[            CORRIGER             ]
+[↶ CORRIGER] [↷ RÉTABLIR] [QUITTER]
 ```
 
 - Grille : numéros à gauche (20 en haut → 15, puis B), une colonne par joueur, scores en haut.
@@ -86,6 +86,12 @@ Score    40      0      0     25
 - **Saisie libre** : toucher n'importe quelle case ajoute une marque à ce joueur sur ce numéro. Pas de joueur actif.
 - **Retour immédiat** à chaque marque : clignotement de la case + vibration courte (`navigator.vibrate`).
 - **Corriger** (nommé « Annuler » en V1 ; renommé en *évolution V1.1*, comportement inchangé) : retire la dernière marque ajoutée, quel que soit le joueur ; illimité jusqu'au début de la partie.
+  - *Évolution V1.2* : quand une marque est effectivement retirée, même retour qu'une marque (vibration courte + clignotement de la case du joueur/numéro concerné). Journal vide : le bouton est désactivé (grisé).
+- **Rétablir** *(évolution V1.2)*, bouton entre « Corriger » et « Quitter » : chaque correction empile la marque retirée ; « Rétablir » la remet au journal (dernière corrigée d'abord, comme un annuler/rétablir classique), sauvegarde, met la grille à jour, vibre et fait clignoter la case. Rétablir la marque gagnante redéclenche la victoire.
+  - Toute nouvelle marque saisie vide la pile ; bouton désactivé (grisé) quand la pile est vide.
+  - Pile en mémoire seulement, non sauvegardée : relancer l'application ou rouvrir l'écran de partie repart d'une pile vide.
+  - Une correction faite depuis l'écran de victoire est aussi empilée : « Rétablir » est ensuite disponible sur l'écran de partie.
+- **Pictos** *(évolution V1.2)* : « Corriger » et « Rétablir » portent un picto ↶ / ↷ (SVG décoratif, couleur du texte, ~20 px) à gauche du texte, qui reste le nom accessible. « Corriger », « Rétablir » et « Quitter » tiennent sur une seule ligne à 360 px de large.
 - Zones tactiles ≥ 48 × 48 px, en portrait.
 - **Écran maintenu allumé** pendant la partie (Wake Lock API), relâché en dehors ; ré-acquis automatiquement au retour de l'application au premier plan (`visibilitychange`). Si l'API est indisponible ou refusée, la partie continue sans avertissement *(choix assistant)*.
 - Moyen de quitter la partie (menu ou bouton discret) avec confirmation ; la partie reste sauvegardée pour être reprise.
@@ -96,7 +102,7 @@ Score    40      0      0     25
 
 ### 5.4 Victoire
 - Annonce du gagnant et des scores finaux, en surimpression du tableau.
-- **Corriger** (si la dernière marque était une erreur → retour à la partie ; nommé « Annuler » en V1, renommé en *évolution V1.1*).
+- **Corriger** (si la dernière marque était une erreur → retour à la partie ; nommé « Annuler » en V1, renommé en *évolution V1.1*). *Évolution V1.2* : picto ↶, vibration + clignotement de la case corrigée, et la marque peut être rétablie depuis l'écran de partie (« Rétablir » rouvre alors l'écran de victoire).
 - **Rejouer avec les mêmes joueurs**.
 - **Nouvelle partie** (retour à la préparation).
 - Une partie terminée n'est pas conservée (pas d'historique).

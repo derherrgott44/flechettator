@@ -5,6 +5,7 @@ import { keepScreenOn, releaseScreen, vibrate } from '../platform';
 import { clearGame, loadGame, saveGame } from '../storage';
 import { openDialog } from './dialog';
 import { fitText } from './fit';
+import { icon } from './icons';
 import { navigate } from './router';
 
 const BULL: Target = 25;
@@ -25,7 +26,10 @@ export interface VictoryContext {
   screen: HTMLElement;
   /** Noms des joueurs, dans l'ordre des colonnes. */
   players: string[];
-  /** Retire la dernière marque (sauvegarde et grille mises à jour). */
+  /**
+   * Retire la dernière marque (sauvegarde et grille mises à jour, vibration et
+   * clignotement de sa case) et la rend disponible pour « Rétablir ».
+   */
   undo: () => void;
 }
 
@@ -44,12 +48,17 @@ export function onVictory(cb: VictoryCallback | null): void {
 
 /**
  * Écran de partie : grille des numéros (20 → 15 puis B) avec une colonne par
- * joueur et la ligne des scores en haut, boutons « Corriger » et « Quitter ».
+ * joueur et la ligne des scores en haut, boutons « Corriger », « Rétablir »
+ * et « Quitter ».
  *
  * L'état est toujours recalculé depuis le journal sauvegardé. La grille est
  * construite une seule fois puis mise à jour sur place à chaque marque pour
  * que la marque s'affiche sans délai. Sans partie sauvegardée valide, retour
  * à l'accueil.
+ *
+ * Les marques corrigées sont empilées pour « Rétablir » (évolution V1.2). Cette
+ * pile vit seulement le temps de l'écran : elle n'est pas sauvegardée, donc
+ * réafficher l'écran (reprise, relance de l'application) repart d'une pile vide.
  */
 export function render(root: HTMLElement): void {
   const saved = loadGame();
@@ -59,6 +68,8 @@ export function render(root: HTMLElement): void {
   }
   const { players } = saved.game;
   const log: Mark[] = [...saved.game.log];
+  /** Marques corrigées, la dernière corrigée en fin de tableau. */
+  const redoStack: Mark[] = [];
 
   const screen = document.createElement('section');
   screen.className = 'screen game';
@@ -139,30 +150,71 @@ export function render(root: HTMLElement): void {
     }
   };
 
+  const cellOf = ({ player, target }: Mark): HTMLButtonElement => cells.get(target)![player];
+
+  /**
+   * « Corriger » n'est utilisable que s'il y a une marque à retirer, et
+   * « Rétablir » que s'il reste une marque corrigée.
+   */
+  const updateHistoryButtons = (): void => {
+    undo.disabled = log.length === 0;
+    redo.disabled = redoStack.length === 0;
+  };
+
+  /**
+   * Ajoute une marque au journal, la sauvegarde et l'affiche avec clignotement
+   * et vibration ; prévient de la victoire si elle la donne. Commun au toucher
+   * d'une case et à « Rétablir ».
+   */
+  const addMark = (entry: Mark): void => {
+    log.push(entry);
+    saveGame({ players, log });
+    const state = computeState(players.length, log);
+    update(state);
+    updateHistoryButtons();
+    flash(cellOf(entry));
+    vibrate();
+    if (state.winner !== null) victoryCallback?.(state, context);
+  };
+
   /**
    * Toucher d'une case : ignoré si la case est inerte ou la partie terminée ;
-   * sinon la marque est journalisée, sauvegardée et affichée avec clignotement
-   * et vibration.
+   * sinon la marque est ajoutée. Une nouvelle marque rend les marques
+   * corrigées caduques : la pile de « Rétablir » est vidée.
    */
   const mark = (cell: HTMLButtonElement): void => {
     const player = Number(cell.dataset.player);
     const target = Number(cell.dataset.target) as Target;
     if (!isMarkAllowed(computeState(players.length, log), player, target)) return;
-    log.push({ player, target });
-    saveGame({ players, log });
-    const state = computeState(players.length, log);
-    update(state);
-    flash(cell);
-    vibrate();
-    if (state.winner !== null) victoryCallback?.(state, context);
+    redoStack.length = 0;
+    addMark({ player, target });
   };
 
-  /** Retire la dernière marque du journal ; sans effet sur une partie vierge. */
+  /**
+   * Retire la dernière marque du journal et l'empile pour « Rétablir », avec
+   * le même retour qu'une marque (clignotement de sa case et vibration).
+   * Sans effet sur une partie vierge.
+   */
   const undoLast = (): void => {
-    if (log.length === 0) return;
-    log.pop();
+    const removed = log.pop();
+    if (!removed) return;
+    redoStack.push(removed);
     saveGame({ players, log });
     update(computeState(players.length, log));
+    updateHistoryButtons();
+    flash(cellOf(removed));
+    vibrate();
+  };
+
+  /**
+   * Remet au journal la dernière marque corrigée, comme une marque saisie
+   * (rétablir la marque gagnante rouvre donc l'écran de victoire). Sans effet
+   * si aucune marque n'a été corrigée. Le journal n'ayant pas changé depuis la
+   * correction (toute nouvelle marque vide la pile), la marque reste permise.
+   */
+  const redoLast = (): void => {
+    const restored = redoStack.pop();
+    if (restored) addMark(restored);
   };
 
   const context: VictoryContext = { screen, players, undo: undoLast };
@@ -176,11 +228,17 @@ export function render(root: HTMLElement): void {
   actions.className = 'game-actions';
   const undo = button(fr.correct, 'button undo');
   undo.id = 'undo';
+  undo.prepend(icon('undo'));
   undo.addEventListener('click', undoLast);
+  const redo = button(fr.redo, 'button redo');
+  redo.id = 'redo';
+  redo.prepend(icon('redo'));
+  redo.addEventListener('click', redoLast);
+  updateHistoryButtons();
   const quit = button(fr.quit, 'button quit');
   quit.id = 'quit';
   quit.addEventListener('click', confirmQuit);
-  actions.append(undo, quit);
+  actions.append(undo, redo, quit);
 
   screen.append(table, actions);
   root.append(screen);

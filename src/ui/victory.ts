@@ -3,6 +3,7 @@ import { fr } from '../i18n/fr';
 import { keepScreenOn, releaseScreen } from '../platform';
 import { clearGame, saveGame } from '../storage';
 import type { VictoryContext } from './game';
+import { icon } from './icons';
 import { navigate } from './router';
 
 /**
@@ -11,7 +12,9 @@ import { navigate } from './router';
  *
  * - « Corriger » retire la marque gagnante et referme l'écran : la partie
  *   reprend (l'écran de partie ne prévient pas de nouveau après une correction)
- *   et l'écran est de nouveau maintenu allumé.
+ *   et l'écran est de nouveau maintenu allumé. Comme sur l'écran de partie, la
+ *   case clignote, l'appareil vibre et la marque peut être rétablie
+ *   (« Rétablir » de l'écran de partie, qui rouvre alors cet écran).
  * - « Rejouer » repart des mêmes joueurs avec un journal vide.
  * - « Nouvelle partie » efface la sauvegarde et ouvre la préparation.
  *
@@ -58,12 +61,14 @@ export function showVictory(state: GameState, { screen, players, undo }: Victory
 
   const actions = document.createElement('div');
   actions.className = 'actions';
+  const correct = actionButton(fr.correct, 'victory-undo', 'button', () => {
+    overlay.remove();
+    undo();
+    void keepScreenOn();
+  });
+  correct.prepend(icon('undo'));
   actions.append(
-    actionButton(fr.correct, 'victory-undo', 'button', () => {
-      overlay.remove();
-      undo();
-      void keepScreenOn();
-    }),
+    correct,
     actionButton(fr.replay, 'replay', 'button replay', () => {
       releaseScreen();
       saveGame({ players, log: [] });
