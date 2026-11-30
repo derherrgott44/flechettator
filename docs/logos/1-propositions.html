@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Le Fléchettator — propositions de logo</title>
+<style>
+  body { margin: 0; padding: 24px; background: #1e1f24; color: #eee; font-family: system-ui, sans-serif; }
+  h1 { font-weight: 600; margin: 0 0 4px; }
+  p.lead { color: #aaa; margin: 0 0 24px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+  .card { background: #2b2d33; border-radius: 14px; padding: 18px; }
+  .card h2 { margin: 0 0 4px; font-size: 1.15rem; }
+  .card p { margin: 0 0 14px; color: #bbb; font-size: .9rem; line-height: 1.4; }
+  .big { width: 100%; max-width: 240px; display: block; margin: 0 auto 14px; }
+  .sizes { display: flex; align-items: center; justify-content: center; gap: 18px; }
+  .sizes figure { margin: 0; text-align: center; font-size: .75rem; color: #999; }
+  .round { border-radius: 50%; overflow: hidden; display: block; }
+  .phone { background: #6d7b8f; border-radius: 10px; padding: 8px 10px; display: inline-block; }
+  .label { font-size: .7rem; color: #fff; text-align: center; margin-top: 4px; }
+</style>
+</head>
+<body>
+<h1>Le Fléchettator : propositions de logo</h1>
+<p class="lead">Chaque logo est montré en grand, puis comme icône Android (ronde) et à 48 px, la taille réelle sur l'écran d'accueil.</p>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <!-- A : cible + fléchette plantée -->
+    <symbol id="logoA" viewBox="0 0 512 512">
+      <rect width="512" height="512" fill="#2b2d33"/>
+      <circle cx="256" cy="256" r="190" fill="#1b1c20"/>
+      <circle cx="256" cy="256" r="190" fill="none" stroke="#e0102a" stroke-width="22"/>
+      <circle cx="256" cy="256" r="128" fill="none" stroke="#f2f2f2" stroke-width="18"/>
+      <circle cx="256" cy="256" r="70" fill="none" stroke="#e0102a" stroke-width="18"/>
+      <circle cx="256" cy="256" r="26" fill="#e0102a"/>
+      <g transform="rotate(-45 256 256)">
+        <rect x="248" y="40" width="16" height="190" rx="4" fill="#f2f2f2"/>
+        <polygon points="256,256 246,228 266,228" fill="#cfcfcf"/>
+        <polygon points="256,40 214,0 256,70 298,0" fill="#e0102a"/>
+      </g>
+    </symbol>
+
+    <!-- B : marques de Cricket / ✕ ⊗ -->
+    <symbol id="logoB" viewBox="0 0 512 512">
+      <rect width="512" height="512" fill="#2b2d33"/>
+      <circle cx="256" cy="256" r="200" fill="#1b1c20" stroke="#3c3f47" stroke-width="8"/>
+      <g stroke="#e0102a" stroke-width="22" stroke-linecap="round" fill="none">
+        <line x1="120" y1="300" x2="168" y2="212"/>
+        <line x1="212" y1="212" x2="300" y2="300"/>
+        <line x1="300" y1="212" x2="212" y2="300"/>
+      </g>
+      <g stroke="#f2f2f2" stroke-width="18" stroke-linecap="round" fill="none">
+        <circle cx="372" cy="256" r="44"/>
+        <line x1="344" y1="228" x2="400" y2="284"/>
+        <line x1="400" y1="228" x2="344" y2="284"/>
+      </g>
+    </symbol>
+
+    <!-- C : F dont la barre est une fléchette -->
+    <symbol id="logoC" viewBox="0 0 512 512">
+      <rect width="512" height="512" fill="#2b2d33"/>
+      <circle cx="256" cy="256" r="196" fill="#e0102a"/>
+      <rect x="170" y="130" width="50" height="252" rx="8" fill="#f2f2f2"/>
+      <rect x="170" y="130" width="170" height="48" rx="8" fill="#f2f2f2"/>
+      <!-- barre centrale = fléchette -->
+      <rect x="200" y="238" width="150" height="20" rx="4" fill="#f2f2f2"/>
+      <polygon points="390,248 346,232 346,264" fill="#f2f2f2"/>
+      <polygon points="200,248 168,222 182,248 168,274" fill="#1b1c20"/>
+    </symbol>
+
+    <!-- D : écusson "Le F." façon badge de club -->
+    <symbol id="logoD" viewBox="0 0 512 512">
+      <rect width="512" height="512" fill="#2b2d33"/>
+      <path d="M256 70 L410 120 L400 300 Q380 400 256 450 Q132 400 112 300 L102 120 Z" fill="#1b1c20" stroke="#e0102a" stroke-width="16"/>
+      <circle cx="256" cy="230" r="82" fill="none" stroke="#f2f2f2" stroke-width="12"/>
+      <circle cx="256" cy="230" r="44" fill="none" stroke="#e0102a" stroke-width="12"/>
+      <circle cx="256" cy="230" r="14" fill="#e0102a"/>
+      <text x="256" y="378" text-anchor="middle" font-family="system-ui, sans-serif" font-weight="800" font-size="62" fill="#f2f2f2" letter-spacing="2">LE F.</text>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="grid" id="grid"></div>
+
+<script>
+  const logos = [
+    ['A', 'Cible et fléchette', 'Le plus lisible : on comprend tout de suite que c’est une appli de fléchettes. Reprend les couleurs de l’appli (rouge sur fond sombre). Mon choix pour une icône d’écran d’accueil.'],
+    ['B', 'Marques du Cricket', 'Les symboles / ✕ ⊗ du tableau de score. Clin d’œil aux joueurs de Cricket, mais moins parlant pour quelqu’un qui ne connaît pas le jeu, et à revoir quand d’autres jeux arriveront.'],
+    ['C', 'Le « F » fléchette', 'Monogramme : la barre du F est une fléchette. Fort et identifiable, très bon en petit. Plus « marque » que « jeu ».'],
+    ['D', 'Écusson de club', 'Esprit club de fléchettes / bar, avec « LE F. ». Du caractère en grand, mais le texte devient illisible à 48 px.'],
+  ];
+  const svg = (id, size, cls = '') =>
+    `<svg class="${cls}" width="${size}" height="${size}" viewBox="0 0 512 512"><use href="#logo${id}"/></svg>`;
+  document.getElementById('grid').innerHTML = logos.map(([id, title, desc]) => `
+    <div class="card">
+      <h2>${id}. ${title}</h2>
+      <p>${desc}</p>
+      ${svg(id, 240, 'big')}
+      <div class="sizes">
+        <figure><div class="phone">${svg(id, 64, 'round')}<div class="label">Le Fléchet…</div></div><figcaption>icône Android</figcaption></figure>
+        <figure>${svg(id, 48, 'round')}<figcaption>48 px</figcaption></figure>
+        <figure>${svg(id, 24)}<figcaption>onglet</figcaption></figure>
+      </div>
+    </div>`).join('');
+</script>
+</body>
+</html>

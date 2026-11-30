@@ -1,4 +1,4 @@
-# Fléchettator
+# Le Fléchettator
 
 Application web de fléchettes installable (PWA), jouable hors ligne.
 
@@ -12,7 +12,7 @@ https://derherrgott44.github.io/flechettator/
 
 1. Ouvrir l'adresse ci-dessus dans Chrome.
 2. Menu ⋮ → **Installer l'application** (ou **Ajouter à l'écran d'accueil**).
-3. Lancer Fléchettator depuis l'icône créée : l'application s'ouvre en plein écran et fonctionne ensuite sans connexion.
+3. Lancer Le Fléchettator depuis l'icône créée : l'application s'ouvre en plein écran et fonctionne ensuite sans connexion.
 
 Lorsqu'une nouvelle version est publiée, l'application propose de la charger.
 

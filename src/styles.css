@@ -74,6 +74,13 @@ input {
   text-align: center;
 }
 
+.home .logo {
+  display: block;
+  width: 160px;
+  height: 160px;
+  margin: 0 auto;
+}
+
 .actions {
   display: flex;
   flex-direction: column;
@@ -213,11 +220,18 @@ input {
 }
 
 .player-head {
-  font-size: 0.85rem;
   font-weight: normal;
   line-height: 1.15;
-  overflow-wrap: anywhere;
   vertical-align: bottom;
+}
+
+/* Nom sur une seule ligne : police réduite par fitText (16 → 11 px), puis « … ». */
+.player-head-label {
+  display: block;
+  overflow: hidden;
+  font-size: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .score-row td {

@@ -26,10 +26,10 @@ function type(input: HTMLInputElement, value: string): void {
 }
 
 describe('écran de préparation', () => {
-  it('propose 2 joueurs par défaut, 8 caractères max par nom', () => {
+  it('propose 2 joueurs par défaut, 15 caractères max par nom', () => {
     navigate('setup');
     expect(nameInputs()).toHaveLength(2);
-    expect(nameInputs().every((i) => i.maxLength === 8)).toBe(true);
+    expect(nameInputs().every((i) => i.maxLength === 15)).toBe(true);
   });
 
   it('prépare et lance une partie à 3 joueurs', () => {

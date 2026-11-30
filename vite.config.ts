@@ -14,8 +14,11 @@ export default defineConfig({
     VitePWA({
       // Mise à jour à la demande : l'application décide quand recharger (src/pwa.ts).
       registerType: 'prompt',
+      // Logo de l'accueil, à précacher pour l'affichage hors ligne.
+      includeAssets: ['icons/logo.svg'],
       manifest: {
-        name: 'Fléchettator',
+        name: 'Le Fléchettator',
+        // Nom sous l'icône : Android coupe au-delà d'environ 12 caractères.
         short_name: 'Fléchettator',
         lang: 'fr',
         display: 'standalone',

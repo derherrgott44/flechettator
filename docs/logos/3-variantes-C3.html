@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Le Fléchettator — variantes du logo C3</title>
+<style>
+  body { margin: 0; padding: 24px; background: #1e1f24; color: #eee; font-family: system-ui, sans-serif; }
+  h1 { font-weight: 600; margin: 0 0 4px; }
+  p.lead { color: #aaa; margin: 0 0 24px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 18px; }
+  .card { background: #2b2d33; border-radius: 14px; padding: 16px; }
+  .card h2 { margin: 0 0 4px; font-size: 1.05rem; }
+  .card p { margin: 0 0 12px; color: #bbb; font-size: .85rem; line-height: 1.4; min-height: 3.6em; }
+  .big { width: 100%; max-width: 200px; display: block; margin: 0 auto 12px; }
+  .sizes { display: flex; align-items: center; justify-content: center; gap: 14px; }
+  .sizes figure { margin: 0; text-align: center; font-size: .72rem; color: #999; }
+  .round { border-radius: 50%; overflow: hidden; display: block; }
+  .phone { background: #6d7b8f; border-radius: 10px; padding: 8px 10px; display: inline-block; }
+  .label { font-size: .7rem; color: #fff; text-align: center; margin-top: 4px; }
+</style>
+</head>
+<body>
+<h1>Logo C3 « Sur la cible » : 5 variantes</h1>
+<p class="lead">Le F dont la barre est une fléchette plantée au centre d'une cible. En grand, en icône Android et à 48 px.</p>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <!-- Éléments communs -->
+    <g id="F-white">
+      <rect x="0" y="0" width="50" height="252" rx="8" fill="#f2f2f2"/>
+      <rect x="0" y="0" width="150" height="48" rx="8" fill="#f2f2f2"/>
+    </g>
+
+    <!-- C3-1 : référence affinée, cible plus grande -->
+    <symbol id="V1" viewBox="0 0 512 512">
+      <rect width="512" height="512" fill="#2b2d33"/>
+      <circle cx="256" cy="256" r="200" fill="#1b1c20"/>
+      <circle cx="256" cy="256" r="196" fill="none" stroke="#e0102a" stroke-width="16"/>
+      <circle cx="322" cy="256" r="86" fill="none" stroke="#3c3f47" stroke-width="16"/>
+      <circle cx="322" cy="256" r="48" fill="none" stroke="#e0102a" stroke-width="14"/>
+      <circle cx="322" cy="256" r="16" fill="#e0102a"/>
+      <use href="#F-white" x="132" y="130"/>
+      <rect x="162" y="246" width="132" height="20" rx="4" fill="#f2f2f2"/>
+      <polygon points="322,256 290,242 290,270" fill="#f2f2f2"/>
+      <polygon points="162,256 130,230 144,256 130,282" fill="#e0102a"/>
+    </symbol>
+
+    <!-- C3-2 : fond rouge vif, cible blanche -->
+    <symbol id="V2" viewBox="0 0 512 512">
+      <rect width="512" height="512" fill="#2b2d33"/>
+      <circle cx="256" cy="256" r="200" fill="#e0102a"/>
+      <circle cx="322" cy="256" r="86" fill="none" stroke="#f2f2f2" stroke-opacity=".35" stroke-width="16"/>
+      <circle cx="322" cy="256" r="48" fill="none" stroke="#f2f2f2" stroke-width="14"/>
+      <circle cx="322" cy="256" r="16" fill="#1b1c20"/>
+      <use href="#F-white" x="132" y="130"/>
+      <rect x="162" y="246" width="132" height="20" rx="4" fill="#f2f2f2"/>
+      <polygon points="322,256 290,242 290,270" fill="#f2f2f2"/>
+      <polygon points="162,256 130,230 144,256 130,282" fill="#1b1c20"/>
+    </symbol>
+
+    <!-- C3-3 : toute l'icône est la cible, le F posé dessus -->
+    <symbol id="V3" viewBox="0 0 512 512">
+      <rect width="512" height="512" fill="#2b2d33"/>
+      <circle cx="256" cy="256" r="200" fill="#1b1c20"/>
+      <circle cx="256" cy="256" r="182" fill="none" stroke="#e0102a" stroke-width="28"/>
+      <circle cx="256" cy="256" r="128" fill="none" stroke="#3c3f47" stroke-width="24"/>
+      <circle cx="256" cy="256" r="76" fill="none" stroke="#e0102a" stroke-width="22"/>
+      <circle cx="256" cy="256" r="28" fill="#e0102a"/>
+      <use href="#F-white" x="150" y="130"/>
+      <rect x="180" y="246" width="56" height="20" rx="4" fill="#f2f2f2"/>
+      <polygon points="256,256 232,244 232,268" fill="#f2f2f2"/>
+      <polygon points="180,256 152,234 164,256 152,278" fill="#e0102a"/>
+    </symbol>
+
+    <!-- C3-4 : simplifiée pour le petit format (moins d'anneaux, traits épais) -->
+    <symbol id="V4" viewBox="0 0 512 512">
+      <rect width="512" height="512" fill="#2b2d33"/>
+      <circle cx="256" cy="256" r="200" fill="#1b1c20"/>
+      <circle cx="256" cy="256" r="192" fill="none" stroke="#e0102a" stroke-width="20"/>
+      <circle cx="330" cy="256" r="64" fill="#e0102a"/>
+      <circle cx="330" cy="256" r="26" fill="#1b1c20"/>
+      <rect x="128" y="124" width="62" height="264" rx="10" fill="#f2f2f2"/>
+      <rect x="128" y="124" width="168" height="60" rx="10" fill="#f2f2f2"/>
+      <rect x="164" y="242" width="138" height="28" rx="6" fill="#f2f2f2"/>
+      <polygon points="336,256 298,236 298,276" fill="#f2f2f2"/>
+    </symbol>
+
+    <!-- C3-5 : tuile arrondie, cible en coin, fléchette en diagonale -->
+    <symbol id="V5" viewBox="0 0 512 512">
+      <rect width="512" height="512" fill="#2b2d33"/>
+      <rect x="56" y="56" width="400" height="400" rx="96" fill="#1b1c20" stroke="#e0102a" stroke-width="14"/>
+      <circle cx="340" cy="300" r="78" fill="none" stroke="#3c3f47" stroke-width="14"/>
+      <circle cx="340" cy="300" r="44" fill="none" stroke="#e0102a" stroke-width="12"/>
+      <circle cx="340" cy="300" r="14" fill="#e0102a"/>
+      <rect x="140" y="126" width="50" height="252" rx="8" fill="#f2f2f2"/>
+      <rect x="140" y="126" width="150" height="48" rx="8" fill="#f2f2f2"/>
+      <g transform="rotate(25 340 300)">
+        <rect x="186" y="290" width="124" height="20" rx="4" fill="#f2f2f2"/>
+        <polygon points="340,300 308,286 308,314" fill="#f2f2f2"/>
+        <polygon points="186,300 156,276 168,300 156,324" fill="#e0102a"/>
+      </g>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="grid" id="grid"></div>
+
+<script>
+  const logos = [
+    ['V1', 'C3-1. Affinée', 'La C3 retouchée : cible plus grande et centrée sur la pointe, F mieux équilibré. La plus proche de ce que vous avez choisi.'],
+    ['V2', 'C3-2. Fond rouge', 'Même dessin sur fond rouge vif, cible blanche. Beaucoup plus visible sur l’écran d’accueil.'],
+    ['V3', 'C3-3. Toute la cible', 'L’icône entière est une cible ; le F se pose dessus et sa fléchette touche le centre. Très « fléchettes ».'],
+    ['V4', 'C3-4. Simplifiée', 'Moins d’anneaux, traits plus épais, gros centre rouge. Pensée pour rester nette à 48 px.'],
+    ['V5', 'C3-5. Tuile et diagonale', 'Tuile arrondie, la fléchette part en biais vers la cible en bas à droite. Plus dynamique, moins symétrique.'],
+  ];
+  const svg = (id, size, cls = '') =>
+    `<svg class="${cls}" width="${size}" height="${size}" viewBox="0 0 512 512"><use href="#${id}"/></svg>`;
+  document.getElementById('grid').innerHTML = logos.map(([id, title, desc]) => `
+    <div class="card">
+      <h2>${title}</h2>
+      <p>${desc}</p>
+      ${svg(id, 200, 'big')}
+      <div class="sizes">
+        <figure><div class="phone">${svg(id, 56, 'round')}<div class="label">Fléchettator</div></div><figcaption>icône Android</figcaption></figure>
+        <figure>${svg(id, 48, 'round')}<figcaption>48 px</figcaption></figure>
+        <figure>${svg(id, 24)}<figcaption>onglet</figcaption></figure>
+      </div>
+    </div>`).join('');
+</script>
+</body>
+</html>

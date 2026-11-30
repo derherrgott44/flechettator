@@ -1,117 +1,126 @@
 /**
- * Génère les icônes PNG de l'application dans `public/icons/` :
- * une cible de fléchettes (anneaux concentriques, centre rouge) sur le fond
- * sombre de l'application. Sans dépendance : rastérisation et encodage PNG
- * faits ici (node:zlib).
+ * Génère le logo de l'application (variante « B1 » : F dont la barre est une
+ * fléchette plantée dans une vraie cible, cf. docs/logos/5-vraie-cible.html) :
  *
- * Usage : `node scripts/generate-icons.mjs` (à relancer si le motif change).
+ * - `public/icons/logo.svg` : logo vectoriel, affiché sur l'écran d'accueil ;
+ * - `public/icons/icon-192.png`, `icon-512.png`, `icon-maskable-512.png` :
+ *   icônes de l'application installée, rastérisées avec Inkscape.
+ *
+ * Le disque du logo (rayon 204/512 ≈ 0,4) tient dans la zone de sécurité des
+ * icônes Android adaptatives (cercle de 80 % du côté) : la même image sert
+ * donc aussi d'icône « maskable » sans être rognée.
+ *
+ * Prérequis : Inkscape (`inkscape` dans le PATH), outil système utilisé
+ * uniquement par ce script, pas par l'application.
+ * Usage : `node scripts/generate-icons.mjs` (à relancer si le logo change).
  */
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { deflateSync } from 'node:zlib';
+import { fileURLToPath } from 'node:url';
 
-const OUT_DIR = new URL('../public/icons/', import.meta.url);
+const OUT_DIR = fileURLToPath(new URL('../public/icons/', import.meta.url));
 
-const BACKGROUND = [0x2b, 0x2d, 0x33];
+/** Couleurs d'une cible de fléchettes classique. */
+const BOARD = { dark: '#1a1a1a', light: '#efe2bf', red: '#d71920', green: '#12873f', ring: '#111', wire: '#9aa0a8' };
 
-/** Anneaux du plus grand au plus petit : rayon relatif au rayon de la cible, couleur. */
-const RINGS = [
-  [1, [0xf2, 0xf2, 0xf2]],
-  [0.9, [0x1f, 0x20, 0x25]],
-  [0.72, [0xe0, 0x10, 0x2a]],
-  [0.6, [0x1f, 0x20, 0x25]],
-  [0.4, [0xf2, 0xf2, 0xf2]],
-  [0.3, [0x1f, 0x20, 0x25]],
-  [0.18, [0xe0, 0x10, 0x2a]],
-];
+const r2 = (n) => Math.round(n * 100) / 100;
 
-/** Sous-échantillons par axe pour lisser les bords des cercles. */
-const SUPERSAMPLING = 4;
+/** Point du cercle de centre (cx, cy) et de rayon r à l'angle `deg` (0° = droite). */
+function pt(cx, cy, r, deg) {
+  const a = (deg * Math.PI) / 180;
+  return [r2(cx + r * Math.cos(a)), r2(cy + r * Math.sin(a))];
+}
 
-/** Couleur du point (x, y) : celle du plus petit anneau qui le contient, sinon le fond. */
-function colorAt(x, y, center, radius) {
-  const distance = Math.hypot(x - center, y - center) / radius;
-  let color = BACKGROUND;
-  for (const [r, c] of RINGS) {
-    if (distance <= r) color = c;
-  }
-  return color;
+/** Secteur d'anneau entre les rayons r1 < r2 et les angles a1 < a2 (degrés). */
+function sector(cx, cy, r1, rOut, a1, a2, fill) {
+  const [x1, y1] = pt(cx, cy, rOut, a1);
+  const [x2, y2] = pt(cx, cy, rOut, a2);
+  const [x3, y3] = pt(cx, cy, r1, a2);
+  const [x4, y4] = pt(cx, cy, r1, a1);
+  return `<path d="M${x1} ${y1}A${r2(rOut)} ${r2(rOut)} 0 0 1 ${x2} ${y2}L${x3} ${y3}A${r2(r1)} ${r2(r1)} 0 0 0 ${x4} ${y4}Z" fill="${fill}"/>`;
 }
 
 /**
- * Pixels RVB de l'icône carrée de `size` px ; `radiusRatio` est le rayon de
- * la cible rapporté à la taille (≤ 0,4 pour rester dans la zone sûre des
- * icônes « maskable »).
+ * Cible de fléchettes à 20 secteurs (le 20 en haut, secteur sombre à anneaux
+ * rouges), de rayon R au bord de l'anneau double, entourée de l'anneau noir
+ * des numéros. Proportions épaissies pour rester lisibles en icône.
  */
-function render(size, radiusRatio) {
-  const center = size / 2;
-  const radius = size * radiusRatio;
-  const pixels = Buffer.alloc(size * size * 3);
-  const step = 1 / SUPERSAMPLING;
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const sum = [0, 0, 0];
-      for (let sy = 0; sy < SUPERSAMPLING; sy++) {
-        for (let sx = 0; sx < SUPERSAMPLING; sx++) {
-          const c = colorAt(x + (sx + 0.5) * step, y + (sy + 0.5) * step, center, radius);
-          for (let i = 0; i < 3; i++) sum[i] += c[i];
-        }
-      }
-      const offset = (y * size + x) * 3;
-      for (let i = 0; i < 3; i++) pixels[offset + i] = Math.round(sum[i] / SUPERSAMPLING ** 2);
-    }
+function board(cx, cy, R) {
+  const c = BOARD;
+  const bull = 0.075 * R, obull = 0.16 * R, t1 = 0.55 * R, t2 = 0.64 * R, d1 = 0.9 * R;
+  let s = `<circle cx="${cx}" cy="${cy}" r="${r2(R * 1.16)}" fill="${c.ring}"/>`;
+  for (let i = 0; i < 20; i++) {
+    const a1 = -90 + i * 18 - 9;
+    const a2 = a1 + 18;
+    const seg = i % 2 === 0 ? c.dark : c.light;
+    const ring = i % 2 === 0 ? c.red : c.green;
+    s += sector(cx, cy, obull, t1, a1, a2, seg);
+    s += sector(cx, cy, t1, t2, a1, a2, ring);
+    s += sector(cx, cy, t2, d1, a1, a2, seg);
+    s += sector(cx, cy, d1, R, a1, a2, ring);
   }
-  return pixels;
-}
-
-const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
-  let c = n;
-  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-  return c >>> 0;
-});
-
-function crc32(buffer) {
-  let c = 0xffffffff;
-  for (const byte of buffer) c = CRC_TABLE[(c ^ byte) & 0xff] ^ (c >>> 8);
-  return (c ^ 0xffffffff) >>> 0;
-}
-
-function chunk(type, data) {
-  const length = Buffer.alloc(4);
-  length.writeUInt32BE(data.length);
-  const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
-  const crc = Buffer.alloc(4);
-  crc.writeUInt32BE(crc32(body));
-  return Buffer.concat([length, body, crc]);
-}
-
-/** Encode des pixels RVB 8 bits en PNG (filtre « None » sur chaque ligne). */
-function encodePng(size, pixels) {
-  const header = Buffer.alloc(13);
-  header.writeUInt32BE(size, 0);
-  header.writeUInt32BE(size, 4);
-  header[8] = 8; // bits par composante
-  header[9] = 2; // RVB
-  const rows = Buffer.alloc(size * (size * 3 + 1));
-  for (let y = 0; y < size; y++) {
-    pixels.copy(rows, y * (size * 3 + 1) + 1, y * size * 3, (y + 1) * size * 3);
+  s += `<circle cx="${cx}" cy="${cy}" r="${r2(obull)}" fill="${c.green}"/>`;
+  s += `<circle cx="${cx}" cy="${cy}" r="${r2(bull)}" fill="${c.red}"/>`;
+  for (const r of [R, d1, t2, t1, obull]) {
+    s += `<circle cx="${cx}" cy="${cy}" r="${r2(r)}" fill="none" stroke="${c.wire}" stroke-width="${r2(R / 90)}"/>`;
   }
-  return Buffer.concat([
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    chunk('IHDR', header),
-    chunk('IDAT', deflateSync(rows, { level: 9 })),
-    chunk('IEND', Buffer.alloc(0)),
-  ]);
+  return s;
 }
 
-const ICONS = [
-  ['icon-192.png', 192, 0.44],
-  ['icon-512.png', 512, 0.44],
-  // Zone sûre « maskable » : cercle de 40 % de la taille ; marge en plus.
-  ['icon-maskable-512.png', 512, 0.36],
+/** Fléchette réaliste, pointe en (0, 0), orientée vers la droite, longueur 206. */
+const DART = `
+  <polygon points="0,0 -40,-4 -40,4" fill="url(#steel)" stroke="#1b1c20" stroke-width="2"/>
+  <rect x="-108" y="-11" width="70" height="22" rx="6" fill="url(#metal)" stroke="#1b1c20" stroke-width="3"/>
+  <g stroke="#4a4f57" stroke-width="3">
+    <line x1="-96" y1="-9" x2="-96" y2="9"/><line x1="-86" y1="-9" x2="-86" y2="9"/>
+    <line x1="-76" y1="-9" x2="-76" y2="9"/><line x1="-66" y1="-9" x2="-66" y2="9"/>
+    <line x1="-56" y1="-9" x2="-56" y2="9"/>
+  </g>
+  <rect x="-152" y="-5" width="48" height="10" rx="3" fill="#f2f2f2" stroke="#1b1c20" stroke-width="2"/>
+  <polygon points="-144,-4 -200,-40 -206,-4" fill="#e0102a" stroke="#1b1c20" stroke-width="2"/>
+  <polygon points="-144,4 -200,40 -206,4" fill="#b00c21" stroke="#1b1c20" stroke-width="2"/>
+  <rect x="-206" y="-4" width="62" height="8" fill="#ff4a5e"/>`;
+
+/** Logo B1 complet, 512 × 512, fond sombre de l'application. */
+function logoSvg() {
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<defs>
+  <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#f4f5f7"/><stop offset=".45" stop-color="#b9bec6"/><stop offset="1" stop-color="#6f757e"/>
+  </linearGradient>
+  <linearGradient id="steel" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#9aa0a8"/>
+  </linearGradient>
+</defs>
+<rect width="512" height="512" fill="#2b2d33"/>
+<circle cx="256" cy="256" r="200" fill="#1b1c20"/>
+<circle cx="256" cy="256" r="196" fill="none" stroke="#e0102a" stroke-width="16"/>
+${board(322, 256, 92)}
+<g stroke="#1b1c20" stroke-width="12" stroke-linejoin="round">
+  <rect x="132" y="130" width="50" height="252" rx="8" fill="#f2f2f2"/>
+  <rect x="132" y="130" width="150" height="48" rx="8" fill="#f2f2f2"/>
+</g>
+<rect x="132" y="130" width="50" height="252" rx="8" fill="#f2f2f2"/>
+<rect x="132" y="130" width="150" height="48" rx="8" fill="#f2f2f2"/>
+<g transform="translate(322 256) scale(0.95)">${DART}</g>
+</svg>
+`;
+}
+
+/** Icônes PNG exportées depuis le logo : nom de fichier, côté en pixels. */
+const PNG_ICONS = [
+  ['icon-192.png', 192],
+  ['icon-512.png', 512],
+  ['icon-maskable-512.png', 512],
 ];
 
 mkdirSync(OUT_DIR, { recursive: true });
-for (const [name, size, radiusRatio] of ICONS) {
-  writeFileSync(new URL(name, OUT_DIR), encodePng(size, render(size, radiusRatio)));
-  console.log(`public/icons/${name}`);
+const svgPath = `${OUT_DIR}logo.svg`;
+writeFileSync(svgPath, logoSvg());
+console.log(`logo.svg écrit dans ${OUT_DIR}`);
+for (const [name, size] of PNG_ICONS) {
+  execFileSync('inkscape', [svgPath, '--export-type=png', `--export-filename=${OUT_DIR}${name}`, `-w`, String(size), `-h`, String(size)], {
+    stdio: ['ignore', 'ignore', 'inherit'],
+  });
+  console.log(`${name} (${size} px) écrit`);
 }

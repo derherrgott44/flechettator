@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Le Fléchettator — logos avec une vraie cible de fléchettes</title>
+<style>
+  body { margin: 0; padding: 24px; background: #1e1f24; color: #eee; font-family: system-ui, sans-serif; }
+  h1 { font-weight: 600; margin: 0 0 4px; }
+  h3 { color: #aaa; font-weight: 500; margin: 28px 0 12px; }
+  p.lead { color: #aaa; margin: 0 0 8px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 18px; }
+  .card { background: #2b2d33; border-radius: 14px; padding: 16px; }
+  .card.ref { outline: 1px dashed #666; }
+  .card h2 { margin: 0 0 4px; font-size: 1.05rem; }
+  .card p { margin: 0 0 12px; color: #bbb; font-size: .85rem; line-height: 1.4; min-height: 3.6em; }
+  .big { width: 100%; max-width: 200px; display: block; margin: 0 auto 12px; }
+  .sizes { display: flex; align-items: center; justify-content: center; gap: 14px; }
+  .sizes figure { margin: 0; text-align: center; font-size: .72rem; color: #999; }
+  .round { border-radius: 50%; overflow: hidden; display: block; }
+  .phone { background: #6d7b8f; border-radius: 10px; padding: 8px 10px; display: inline-block; }
+  .label { font-size: .7rem; color: #fff; text-align: center; margin-top: 4px; }
+</style>
+</head>
+<body>
+<h1>Logos avec une vraie cible de fléchettes</h1>
+<p class="lead">Cible à 20 secteurs noirs et crème, anneaux double et triple rouges et verts, bull vert et rouge. Les trois versions que vous gardez sont rappelées en premier.</p>
+
+<svg id="defs" width="0" height="0" style="position:absolute"></svg>
+
+<h3>Versions gardées</h3>
+<div class="grid" id="refs"></div>
+<h3>Variantes « vraie cible »</h3>
+<div class="grid" id="grid"></div>
+
+<script>
+  // ---------- Cible de fléchettes (20 secteurs) ----------
+  const CLASSIC = { dark: '#1a1a1a', light: '#efe2bf', red: '#d71920', green: '#12873f', ring: '#111', wire: '#9aa0a8' };
+  const BRAND = { dark: '#1b1c20', light: '#4a4d56', red: '#e0102a', green: '#f2f2f2', ring: '#1b1c20', wire: '#6f757e' };
+
+  const pt = (cx, cy, r, deg) => {
+    const a = (deg * Math.PI) / 180;
+    return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+  };
+  /** Secteur d'anneau entre les rayons r1 < r2 et les angles a1 < a2 (degrés). */
+  const sector = (cx, cy, r1, r2, a1, a2, fill) => {
+    const [x1, y1] = pt(cx, cy, r2, a1), [x2, y2] = pt(cx, cy, r2, a2);
+    const [x3, y3] = pt(cx, cy, r1, a2), [x4, y4] = pt(cx, cy, r1, a1);
+    return `<path d="M${x1} ${y1}A${r2} ${r2} 0 0 1 ${x2} ${y2}L${x3} ${y3}A${r1} ${r1} 0 0 0 ${x4} ${y4}Z" fill="${fill}"/>`;
+  };
+  /** Cible complète de rayon R (bord extérieur de l'anneau double), avec anneau des numéros. */
+  function board(cx, cy, R, c, numberRing = 1.16) {
+    // proportions épaissies pour rester lisibles en icône
+    const bull = 0.075 * R, obull = 0.16 * R, t1 = 0.55 * R, t2 = 0.64 * R, d1 = 0.9 * R;
+    let s = `<circle cx="${cx}" cy="${cy}" r="${R * numberRing}" fill="${c.ring}"/>`;
+    for (let i = 0; i < 20; i++) {
+      const a1 = -90 + i * 18 - 9, a2 = a1 + 18;
+      const even = i % 2 === 0; // le 20 (en haut) est un secteur sombre à anneaux rouges
+      const seg = even ? c.dark : c.light, ring = even ? c.red : c.green;
+      s += sector(cx, cy, obull, t1, a1, a2, seg);
+      s += sector(cx, cy, t1, t2, a1, a2, ring);
+      s += sector(cx, cy, t2, d1, a1, a2, seg);
+      s += sector(cx, cy, d1, R, a1, a2, ring);
+    }
+    s += `<circle cx="${cx}" cy="${cy}" r="${obull}" fill="${c.green}"/>`;
+    s += `<circle cx="${cx}" cy="${cy}" r="${bull}" fill="${c.red}"/>`;
+    // fils métalliques des anneaux
+    s += [R, d1, t2, t1, obull].map((r) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${c.wire}" stroke-width="${Math.max(1, R / 90)}"/>`).join('');
+    return s;
+  }
+
+  // ---------- Fléchettes ----------
+  const dartDefs = `
+    <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f4f5f7"/><stop offset=".45" stop-color="#b9bec6"/><stop offset="1" stop-color="#6f757e"/>
+    </linearGradient>
+    <linearGradient id="steel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#9aa0a8"/>
+    </linearGradient>
+    <g id="dart-body">
+      <polygon points="0,0 -40,-4 -40,4" fill="url(#steel)" stroke="#1b1c20" stroke-width="2"/>
+      <rect x="-108" y="-11" width="70" height="22" rx="6" fill="url(#metal)" stroke="#1b1c20" stroke-width="3"/>
+      <g stroke="#4a4f57" stroke-width="3">
+        <line x1="-96" y1="-9" x2="-96" y2="9"/><line x1="-86" y1="-9" x2="-86" y2="9"/>
+        <line x1="-76" y1="-9" x2="-76" y2="9"/><line x1="-66" y1="-9" x2="-66" y2="9"/>
+        <line x1="-56" y1="-9" x2="-56" y2="9"/>
+      </g>
+      <rect x="-152" y="-5" width="48" height="10" rx="3" fill="#f2f2f2" stroke="#1b1c20" stroke-width="2"/>
+    </g>
+    <g id="dart">
+      <use href="#dart-body"/>
+      <polygon points="-144,-4 -200,-40 -206,-4" fill="#e0102a" stroke="#1b1c20" stroke-width="2"/>
+      <polygon points="-144,4 -200,40 -206,4" fill="#b00c21" stroke="#1b1c20" stroke-width="2"/>
+      <rect x="-206" y="-4" width="62" height="8" fill="#ff4a5e"/>
+    </g>`;
+
+  // F blanc cerné de sombre pour rester lisible sur une cible chargée
+  const F = (x, y, outline = true) => `
+    <g ${outline ? 'stroke="#1b1c20" stroke-width="12" paint-order="stroke"' : ''}>
+      <rect x="${x}" y="${y}" width="50" height="252" rx="8" fill="#f2f2f2"/>
+      <rect x="${x}" y="${y}" width="150" height="48" rx="8" fill="#f2f2f2"/>
+    </g>
+    ${outline ? `<rect x="${x}" y="${y}" width="50" height="252" rx="8" fill="#f2f2f2"/><rect x="${x}" y="${y}" width="150" height="48" rx="8" fill="#f2f2f2"/>` : ''}`;
+
+  const stylizedBar = (x1, tipX, y) => `
+    <g stroke="#1b1c20" stroke-width="10" paint-order="stroke">
+      <rect x="${x1}" y="${y - 12}" width="${tipX - x1 - 30}" height="24" rx="4" fill="#f2f2f2"/>
+      <polygon points="${tipX},${y} ${tipX - 34},${y - 18} ${tipX - 34},${y + 18}" fill="#f2f2f2"/>
+      <polygon points="${x1},${y} ${x1 - 34},${y - 28} ${x1 - 18},${y} ${x1 - 34},${y + 28}" fill="#e0102a"/>
+    </g>`;
+
+  // ---------- Versions gardées ----------
+  const C31 = `
+    <rect width="512" height="512" fill="#2b2d33"/>
+    <circle cx="256" cy="256" r="200" fill="#1b1c20"/>
+    <circle cx="256" cy="256" r="196" fill="none" stroke="#e0102a" stroke-width="16"/>
+    <circle cx="322" cy="256" r="86" fill="none" stroke="#3c3f47" stroke-width="16"/>
+    <circle cx="322" cy="256" r="48" fill="none" stroke="#e0102a" stroke-width="14"/>
+    <circle cx="322" cy="256" r="16" fill="#e0102a"/>`;
+  const C33 = `
+    <rect width="512" height="512" fill="#2b2d33"/>
+    <circle cx="256" cy="256" r="200" fill="#1b1c20"/>
+    <circle cx="256" cy="256" r="182" fill="none" stroke="#e0102a" stroke-width="28"/>
+    <circle cx="256" cy="256" r="128" fill="none" stroke="#3c3f47" stroke-width="24"/>
+    <circle cx="256" cy="256" r="76" fill="none" stroke="#e0102a" stroke-width="22"/>
+    <circle cx="256" cy="256" r="28" fill="#e0102a"/>`;
+
+  const symbols = {
+    C31: C31 + F(132, 130, false) + `
+      <rect x="162" y="246" width="132" height="20" rx="4" fill="#f2f2f2"/>
+      <polygon points="322,256 290,242 290,270" fill="#f2f2f2"/>
+      <polygon points="162,256 130,230 144,256 130,282" fill="#e0102a"/>`,
+    C33: C33 + F(150, 130, false) + `
+      <rect x="180" y="246" width="56" height="20" rx="4" fill="#f2f2f2"/>
+      <polygon points="256,256 232,244 232,268" fill="#f2f2f2"/>
+      <polygon points="180,256 152,234 164,256 152,278" fill="#e0102a"/>`,
+    R1: C31 + F(132, 130, false) + `<use href="#dart" transform="translate(322 256) scale(0.95)"/>`,
+
+    // B1 : base C3-1, la petite cible devient une vraie cible, fléchette réaliste
+    B1: `<rect width="512" height="512" fill="#2b2d33"/>
+      <circle cx="256" cy="256" r="200" fill="#1b1c20"/>
+      <circle cx="256" cy="256" r="196" fill="none" stroke="#e0102a" stroke-width="16"/>
+      ${board(322, 256, 92, CLASSIC)}
+      ${F(132, 130)}
+      <use href="#dart" transform="translate(322 256) scale(0.95)"/>`,
+
+    // B2 : base C3-3, toute l'icône est une vraie cible, fléchette réaliste
+    B2: `<rect width="512" height="512" fill="#2b2d33"/>
+      ${board(256, 256, 172, CLASSIC)}
+      ${F(150, 130)}
+      <use href="#dart" transform="translate(256 256) scale(0.62)"/>`,
+
+    // B3 : comme B2 mais fléchette stylisée épaisse, pour rester nette en petit
+    B3: `<rect width="512" height="512" fill="#2b2d33"/>
+      ${board(256, 256, 172, CLASSIC)}
+      ${F(150, 130)}
+      ${stylizedBar(188, 262, 256)}`,
+
+    // B4 : vraie cible aux couleurs de l'appli (secteurs sombres/gris, anneaux rouge/blanc)
+    B4: `<rect width="512" height="512" fill="#2b2d33"/>
+      ${board(256, 256, 172, BRAND)}
+      <circle cx="256" cy="256" r="${172 * 1.16}" fill="none" stroke="#e0102a" stroke-width="10"/>
+      ${F(150, 130)}
+      <use href="#dart" transform="translate(256 256) scale(0.62)"/>`,
+
+    // B5 : base C3-1, vraie cible plus grande, fléchette réaliste inclinée (plantée)
+    B5: `<rect width="512" height="512" fill="#2b2d33"/>
+      <circle cx="256" cy="256" r="200" fill="#1b1c20"/>
+      <circle cx="256" cy="256" r="196" fill="none" stroke="#e0102a" stroke-width="16"/>
+      ${board(318, 262, 112, CLASSIC, 1.12)}
+      ${F(120, 130)}
+      <use href="#dart" transform="translate(318 262) rotate(-14) scale(0.95)"/>`,
+  };
+
+  document.getElementById('defs').innerHTML = `<defs>${dartDefs}${Object.entries(symbols)
+    .map(([id, body]) => `<symbol id="${id}" viewBox="0 0 512 512">${body}</symbol>`).join('')}</defs>`;
+
+  const refs = [
+    ['C31', 'C3-1. Affinée (gardée)', 'Cible stylisée, fléchette stylisée.'],
+    ['C33', 'C3-3. Toute la cible (gardée)', 'Cible stylisée, fléchette stylisée.'],
+    ['R1', 'R1. C3-1 réaliste (gardée)', 'Cible stylisée, fléchette réaliste.'],
+  ];
+  const logos = [
+    ['B1', 'B1. C3-1 + vraie cible', 'Base C3-1 / R1 : la petite cible à droite devient une vraie cible de fléchettes, avec la fléchette réaliste plantée au centre.'],
+    ['B2', 'B2. C3-3 + vraie cible', 'Base C3-3 : toute l’icône est une vraie cible ; F blanc cerné de noir pour rester lisible, fléchette réaliste.'],
+    ['B3', 'B3. Vraie cible, fléchette simple', 'Comme B2, mais avec une fléchette stylisée épaisse : le F garde sa barre du milieu même à 48 px.'],
+    ['B4', 'B4. Vraie cible aux couleurs de l’appli', 'Les 20 secteurs et les anneaux d’une vraie cible, mais en noir, gris, rouge et blanc au lieu du rouge et vert.'],
+    ['B5', 'B5. C3-1 + grande cible, fléchette plantée', 'Base C3-1 avec une vraie cible plus grande et la fléchette réaliste inclinée, comme si elle venait d’être lancée.'],
+  ];
+  const svg = (id, size, cls = '') =>
+    `<svg class="${cls}" width="${size}" height="${size}" viewBox="0 0 512 512"><use href="#${id}"/></svg>`;
+  const card = ([id, title, desc], extra = '') => `
+    <div class="card ${extra}">
+      <h2>${title}</h2>
+      <p>${desc}</p>
+      ${svg(id, 200, 'big')}
+      <div class="sizes">
+        <figure><div class="phone">${svg(id, 56, 'round')}<div class="label">Fléchettator</div></div><figcaption>icône Android</figcaption></figure>
+        <figure>${svg(id, 48, 'round')}<figcaption>48 px</figcaption></figure>
+        <figure>${svg(id, 24)}<figcaption>onglet</figcaption></figure>
+      </div>
+    </div>`;
+  document.getElementById('refs').innerHTML = refs.map((l) => card(l, 'ref')).join('');
+  document.getElementById('grid').innerHTML = logos.map((l) => card(l)).join('');
+</script>
+</body>
+</html>

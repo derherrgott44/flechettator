@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Le Fléchettator — variantes du logo C</title>
+<style>
+  body { margin: 0; padding: 24px; background: #1e1f24; color: #eee; font-family: system-ui, sans-serif; }
+  h1 { font-weight: 600; margin: 0 0 4px; }
+  p.lead { color: #aaa; margin: 0 0 24px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 18px; }
+  .card { background: #2b2d33; border-radius: 14px; padding: 16px; }
+  .card h2 { margin: 0 0 4px; font-size: 1.05rem; }
+  .card p { margin: 0 0 12px; color: #bbb; font-size: .85rem; line-height: 1.4; min-height: 3.6em; }
+  .big { width: 100%; max-width: 200px; display: block; margin: 0 auto 12px; }
+  .sizes { display: flex; align-items: center; justify-content: center; gap: 14px; }
+  .sizes figure { margin: 0; text-align: center; font-size: .72rem; color: #999; }
+  .round { border-radius: 50%; overflow: hidden; display: block; }
+  .phone { background: #6d7b8f; border-radius: 10px; padding: 8px 10px; display: inline-block; }
+  .label { font-size: .7rem; color: #fff; text-align: center; margin-top: 4px; }
+</style>
+</head>
+<body>
+<h1>Logo C : 5 variantes</h1>
+<p class="lead">Même idée (le F dont la barre est une fléchette), déclinée en 5 styles. En grand, en icône Android et à 48 px.</p>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <!-- C1 : original -->
+    <symbol id="C1" viewBox="0 0 512 512">
+      <rect width="512" height="512" fill="#2b2d33"/>
+      <circle cx="256" cy="256" r="196" fill="#e0102a"/>
+      <rect x="170" y="130" width="50" height="252" rx="8" fill="#f2f2f2"/>
+      <rect x="170" y="130" width="170" height="48" rx="8" fill="#f2f2f2"/>
+      <rect x="200" y="238" width="150" height="20" rx="4" fill="#f2f2f2"/>
+      <polygon points="390,248 346,232 346,264" fill="#f2f2f2"/>
+      <polygon points="200,248 168,222 182,248 168,274" fill="#1b1c20"/>
+    </symbol>
+
+    <!-- C2 : inversé, F rouge sur disque sombre -->
+    <symbol id="C2" viewBox="0 0 512 512">
+      <rect width="512" height="512" fill="#2b2d33"/>
+      <circle cx="256" cy="256" r="196" fill="#1b1c20" stroke="#e0102a" stroke-width="14"/>
+      <rect x="170" y="130" width="50" height="252" rx="8" fill="#e0102a"/>
+      <rect x="170" y="130" width="170" height="48" rx="8" fill="#e0102a"/>
+      <rect x="200" y="238" width="150" height="20" rx="4" fill="#f2f2f2"/>
+      <polygon points="390,248 346,232 346,264" fill="#f2f2f2"/>
+      <polygon points="200,248 168,222 182,248 168,274" fill="#f2f2f2"/>
+    </symbol>
+
+    <!-- C3 : F sur cible, la fléchette touche le centre -->
+    <symbol id="C3" viewBox="0 0 512 512">
+      <rect width="512" height="512" fill="#2b2d33"/>
+      <circle cx="256" cy="256" r="200" fill="#1b1c20"/>
+      <circle cx="256" cy="256" r="196" fill="none" stroke="#e0102a" stroke-width="16"/>
+      <circle cx="330" cy="248" r="70" fill="none" stroke="#3c3f47" stroke-width="14"/>
+      <circle cx="330" cy="248" r="36" fill="none" stroke="#e0102a" stroke-width="12"/>
+      <circle cx="330" cy="248" r="12" fill="#e0102a"/>
+      <rect x="140" y="130" width="50" height="252" rx="8" fill="#f2f2f2"/>
+      <rect x="140" y="130" width="150" height="48" rx="8" fill="#f2f2f2"/>
+      <rect x="170" y="238" width="132" height="20" rx="4" fill="#f2f2f2"/>
+      <polygon points="330,248 298,234 298,262" fill="#f2f2f2"/>
+      <polygon points="170,248 138,222 152,248 138,274" fill="#e0102a"/>
+    </symbol>
+
+    <!-- C4 : F italique, fléchette en mouvement -->
+    <symbol id="C4" viewBox="0 0 512 512">
+      <rect width="512" height="512" fill="#2b2d33"/>
+      <circle cx="256" cy="256" r="196" fill="#e0102a"/>
+      <g transform="skewX(-12) translate(52 0)">
+        <rect x="176" y="130" width="50" height="252" rx="8" fill="#f2f2f2"/>
+        <rect x="176" y="130" width="170" height="48" rx="8" fill="#f2f2f2"/>
+        <rect x="206" y="238" width="150" height="20" rx="4" fill="#f2f2f2"/>
+        <polygon points="396,248 352,232 352,264" fill="#f2f2f2"/>
+        <polygon points="206,248 174,222 188,248 174,274" fill="#1b1c20"/>
+      </g>
+      <g stroke="#f2f2f2" stroke-width="8" stroke-linecap="round" opacity=".7">
+        <line x1="96" y1="226" x2="150" y2="226"/>
+        <line x1="80" y1="250" x2="150" y2="250"/>
+        <line x1="96" y1="274" x2="150" y2="274"/>
+      </g>
+    </symbol>
+
+    <!-- C5 : tuile carrée arrondie, F entièrement fait de fléchettes -->
+    <symbol id="C5" viewBox="0 0 512 512">
+      <rect width="512" height="512" fill="#2b2d33"/>
+      <rect x="64" y="64" width="384" height="384" rx="88" fill="#1b1c20" stroke="#e0102a" stroke-width="14"/>
+      <!-- fût vertical : fléchette vers le bas -->
+      <rect x="176" y="150" width="34" height="210" rx="6" fill="#f2f2f2"/>
+      <polygon points="193,396 177,360 209,360" fill="#f2f2f2"/>
+      <!-- barre du haut : fléchette -->
+      <rect x="176" y="140" width="150" height="34" rx="6" fill="#f2f2f2"/>
+      <polygon points="364,157 326,141 326,173" fill="#f2f2f2"/>
+      <!-- barre du milieu : fléchette rouge -->
+      <rect x="196" y="240" width="110" height="24" rx="5" fill="#e0102a"/>
+      <polygon points="340,252 306,238 306,266" fill="#e0102a"/>
+      <polygon points="196,252 170,232 182,252 170,272" fill="#e0102a"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="grid" id="grid"></div>
+
+<script>
+  const logos = [
+    ['C1', 'Original', 'F blanc sur disque rouge, empennage sombre. Le plus franc, très visible sur l’écran d’accueil.'],
+    ['C2', 'Inversé', 'F rouge sur disque sombre cerclé de rouge, fléchette blanche. Plus élégant, s’accorde au thème sombre de l’appli.'],
+    ['C3', 'Sur la cible', 'La fléchette du F se plante au centre d’une cible. Raconte le mieux « fléchettes », un peu plus chargé en petit.'],
+    ['C4', 'En mouvement', 'F penché avec traits de vitesse : dynamique, « ça part ». Les traits disparaissent à 48 px.'],
+    ['C5', 'Tout en fléchettes', 'Tuile arrondie ; les trois traits du F sont des fléchettes, celle du milieu en rouge. Le plus original, plus détaillé.'],
+  ];
+  const svg = (id, size, cls = '') =>
+    `<svg class="${cls}" width="${size}" height="${size}" viewBox="0 0 512 512"><use href="#${id}"/></svg>`;
+  document.getElementById('grid').innerHTML = logos.map(([id, title, desc]) => `
+    <div class="card">
+      <h2>${id}. ${title}</h2>
+      <p>${desc}</p>
+      ${svg(id, 200, 'big')}
+      <div class="sizes">
+        <figure><div class="phone">${svg(id, 56, 'round')}<div class="label">Fléchettator</div></div><figcaption>icône Android</figcaption></figure>
+        <figure>${svg(id, 48, 'round')}<figcaption>48 px</figcaption></figure>
+        <figure>${svg(id, 24)}<figcaption>onglet</figcaption></figure>
+      </div>
+    </div>`).join('');
+</script>
+</body>
+</html>

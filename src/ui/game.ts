@@ -3,6 +3,7 @@ import { TARGETS, type GameState, type Mark, type Target } from '../cricket/type
 import { fr } from '../i18n/fr';
 import { keepScreenOn, releaseScreen, vibrate } from '../platform';
 import { loadGame, saveGame } from '../storage';
+import { fitText } from './fit';
 import { navigate } from './router';
 
 const BULL: Target = 25;
@@ -65,11 +66,17 @@ export function render(root: HTMLElement): void {
   const head = document.createElement('thead');
   const namesRow = document.createElement('tr');
   namesRow.append(document.createElement('td'));
+  const nameLabels: HTMLElement[] = [];
   for (const name of players) {
     const th = document.createElement('th');
     th.scope = 'col';
     th.className = 'player-head';
-    th.textContent = name;
+    th.title = name;
+    const label = document.createElement('span');
+    label.className = 'player-head-label';
+    label.textContent = name;
+    th.append(label);
+    nameLabels.push(label);
     namesRow.append(th);
   }
   const scoreRow = document.createElement('tr');
@@ -178,6 +185,8 @@ export function render(root: HTMLElement): void {
 
   screen.append(table, actions);
   root.append(screen);
+  // Les largeurs ne sont connues qu'une fois la grille dans le document.
+  for (const label of nameLabels) fitText(label);
 
   const state = computeState(players.length, log);
   update(state);

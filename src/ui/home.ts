@@ -13,9 +13,15 @@ export function render(root: HTMLElement): void {
   const screen = document.createElement('section');
   screen.className = 'screen home';
 
+  const logo = document.createElement('img');
+  logo.className = 'logo';
+  logo.src = `${import.meta.env.BASE_URL}icons/logo.svg`;
+  logo.alt = '';
+  logo.width = 160;
+  logo.height = 160;
   const title = document.createElement('h1');
   title.textContent = fr.appName;
-  screen.append(title);
+  screen.append(logo, title);
 
   const saved = loadGame();
   if (saved.status === 'incompatible') {

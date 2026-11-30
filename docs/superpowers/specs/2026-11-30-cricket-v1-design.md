@@ -1,4 +1,4 @@
-# Fléchettator — Cahier des charges V1 : Cricket
+# Le Fléchettator — Cahier des charges V1 : Cricket
 
 *Rédigé le 2026-11-30, à partir de l'atelier avec le product owner.*
 
@@ -58,7 +58,7 @@ Le modèle de référence est une application existante (capture fournie par le 
 
 ### 5.2 Préparation
 - Choix du nombre de joueurs : 1 à 4.
-- Un champ prénom par joueur, 8 caractères max ; vide → nom par défaut `J1`, `J2`…
+- Un champ prénom par joueur, 15 caractères max ; vide → nom par défaut `J1`, `J2`…
 - **Joueurs récents** proposés en puces à toucher (stockés localement, les plus récents d'abord, ~10 max).
 - Ordre des joueurs modifiable par glisser-déposer (indicatif : l'application ne gère pas les tours), codé sans bibliothèque (Pointer Events), avec boutons ↑/↓ en complément pour l'accessibilité *(choix assistant)*.
 - Bouton **Commencer**.
@@ -79,7 +79,7 @@ Score    40      0      0     25
 ```
 
 - Grille : numéros à gauche (20 en haut → 15, puis B), une colonne par joueur, scores en haut.
-- Noms en en-tête, sur deux lignes en petite police si besoin, jamais tronqués à 3 lettres.
+- Noms en en-tête sur **une seule ligne** : la police se réduit automatiquement de 16 px jusqu'à 11 px minimum (lisibilité à 1-2 m) pour faire tenir le nom ; au-delà, fin coupée par « … » (nom complet en infobulle). Décision PO après essai de la V1.
 - Symboles : 1 marque `/`, 2 marques `✕`, 3 marques `⊗`. Au-delà, le symbole reste `⊗` et le score augmente.
 - **Saisie libre** : toucher n'importe quelle case ajoute une marque à ce joueur sur ce numéro. Pas de joueur actif.
 - **Retour immédiat** à chaque marque : clignotement de la case + vibration courte (`navigator.vibrate`).

@@ -1,9 +1,9 @@
 /** Longueur maximale d'un nom de joueur. */
-export const MAX_NAME_LENGTH = 8;
+export const MAX_NAME_LENGTH = 15;
 
 /**
  * Prépare les noms saisis pour la partie : espaces de bord retirés, nom tronqué
- * à 8 caractères, champ vide (ou fait d'espaces) remplacé par `J1`, `J2`…
+ * à 15 caractères, champ vide (ou fait d'espaces) remplacé par `J1`, `J2`…
  * selon sa position.
  */
 export function normalizeNames(raw: string[]): string[] {

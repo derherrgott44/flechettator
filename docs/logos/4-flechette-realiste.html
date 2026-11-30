@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Le Fléchettator — C3-1 / C3-3 avec fléchette réaliste</title>
+<style>
+  body { margin: 0; padding: 24px; background: #1e1f24; color: #eee; font-family: system-ui, sans-serif; }
+  h1 { font-weight: 600; margin: 0 0 4px; }
+  h3 { color: #aaa; font-weight: 500; margin: 28px 0 12px; }
+  p.lead { color: #aaa; margin: 0 0 8px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 18px; }
+  .card { background: #2b2d33; border-radius: 14px; padding: 16px; }
+  .card.ref { outline: 1px dashed #666; }
+  .card h2 { margin: 0 0 4px; font-size: 1.05rem; }
+  .card p { margin: 0 0 12px; color: #bbb; font-size: .85rem; line-height: 1.4; min-height: 3.6em; }
+  .big { width: 100%; max-width: 200px; display: block; margin: 0 auto 12px; }
+  .sizes { display: flex; align-items: center; justify-content: center; gap: 14px; }
+  .sizes figure { margin: 0; text-align: center; font-size: .72rem; color: #999; }
+  .round { border-radius: 50%; overflow: hidden; display: block; }
+  .phone { background: #6d7b8f; border-radius: 10px; padding: 8px 10px; display: inline-block; }
+  .label { font-size: .7rem; color: #fff; text-align: center; margin-top: 4px; }
+</style>
+</head>
+<body>
+<h1>C3-1 et C3-3 avec une fléchette plus réaliste</h1>
+<p class="lead">La fléchette a maintenant une pointe acier, un fût strié en tungstène, une tige et un empennage à ailettes. Les deux versions que vous avez retenues sont rappelées en premier.</p>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f4f5f7"/>
+      <stop offset=".45" stop-color="#b9bec6"/>
+      <stop offset="1" stop-color="#6f757e"/>
+    </linearGradient>
+    <linearGradient id="steel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#9aa0a8"/>
+    </linearGradient>
+
+    <!-- Fléchette réaliste, pointe en (0,0), orientée vers la droite, longueur 200.
+         Empennage rouge (variante blanche : #dart-w). -->
+    <g id="dart-body">
+      <!-- pointe -->
+      <polygon points="0,0 -40,-4 -40,4" fill="url(#steel)"/>
+      <!-- fût strié -->
+      <rect x="-108" y="-11" width="70" height="22" rx="6" fill="url(#metal)"/>
+      <g stroke="#4a4f57" stroke-width="3">
+        <line x1="-96" y1="-9" x2="-96" y2="9"/>
+        <line x1="-86" y1="-9" x2="-86" y2="9"/>
+        <line x1="-76" y1="-9" x2="-76" y2="9"/>
+        <line x1="-66" y1="-9" x2="-66" y2="9"/>
+        <line x1="-56" y1="-9" x2="-56" y2="9"/>
+      </g>
+      <!-- tige -->
+      <rect x="-152" y="-5" width="48" height="10" rx="3" fill="#f2f2f2"/>
+    </g>
+    <g id="dart">
+      <use href="#dart-body"/>
+      <!-- empennage : ailette haute, ailette basse, ailette de face -->
+      <polygon points="-144,-4 -200,-40 -206,-4" fill="#e0102a"/>
+      <polygon points="-144,4 -200,40 -206,4" fill="#b00c21"/>
+      <rect x="-206" y="-4" width="62" height="8" fill="#ff4a5e"/>
+    </g>
+    <g id="dart-w">
+      <use href="#dart-body"/>
+      <polygon points="-144,-4 -200,-40 -206,-4" fill="#f2f2f2"/>
+      <polygon points="-144,4 -200,40 -206,4" fill="#c9ccd1"/>
+      <rect x="-206" y="-4" width="62" height="8" fill="#e0102a"/>
+    </g>
+
+    <!-- ===== Références ===== -->
+    <symbol id="C31" viewBox="0 0 512 512">
+      <rect width="512" height="512" fill="#2b2d33"/>
+      <circle cx="256" cy="256" r="200" fill="#1b1c20"/>
+      <circle cx="256" cy="256" r="196" fill="none" stroke="#e0102a" stroke-width="16"/>
+      <circle cx="322" cy="256" r="86" fill="none" stroke="#3c3f47" stroke-width="16"/>
+      <circle cx="322" cy="256" r="48" fill="none" stroke="#e0102a" stroke-width="14"/>
+      <circle cx="322" cy="256" r="16" fill="#e0102a"/>
+      <rect x="132" y="130" width="50" height="252" rx="8" fill="#f2f2f2"/>
+      <rect x="132" y="130" width="150" height="48" rx="8" fill="#f2f2f2"/>
+      <rect x="162" y="246" width="132" height="20" rx="4" fill="#f2f2f2"/>
+      <polygon points="322,256 290,242 290,270" fill="#f2f2f2"/>
+      <polygon points="162,256 130,230 144,256 130,282" fill="#e0102a"/>
+    </symbol>
+    <symbol id="C33" viewBox="0 0 512 512">
+      <rect width="512" height="512" fill="#2b2d33"/>
+      <circle cx="256" cy="256" r="200" fill="#1b1c20"/>
+      <circle cx="256" cy="256" r="182" fill="none" stroke="#e0102a" stroke-width="28"/>
+      <circle cx="256" cy="256" r="128" fill="none" stroke="#3c3f47" stroke-width="24"/>
+      <circle cx="256" cy="256" r="76" fill="none" stroke="#e0102a" stroke-width="22"/>
+      <circle cx="256" cy="256" r="28" fill="#e0102a"/>
+      <rect x="150" y="130" width="50" height="252" rx="8" fill="#f2f2f2"/>
+      <rect x="150" y="130" width="150" height="48" rx="8" fill="#f2f2f2"/>
+      <rect x="180" y="246" width="56" height="20" rx="4" fill="#f2f2f2"/>
+      <polygon points="256,256 232,244 232,268" fill="#f2f2f2"/>
+      <polygon points="180,256 152,234 164,256 152,278" fill="#e0102a"/>
+    </symbol>
+
+    <!-- ===== Fond C3-1 / C3-3 sans la fléchette ===== -->
+    <g id="bg31">
+      <rect width="512" height="512" fill="#2b2d33"/>
+      <circle cx="256" cy="256" r="200" fill="#1b1c20"/>
+      <circle cx="256" cy="256" r="196" fill="none" stroke="#e0102a" stroke-width="16"/>
+      <circle cx="322" cy="256" r="86" fill="none" stroke="#3c3f47" stroke-width="16"/>
+      <circle cx="322" cy="256" r="48" fill="none" stroke="#e0102a" stroke-width="14"/>
+      <circle cx="322" cy="256" r="16" fill="#e0102a"/>
+      <rect x="132" y="130" width="50" height="252" rx="8" fill="#f2f2f2"/>
+      <rect x="132" y="130" width="150" height="48" rx="8" fill="#f2f2f2"/>
+    </g>
+    <g id="bg33">
+      <rect width="512" height="512" fill="#2b2d33"/>
+      <circle cx="256" cy="256" r="200" fill="#1b1c20"/>
+      <circle cx="256" cy="256" r="182" fill="none" stroke="#e0102a" stroke-width="28"/>
+      <circle cx="256" cy="256" r="128" fill="none" stroke="#3c3f47" stroke-width="24"/>
+      <circle cx="256" cy="256" r="76" fill="none" stroke="#e0102a" stroke-width="22"/>
+      <circle cx="256" cy="256" r="28" fill="#e0102a"/>
+      <rect x="150" y="130" width="50" height="252" rx="8" fill="#f2f2f2"/>
+      <rect x="150" y="130" width="150" height="48" rx="8" fill="#f2f2f2"/>
+    </g>
+
+    <!-- R1 : C3-1, fléchette réaliste horizontale, empennage rouge -->
+    <symbol id="R1" viewBox="0 0 512 512">
+      <use href="#bg31"/>
+      <use href="#dart" transform="translate(322 256) scale(0.95)"/>
+    </symbol>
+    <!-- R2 : C3-1, fléchette légèrement inclinée, comme plantée -->
+    <symbol id="R2" viewBox="0 0 512 512">
+      <use href="#bg31"/>
+      <use href="#dart" transform="translate(322 256) rotate(-12) scale(0.95)"/>
+    </symbol>
+    <!-- R3 : C3-3, fléchette réaliste, empennage rouge -->
+    <symbol id="R3" viewBox="0 0 512 512">
+      <use href="#bg33"/>
+      <use href="#dart" transform="translate(256 256) scale(0.62)"/>
+    </symbol>
+    <!-- R4 : C3-3, empennage blanc liseré rouge (ressort sur la cible rouge) -->
+    <symbol id="R4" viewBox="0 0 512 512">
+      <use href="#bg33"/>
+      <use href="#dart-w" transform="translate(256 256) scale(0.62)"/>
+    </symbol>
+    <!-- R5 : C3-3, fléchette plus longue qui traverse le F et s'incline -->
+    <symbol id="R5" viewBox="0 0 512 512">
+      <use href="#bg33"/>
+      <use href="#dart-w" transform="translate(256 256) rotate(-10) scale(0.8)"/>
+    </symbol>
+  </defs>
+</svg>
+
+<h3>Rappel des deux versions retenues</h3>
+<div class="grid" id="refs"></div>
+<h3>Variantes avec fléchette réaliste</h3>
+<div class="grid" id="grid"></div>
+
+<script>
+  const refs = [
+    ['C31', 'C3-1. Affinée (rappel)', 'Version actuelle, fléchette stylisée.'],
+    ['C33', 'C3-3. Toute la cible (rappel)', 'Version actuelle, fléchette stylisée.'],
+  ];
+  const logos = [
+    ['R1', 'R1. C3-1 réaliste', 'Base C3-1. Fléchette complète : pointe acier, fût strié, tige, empennage rouge. Horizontale, elle forme la barre du F.'],
+    ['R2', 'R2. C3-1 plantée', 'Base C3-1. Même fléchette, légèrement inclinée comme si elle venait de se planter. Plus vivant.'],
+    ['R3', 'R3. C3-3 réaliste', 'Base C3-3. Fléchette réaliste plus courte, pointe au centre de la cible. Empennage rouge.'],
+    ['R4', 'R4. C3-3 empennage blanc', 'Base C3-3. Empennage blanc liseré rouge : la fléchette ressort mieux sur les anneaux rouges.'],
+    ['R5', 'R5. C3-3 grande fléchette', 'Base C3-3. Fléchette plus longue et inclinée, l’empennage dépasse du F. La plus « photo ».'],
+  ];
+  const svg = (id, size, cls = '') =>
+    `<svg class="${cls}" width="${size}" height="${size}" viewBox="0 0 512 512"><use href="#${id}"/></svg>`;
+  const card = ([id, title, desc], extra = '') => `
+    <div class="card ${extra}">
+      <h2>${title}</h2>
+      <p>${desc}</p>
+      ${svg(id, 200, 'big')}
+      <div class="sizes">
+        <figure><div class="phone">${svg(id, 56, 'round')}<div class="label">Fléchettator</div></div><figcaption>icône Android</figcaption></figure>
+        <figure>${svg(id, 48, 'round')}<figcaption>48 px</figcaption></figure>
+        <figure>${svg(id, 24)}<figcaption>onglet</figcaption></figure>
+      </div>
+    </div>`;
+  document.getElementById('refs').innerHTML = refs.map((l) => card(l, 'ref')).join('');
+  document.getElementById('grid').innerHTML = logos.map((l) => card(l)).join('');
+</script>
+</body>
+</html>
