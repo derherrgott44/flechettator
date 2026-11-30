@@ -15,6 +15,7 @@ const screens: Record<Screen, (root: HTMLElement) => void> = {
 };
 
 let current: Screen = 'home';
+const listeners: ((screen: Screen) => void)[] = [];
 
 /** Affiche `screen` dans `#app` à la place de l'écran courant. */
 export function navigate(screen: Screen): void {
@@ -23,6 +24,12 @@ export function navigate(screen: Screen): void {
   if (!root) return;
   root.replaceChildren();
   screens[screen](root);
+  for (const listener of listeners) listener(screen);
+}
+
+/** Appelle `listener` après chaque affichage d'écran, une fois son rendu terminé. */
+export function onNavigate(listener: (screen: Screen) => void): void {
+  listeners.push(listener);
 }
 
 export function currentScreen(): Screen {

@@ -344,3 +344,18 @@ input {
   border-color: var(--mark);
   font-weight: bold;
 }
+
+.update-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: calc(8px + env(safe-area-inset-top)) 16px 8px;
+  border-bottom: 1px solid #4a4d55;
+  background: #34363d;
+  font-size: 0.95rem;
+}
+
+.update-now {
+  flex-shrink: 0;
+}

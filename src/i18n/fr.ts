@@ -22,4 +22,7 @@ export const fr = {
   victory: 'Victoire !',
   finalScores: 'Scores finaux',
   replay: 'Rejouer',
+  installApp: 'Installer l’application',
+  updateAvailable: 'Nouvelle version disponible',
+  updateNow: 'Mettre à jour',
 };
