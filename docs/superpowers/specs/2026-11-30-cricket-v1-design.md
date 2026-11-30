@@ -1,0 +1,145 @@
+# Fléchettator — Cahier des charges V1 : Cricket
+
+*Rédigé le 2026-11-30, à partir de l'atelier avec le product owner.*
+
+## 1. Intention
+
+Remplacer l'ardoise par un tableau de score de Cricket sur smartphone, posé près de la cible, pour des parties entre amis — y compris dans des lieux sans réseau (cave, bar). L'application doit être **installable**, **jouable entièrement hors ligne** et **performante** (réaction instantanée, démarrage immédiat).
+
+Le modèle de référence est une application existante (capture fournie par le PO) : grille numéros × joueurs, saisie d'une marque par toucher sur la case, symboles `/ ✕ ⊗`, thème sombre, gros bouton Annuler.
+
+## 2. Objectifs, non-objectifs, anti-objectifs
+
+**Objectifs V1**
+- Tenir le score d'une partie de Cricket Standard de 1 à 4 joueurs, sur un seul téléphone Android.
+- Fonctionner sans réseau après la première visite ; installable sur l'écran d'accueil.
+- Saisie aussi rapide qu'une ardoise : un toucher = une marque.
+
+**Non-objectifs V1** (feuille de route future)
+- Variantes Cut-Throat et No Score.
+- Équipes, manches / matchs en N manches.
+- Historique des parties, statistiques, palmarès, export/import.
+- Gestion des tours (joueur actif, compteur de fléchettes, limite de tours).
+- Écran « Règles » (résumé des règles dans l'application).
+- iOS / Safari, autres langues que le français, publication sur les stores.
+
+**Anti-objectifs** (échec même si « ça marche »)
+- Une saisie lente ou imprécise au pouce (cases trop petites, latence perceptible).
+- Une application qui ne se met pas à jour, ou qui perd la partie en cours si elle est fermée.
+- Une dépendance au réseau, à un compte ou à un serveur pour jouer.
+
+## 3. Contraintes
+
+- **Cible** : Android 10+ avec Chrome récent (Chromium). iOS non supporté en V1.
+- **Hors ligne** : tout fonctionne sans réseau après le premier chargement en HTTPS.
+- **Stockage** : uniquement local au téléphone (`localStorage` ou IndexedDB). Aucune donnée transmise.
+- **Hébergement** : GitHub Pages (`https://derherrgott44.github.io/flechettator/`). ⚠ Le dépôt est actuellement privé : Pages gratuit impose de le passer en public — action à valider explicitement avec le PO au moment du premier déploiement. La V1 inclut la configuration du build pour Pages (`base: '/flechettator/'`) et le workflow GitHub Actions ; seule la mise en ligne effective attend cette validation *(choix assistant)*.
+- **Langue** : français uniquement, textes centralisés dans un seul module pour une traduction future.
+
+## 4. Règles du Cricket Standard (V1)
+
+- Numéros en jeu : 15, 16, 17, 18, 19, 20 et Bull (B).
+- **Marque** : chaque toucher sur une case ajoute 1 marque au joueur sur ce numéro. Un double se saisit en 2 touchers, un triple en 3. Bull : l'anneau extérieur (25) = 1 marque, le centre (double bull, 50) = 2 marques, donc 2 touchers.
+- **Fermeture** : un numéro est fermé pour un joueur à 3 marques.
+- **Points** : chaque marque au-delà de la 3ᵉ rapporte la valeur du numéro (Bull = 25) au joueur, **à condition qu'au moins un adversaire n'ait pas encore fermé ce numéro**.
+- **Case inerte** *(choix assistant)* : quand un joueur a fermé un numéro et que tous ses adversaires l'ont aussi fermé, un toucher sur sa case ne fait rien (ni marque, ni vibration, rien d'enregistré). « Annuler » ne porte donc que sur des marques réellement comptées.
+- **Numéro mort** : quand tous les joueurs ont fermé un numéro, la ligne est grisée.
+- **Victoire** : un joueur gagne dès qu'il a fermé les 7 numéros **et** que son score est ≥ celui de chacun des autres joueurs. Vérifiée après chaque marque, pour le joueur qui vient de marquer *(choix assistant : à égalité, le premier à remplir la condition gagne)*. Un joueur qui a tout fermé mais est mené au score continue de marquer sur les numéros encore ouverts chez un adversaire ; la partie se termine quand un joueur remplit la condition. Pas de bouton « Terminer » : « Quitter » suffit *(choix assistant)*.
+- **Partie à 1 joueur** (entraînement) : pas d'adversaire, donc aucun point ; la partie se termine quand les 7 numéros sont fermés.
+- **Sources** (vérifiées le 2026-11-30) : [Wikipedia — Cricket (darts)](https://en.wikipedia.org/wiki/Cricket_(darts)) (« has equal or more points than his opponent, that player wins » ; bull extérieur 1 marque, centre 2 marques) et [DARTSLIVE — Cricket](https://www.dartslive.com/beginner/en/cricket/). Ni l'une ni l'autre ne formule la règle à 3-4 joueurs en Standard ; Wikipedia l'implique (« scoring points on closed numbers until all players have closed a given number »), d'où la règle « au moins un adversaire » retenue par le PO.
+- Le calcul des points est isolé dans une fonction/module unique, pour pouvoir ajouter Cut-Throat et No Score sans réécrire le moteur.
+
+## 5. Parcours et écrans
+
+### 5.1 Accueil
+- Bouton **Nouvelle partie**.
+- Bouton **Reprendre la partie** si une partie en cours est sauvegardée.
+- Bouton **Installer l'application** quand Chrome le permet (événement `beforeinstallprompt`), masqué une fois installée.
+
+### 5.2 Préparation
+- Choix du nombre de joueurs : 1 à 4.
+- Un champ prénom par joueur, 8 caractères max ; vide → nom par défaut `J1`, `J2`…
+- **Joueurs récents** proposés en puces à toucher (stockés localement, les plus récents d'abord, ~10 max).
+- Ordre des joueurs modifiable par glisser-déposer (indicatif : l'application ne gère pas les tours), codé sans bibliothèque (Pointer Events), avec boutons ↑/↓ en complément pour l'accessibilité *(choix assistant)*.
+- Bouton **Commencer**.
+
+### 5.3 Partie
+
+```
+        Léa    Tom    Max    Zoé
+Score    40      0      0     25
+ 20      ⊗     ( )    ( )    ( )
+ 19     ( )    ( )    ( )    ( )
+ 18     ( )     ✕     ( )    ( )
+ 17     ( )    ( )    ( )    ( )
+ 16     ( )    ( )     ✕     ( )
+ 15     ( )     /     ( )    ( )
+  B     ( )    ( )    ( )     ⊗
+[            ANNULER              ]
+```
+
+- Grille : numéros à gauche (20 en haut → 15, puis B), une colonne par joueur, scores en haut.
+- Noms en en-tête, sur deux lignes en petite police si besoin, jamais tronqués à 3 lettres.
+- Symboles : 1 marque `/`, 2 marques `✕`, 3 marques `⊗`. Au-delà, le symbole reste `⊗` et le score augmente.
+- **Saisie libre** : toucher n'importe quelle case ajoute une marque à ce joueur sur ce numéro. Pas de joueur actif.
+- **Retour immédiat** à chaque marque : clignotement de la case + vibration courte (`navigator.vibrate`).
+- **Annuler** : retire la dernière marque ajoutée, quel que soit le joueur ; illimité jusqu'au début de la partie.
+- Zones tactiles ≥ 48 × 48 px, en portrait.
+- **Écran maintenu allumé** pendant la partie (Wake Lock API), relâché en dehors ; ré-acquis automatiquement au retour de l'application au premier plan (`visibilitychange`). Si l'API est indisponible ou refusée, la partie continue sans avertissement *(choix assistant)*.
+- Moyen de quitter la partie (menu ou bouton discret) avec confirmation ; la partie reste sauvegardée pour être reprise.
+
+### 5.4 Victoire
+- Annonce du gagnant et des scores finaux, en surimpression du tableau.
+- **Annuler** (si la dernière marque était une erreur → retour à la partie).
+- **Rejouer avec les mêmes joueurs**.
+- **Nouvelle partie** (retour à la préparation).
+- Une partie terminée n'est pas conservée (pas d'historique).
+
+## 6. Persistance
+
+- **Partie en cours** : stockée sous forme de **journal des marques** (joueur, numéro, dans l'ordre) d'où l'on recalcule marques, points et victoire ; « Annuler » retire la dernière entrée *(choix assistant)*. Sauvegardée automatiquement après chaque marque ou annulation ; restaurée au relancement (bouton « Reprendre »).
+- **Fin de partie** : la sauvegarde est conservée tant que l'écran de victoire est affiché (« Reprendre » rouvre cet écran, d'où « Annuler » reste possible) ; elle est effacée après « Rejouer » ou « Nouvelle partie » *(choix assistant)*.
+- **Version du format** : les données stockées portent un numéro de version. Une partie sauvegardée dans un format incompatible après une mise à jour est abandonnée avec un message, sans migration en V1 *(choix assistant)*.
+- **Joueurs récents** : liste de prénoms.
+- Rien d'autre n'est stocké.
+
+## 6 bis. Mises à jour de l'application
+
+Exigence PO : quand une nouvelle version est publiée, l'utilisateur doit pouvoir l'obtenir sans réinstaller l'application.
+
+- À chaque ouverture avec du réseau, l'application vérifie en arrière-plan si une nouvelle version existe et la télécharge (sans bloquer l'usage, sans effet hors ligne).
+- **Hors partie** (accueil, préparation) : la nouvelle version s'applique automatiquement au prochain lancement ; un bandeau « Nouvelle version disponible — Mettre à jour » permet aussi de l'appliquer tout de suite.
+- **Pendant une partie** : jamais de rechargement automatique ; seul le bandeau discret est affiché. Si l'utilisateur l'accepte, la partie en cours est sauvegardée puis reprise après rechargement.
+- Le numéro de version de l'application est affiché sur l'accueil (petit, en bas), pour savoir quelle version on utilise.
+- Compatibilité des données : voir « Version du format » (§ 6).
+
+## 7. Exigences de performance (critères de recette)
+
+Mesurées sur un Android d'entrée de gamme, ou Chrome DevTools en émulation (CPU ralenti ×4, réseau « 4G lente »).
+
+| Critère | Cible |
+|---|---|
+| Réaction au toucher (affichage de la marque) | < 50 ms |
+| Démarrage de l'application installée | < 1 s |
+| Premier chargement en 4G lente (page utilisable) | < 2 s |
+| Poids total compressé (hors icônes) | < 50 Ko |
+| Lighthouse Performance / Accessibilité / Bonnes pratiques | ≥ 95 |
+| Animations | 60 i/s, sans saccade |
+
+## 8. Apparence
+
+- Thème sombre, marques rouges très contrastées (cf. modèle).
+- Pas de police web téléchargée (polices système) pour le poids et le hors-ligne.
+- Icône et écran de démarrage de l'application installée.
+
+## 9. Approches techniques étudiées
+
+1. **HTML/CSS/JS sans outillage, service worker écrit à la main** — très léger, mais gestion du cache et des mises à jour manuelle, source fréquente de bugs (« l'appli ne se met pas à jour »). Écartée.
+2. **Vite + TypeScript, sans framework d'interface, vite-plugin-pwa (Workbox), tests Vitest, déploiement GitHub Actions → Pages** — léger, mises à jour gérées proprement, moteur de règles testé. **Retenue** (choix proposé par l'assistant, confirmé par l'exigence de performance du PO).
+3. **Vite + React ou Vue** — surdimensionné pour un tableau de score, pénalise le poids et le démarrage. Écartée.
+
+## 10. Laissé au développeur
+
+- Structure du code, découpage en modules (hors exigence : moteur de règles isolé et testé).
+- Choix `localStorage` vs IndexedDB.
+- Détails visuels (animations, espacements, icône), dans le respect du thème et des critères de performance.
