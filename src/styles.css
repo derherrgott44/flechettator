@@ -183,3 +183,103 @@ input {
   border-radius: 24px;
   background: #34363d;
 }
+
+.game {
+  gap: 12px;
+}
+
+.board {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: center;
+}
+
+.board th,
+.board td {
+  padding: 2px;
+}
+
+.board tr > :first-child {
+  width: 48px;
+}
+
+.board th[scope='row'] {
+  font-size: 1.1rem;
+}
+
+.score-row th[scope='row'] {
+  font-size: 0.85rem;
+}
+
+.player-head {
+  font-size: 0.85rem;
+  font-weight: normal;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  vertical-align: bottom;
+}
+
+.score-row td {
+  height: 40px;
+  font-size: 1.25rem;
+  font-weight: bold;
+}
+
+.cell {
+  display: block;
+  width: 100%;
+  min-width: 48px;
+  min-height: 52px;
+  padding: 0;
+  border: 1px solid #4a4d55;
+  border-radius: 8px;
+  background: #34363d;
+  color: var(--mark);
+  font-size: 1.9rem;
+  line-height: 1;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.dead th,
+.dead .cell {
+  opacity: 0.3;
+}
+
+/* Deux animations identiques : alterner leur nom relance le clignotement. */
+.cell.flash-a {
+  animation: flash-a 250ms ease-out;
+}
+
+.cell.flash-b {
+  animation: flash-b 250ms ease-out;
+}
+
+@keyframes flash-a {
+  from {
+    background: var(--mark);
+    color: var(--fg);
+  }
+}
+
+@keyframes flash-b {
+  from {
+    background: var(--mark);
+    color: var(--fg);
+  }
+}
+
+.game-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.undo {
+  flex: 1;
+  font-weight: bold;
+}
+
+.quit {
+  background: transparent;
+}

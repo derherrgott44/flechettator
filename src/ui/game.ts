@@ -1,0 +1,194 @@
+import { computeState, isDeadTarget, isMarkAllowed } from '../cricket/engine';
+import { TARGETS, type GameState, type Mark, type Target } from '../cricket/types';
+import { fr } from '../i18n/fr';
+import { keepScreenOn, releaseScreen, vibrate } from '../platform';
+import { loadGame, saveGame } from '../storage';
+import { navigate } from './router';
+
+const BULL: Target = 25;
+
+/** Symbole d'une case selon le nombre de marques : `/`, `✕`, puis `⊗` à partir de 3. */
+export function symbolFor(marks: number): '' | '/' | '✕' | '⊗' {
+  if (marks <= 0) return '';
+  if (marks === 1) return '/';
+  if (marks === 2) return '✕';
+  return '⊗';
+}
+
+type VictoryCallback = (state: GameState) => void;
+
+let victoryCallback: VictoryCallback | null = null;
+
+/**
+ * Enregistre la fonction appelée quand la partie affichée a un gagnant : après
+ * la marque qui donne la victoire, et dès l'affichage de l'écran si la partie
+ * reprise est déjà gagnée. `null` retire la fonction enregistrée.
+ */
+export function onVictory(cb: VictoryCallback | null): void {
+  victoryCallback = cb;
+}
+
+/**
+ * Écran de partie : grille des numéros (20 → 15 puis B) avec une colonne par
+ * joueur et la ligne des scores en haut, boutons « Annuler » et « Quitter ».
+ *
+ * L'état est toujours recalculé depuis le journal sauvegardé. La grille est
+ * construite une seule fois puis mise à jour sur place à chaque marque pour
+ * que la marque s'affiche sans délai. Sans partie sauvegardée valide, retour
+ * à l'accueil.
+ */
+export function render(root: HTMLElement): void {
+  const saved = loadGame();
+  if (saved.status !== 'ok') {
+    navigate('home');
+    return;
+  }
+  const { players } = saved.game;
+  const log: Mark[] = [...saved.game.log];
+
+  const screen = document.createElement('section');
+  screen.className = 'screen game';
+
+  const table = document.createElement('table');
+  table.className = 'board';
+
+  const head = document.createElement('thead');
+  const namesRow = document.createElement('tr');
+  namesRow.append(document.createElement('td'));
+  for (const name of players) {
+    const th = document.createElement('th');
+    th.scope = 'col';
+    th.className = 'player-head';
+    th.textContent = name;
+    namesRow.append(th);
+  }
+  const scoreRow = document.createElement('tr');
+  scoreRow.className = 'score-row';
+  const scoreLabel = document.createElement('th');
+  scoreLabel.scope = 'row';
+  scoreLabel.textContent = fr.score;
+  scoreRow.append(scoreLabel);
+  const scores = players.map((_, player) => {
+    const td = document.createElement('td');
+    td.className = 'score';
+    td.dataset.player = String(player);
+    scoreRow.append(td);
+    return td;
+  });
+  head.append(namesRow, scoreRow);
+
+  const body = document.createElement('tbody');
+  const rows = new Map<Target, HTMLTableRowElement>();
+  const cells = new Map<Target, HTMLButtonElement[]>();
+  for (const target of TARGETS) {
+    const row = document.createElement('tr');
+    row.dataset.target = String(target);
+    const label = target === BULL ? fr.bull : String(target);
+    const th = document.createElement('th');
+    th.scope = 'row';
+    th.textContent = label;
+    row.append(th);
+    cells.set(
+      target,
+      players.map((name, player) => {
+        const td = document.createElement('td');
+        const cell = document.createElement('button');
+        cell.type = 'button';
+        cell.className = 'cell';
+        cell.dataset.player = String(player);
+        cell.dataset.target = String(target);
+        cell.setAttribute('aria-label', `${name}, ${label}`);
+        td.append(cell);
+        row.append(td);
+        return cell;
+      }),
+    );
+    rows.set(target, row);
+    body.append(row);
+  }
+  table.append(head, body);
+
+  /** Reporte l'état calculé sur la grille, en ne touchant que ce qui change. */
+  const update = (state: GameState): void => {
+    state.players.forEach((p, player) => {
+      setText(scores[player], String(p.score));
+      for (const target of TARGETS) setText(cells.get(target)![player], symbolFor(p.marks[target]));
+    });
+    for (const target of TARGETS) {
+      rows.get(target)!.classList.toggle('dead', isDeadTarget(state, target));
+    }
+  };
+
+  /**
+   * Toucher d'une case : ignoré si la case est inerte ou la partie terminée ;
+   * sinon la marque est journalisée, sauvegardée et affichée avec clignotement
+   * et vibration.
+   */
+  const mark = (cell: HTMLButtonElement): void => {
+    const player = Number(cell.dataset.player);
+    const target = Number(cell.dataset.target) as Target;
+    if (!isMarkAllowed(computeState(players.length, log), player, target)) return;
+    log.push({ player, target });
+    saveGame({ players, log });
+    const state = computeState(players.length, log);
+    update(state);
+    flash(cell);
+    vibrate();
+    if (state.winner !== null) victoryCallback?.(state);
+  };
+
+  table.addEventListener('click', (event) => {
+    const cell = (event.target as Element).closest<HTMLButtonElement>('button.cell');
+    if (cell) mark(cell);
+  });
+
+  const actions = document.createElement('div');
+  actions.className = 'game-actions';
+  const undo = button(fr.undo, 'button undo');
+  undo.id = 'undo';
+  undo.addEventListener('click', () => {
+    if (log.length === 0) return;
+    log.pop();
+    saveGame({ players, log });
+    update(computeState(players.length, log));
+  });
+  const quit = button(fr.quit, 'button quit');
+  quit.id = 'quit';
+  quit.addEventListener('click', () => {
+    if (!confirm(fr.quitConfirm)) return;
+    releaseScreen();
+    navigate('home');
+  });
+  actions.append(undo, quit);
+
+  screen.append(table, actions);
+  root.append(screen);
+
+  const state = computeState(players.length, log);
+  update(state);
+  void keepScreenOn();
+  if (state.winner !== null) victoryCallback?.(state);
+}
+
+function setText(el: HTMLElement, text: string): void {
+  if (el.textContent !== text) el.textContent = text;
+}
+
+/**
+ * Relance l'animation de clignotement en alternant deux classes aux
+ * animations identiques : changer le nom de l'animation la redémarre sans
+ * forcer de recalcul de mise en page.
+ */
+function flash(cell: HTMLElement): void {
+  const next = cell.classList.contains('flash-a') ? 'flash-b' : 'flash-a';
+  cell.classList.remove('flash-a', 'flash-b');
+  cell.classList.add(next);
+}
+
+function button(label: string, className: string): HTMLButtonElement {
+  const el = document.createElement('button');
+  el.type = 'button';
+  el.className = className;
+  el.textContent = label;
+  return el;
+}

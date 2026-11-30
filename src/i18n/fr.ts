@@ -14,5 +14,9 @@ export const fr = {
   moveDown: 'Descendre',
   recentPlayers: 'Joueurs récents',
   start: 'Commencer',
-  gamePlaceholder: 'Partie en cours…',
+  score: 'Score',
+  bull: 'B',
+  undo: 'Annuler',
+  quit: 'Quitter',
+  quitConfirm: 'Quitter la partie ? Elle restera sauvegardée pour être reprise.',
 };

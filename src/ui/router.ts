@@ -1,4 +1,4 @@
-import { fr } from '../i18n/fr';
+import { render as renderGame } from './game';
 import { render as renderHome } from './home';
 import { render as renderSetup } from './setup';
 
@@ -11,12 +11,7 @@ export type Screen = 'home' | 'setup' | 'game';
 const screens: Record<Screen, (root: HTMLElement) => void> = {
   home: (root) => renderHome(root),
   setup: (root) => renderSetup(root),
-  // Provisoire : l'écran de partie arrive avec la tâche suivante.
-  game: (root) => {
-    const p = document.createElement('p');
-    p.textContent = fr.gamePlaceholder;
-    root.append(p);
-  },
+  game: (root) => renderGame(root),
 };
 
 let current: Screen = 'home';
