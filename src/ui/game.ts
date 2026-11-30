@@ -15,7 +15,17 @@ export function symbolFor(marks: number): '' | '/' | '✕' | '⊗' {
   return '⊗';
 }
 
-type VictoryCallback = (state: GameState) => void;
+/** Ce que l'écran de partie fournit à l'écran de victoire. */
+export interface VictoryContext {
+  /** Écran de partie, sur lequel la victoire s'affiche en surimpression. */
+  screen: HTMLElement;
+  /** Noms des joueurs, dans l'ordre des colonnes. */
+  players: string[];
+  /** Retire la dernière marque (sauvegarde et grille mises à jour). */
+  undo: () => void;
+}
+
+type VictoryCallback = (state: GameState, context: VictoryContext) => void;
 
 let victoryCallback: VictoryCallback | null = null;
 
@@ -134,8 +144,18 @@ export function render(root: HTMLElement): void {
     update(state);
     flash(cell);
     vibrate();
-    if (state.winner !== null) victoryCallback?.(state);
+    if (state.winner !== null) victoryCallback?.(state, context);
   };
+
+  /** Retire la dernière marque du journal ; sans effet sur une partie vierge. */
+  const undoLast = (): void => {
+    if (log.length === 0) return;
+    log.pop();
+    saveGame({ players, log });
+    update(computeState(players.length, log));
+  };
+
+  const context: VictoryContext = { screen, players, undo: undoLast };
 
   table.addEventListener('click', (event) => {
     const cell = (event.target as Element).closest<HTMLButtonElement>('button.cell');
@@ -146,12 +166,7 @@ export function render(root: HTMLElement): void {
   actions.className = 'game-actions';
   const undo = button(fr.undo, 'button undo');
   undo.id = 'undo';
-  undo.addEventListener('click', () => {
-    if (log.length === 0) return;
-    log.pop();
-    saveGame({ players, log });
-    update(computeState(players.length, log));
-  });
+  undo.addEventListener('click', undoLast);
   const quit = button(fr.quit, 'button quit');
   quit.id = 'quit';
   quit.addEventListener('click', () => {
@@ -167,7 +182,7 @@ export function render(root: HTMLElement): void {
   const state = computeState(players.length, log);
   update(state);
   void keepScreenOn();
-  if (state.winner !== null) victoryCallback?.(state);
+  if (state.winner !== null) victoryCallback?.(state, context);
 }
 
 function setText(el: HTMLElement, text: string): void {

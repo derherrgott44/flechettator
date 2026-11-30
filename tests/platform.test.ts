@@ -68,4 +68,16 @@ describe('maintien de l’écran allumé', () => {
     await Promise.resolve();
     expect(api.request).toHaveBeenCalledTimes(2);
   });
+
+  it('relâche le verrou tenu quand on le redemande', async () => {
+    const { api, locks } = fakeWakeLock();
+    await keepScreenOn();
+    await keepScreenOn();
+    expect(api.request).toHaveBeenCalledTimes(2);
+    expect(locks[0].release).toHaveBeenCalled();
+    expect(locks[1].release).not.toHaveBeenCalled();
+
+    releaseScreen();
+    expect(locks[1].release).toHaveBeenCalled();
+  });
 });

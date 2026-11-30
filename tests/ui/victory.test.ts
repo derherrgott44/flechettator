@@ -1,0 +1,140 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Mark, Target } from '../../src/cricket/types';
+import { releaseScreen } from '../../src/platform';
+import { loadGame, saveGame } from '../../src/storage';
+import { onVictory } from '../../src/ui/game';
+import { currentScreen, navigate } from '../../src/ui/router';
+import { showVictory } from '../../src/ui/victory';
+
+let app: HTMLElement;
+
+/** Marques qui ferment tous les numéros de J0, sauf la dernière marque du Bull. */
+const ALMOST_WON: Mark[] = ([20, 19, 18, 17, 16, 15, 25] as Target[]).flatMap((target) =>
+  [0, 1, 2].map(() => ({ player: 0, target })),
+).slice(0, -1);
+
+beforeEach(() => {
+  localStorage.clear();
+  document.body.innerHTML = '<main id="app"></main>';
+  app = document.querySelector<HTMLElement>('#app')!;
+  onVictory(showVictory);
+});
+
+afterEach(() => {
+  onVictory(null);
+  releaseScreen();
+  delete (navigator as { wakeLock?: unknown }).wakeLock;
+});
+
+/** Simule `navigator.wakeLock` et renvoie la fonction de relâche de chaque verrou obtenu. */
+function fakeWakeLock() {
+  const releases: ReturnType<typeof vi.fn>[] = [];
+  const api = {
+    request: vi.fn(async () => {
+      const release = vi.fn(async () => {});
+      releases.push(release);
+      return { release };
+    }),
+  };
+  Object.defineProperty(navigator, 'wakeLock', { value: api, configurable: true });
+  return releases;
+}
+
+/** Laisse aboutir la demande de verrou d'écran lancée au rendu. */
+async function flush(): Promise<void> {
+  for (let i = 0; i < 5; i++) await Promise.resolve();
+}
+
+function click(selector: string): void {
+  const el = app.querySelector<HTMLButtonElement>(selector);
+  if (!el) throw new Error(`introuvable : ${selector}`);
+  el.click();
+}
+
+/** Ouvre une partie Léa/Tom où Léa n'a plus qu'une marque de Bull à poser. */
+function startAlmostWon(): void {
+  saveGame({ players: ['Léa', 'Tom'], log: [...ALMOST_WON, { player: 1, target: 20 }] });
+  navigate('game');
+}
+
+/** Pose la marque gagnante de Léa. */
+function win(): void {
+  click('button.cell[data-player="0"][data-target="25"]');
+}
+
+function savedGame() {
+  const saved = loadGame();
+  if (saved.status !== 'ok') throw new Error('aucune partie sauvegardée');
+  return saved.game;
+}
+
+describe('écran de victoire', () => {
+  it('s’affiche avec le gagnant et les scores quand une marque donne la victoire', () => {
+    startAlmostWon();
+    expect(app.querySelector('#victory')).toBeNull();
+    win();
+    const overlay = app.querySelector('#victory');
+    expect(overlay).not.toBeNull();
+    expect(overlay!.querySelector('.winner-name')?.textContent).toBe('Léa');
+    expect(overlay!.textContent).toContain('Tom');
+    expect(overlay!.querySelectorAll('.final-score')).toHaveLength(2);
+  });
+
+  it('« Annuler » retire la dernière marque, ferme l’écran et rend la grille jouable', () => {
+    startAlmostWon();
+    win();
+    const before = savedGame().log.length;
+    click('#victory-undo');
+    expect(app.querySelector('#victory')).toBeNull();
+    expect(savedGame().log).toHaveLength(before - 1);
+    click('button.cell[data-player="1"][data-target="19"]');
+    expect(savedGame().log).toHaveLength(before);
+    expect(app.querySelector('#victory')).toBeNull();
+  });
+
+  it('se rouvre en regagnant après une annulation', () => {
+    startAlmostWon();
+    win();
+    click('#victory-undo');
+    win();
+    expect(app.querySelectorAll('#victory')).toHaveLength(1);
+  });
+
+  it('« Rejouer » relâche l’écran et repart d’un journal vide avec les mêmes joueurs', async () => {
+    const releases = fakeWakeLock();
+    startAlmostWon();
+    await flush();
+    win();
+    click('#victory-undo');
+    win();
+    click('#replay');
+    expect(releases[0]).toHaveBeenCalled();
+    await flush();
+    expect(releases).toHaveLength(2);
+    expect(releases[1]).not.toHaveBeenCalled();
+    expect(savedGame()).toEqual({ v: 1, players: ['Léa', 'Tom'], log: [] });
+    expect(currentScreen()).toBe('game');
+    expect(app.querySelector('#victory')).toBeNull();
+    expect(app.querySelectorAll('button.cell')).toHaveLength(14);
+  });
+
+  it('« Nouvelle partie » relâche l’écran, efface la sauvegarde et ouvre la préparation', async () => {
+    const releases = fakeWakeLock();
+    startAlmostWon();
+    await flush();
+    win();
+    click('#victory-undo');
+    win();
+    click('#new-game');
+    expect(releases).toHaveLength(1);
+    expect(releases[0]).toHaveBeenCalled();
+    expect(loadGame().status).toBe('none');
+    expect(currentScreen()).toBe('setup');
+  });
+
+  it('se réaffiche à la reprise d’une partie gagnée sauvegardée', () => {
+    saveGame({ players: ['Léa', 'Tom'], log: [...ALMOST_WON, { player: 0, target: 25 }] });
+    navigate('game');
+    expect(app.querySelector('#victory .winner-name')?.textContent).toBe('Léa');
+  });
+});

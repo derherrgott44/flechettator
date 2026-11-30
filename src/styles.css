@@ -283,3 +283,64 @@ input {
 .quit {
   background: transparent;
 }
+
+.victory {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgb(0 0 0 / 70%);
+}
+
+.victory-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 360px;
+  padding: 24px 16px;
+  border: 2px solid var(--mark);
+  border-radius: 12px;
+  background: var(--bg);
+  text-align: center;
+}
+
+.winner-name {
+  margin: 0;
+  color: var(--mark);
+  font-size: 2.5rem;
+  font-weight: bold;
+  overflow-wrap: anywhere;
+}
+
+.victory-panel h3 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: normal;
+  opacity: 0.75;
+}
+
+.final-scores {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.final-score {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 8px;
+  font-size: 1.15rem;
+}
+
+.final-score.winner {
+  font-weight: bold;
+}
+
+.replay {
+  background: var(--mark);
+  border-color: var(--mark);
+  font-weight: bold;
+}

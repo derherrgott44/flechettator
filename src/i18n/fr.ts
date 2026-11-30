@@ -19,4 +19,7 @@ export const fr = {
   undo: 'Annuler',
   quit: 'Quitter',
   quitConfirm: 'Quitter la partie ? Elle restera sauvegardée pour être reprise.',
+  victory: 'Victoire !',
+  finalScores: 'Scores finaux',
+  replay: 'Rejouer',
 };

@@ -1,0 +1,94 @@
+import type { GameState } from '../cricket/types';
+import { fr } from '../i18n/fr';
+import { releaseScreen } from '../platform';
+import { clearGame, saveGame } from '../storage';
+import type { VictoryContext } from './game';
+import { navigate } from './router';
+
+/**
+ * Écran de victoire, en surimpression de l'écran de partie : nom du gagnant,
+ * scores finaux et trois choix.
+ *
+ * - « Annuler » retire la marque gagnante et referme l'écran : la partie
+ *   reprend (l'écran de partie ne prévient pas de nouveau après une annulation).
+ * - « Rejouer » repart des mêmes joueurs avec un journal vide.
+ * - « Nouvelle partie » efface la sauvegarde et ouvre la préparation.
+ *
+ * La sauvegarde de la partie gagnée est conservée tant que cet écran est
+ * affiché : la reprise rouvre la partie, donc cet écran. Quitter la partie
+ * relâche le verrou d'écran, le routeur n'ayant pas de hook de sortie ;
+ * « Rejouer » le reprend en réaffichant l'écran de partie.
+ */
+export function showVictory(state: GameState, { screen, players, undo }: VictoryContext): void {
+  if (state.winner === null || screen.querySelector('#victory')) return;
+
+  const overlay = document.createElement('div');
+  overlay.id = 'victory';
+  overlay.className = 'victory';
+  overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-modal', 'true');
+  overlay.setAttribute('aria-labelledby', 'victory-title');
+
+  const panel = document.createElement('div');
+  panel.className = 'victory-panel';
+
+  const title = document.createElement('h2');
+  title.id = 'victory-title';
+  title.textContent = fr.victory;
+  const winner = document.createElement('p');
+  winner.className = 'winner-name';
+  winner.textContent = players[state.winner];
+
+  const scoresTitle = document.createElement('h3');
+  scoresTitle.textContent = fr.finalScores;
+  const scores = document.createElement('ul');
+  scores.className = 'final-scores';
+  state.players.forEach((p, player) => {
+    const item = document.createElement('li');
+    item.className = player === state.winner ? 'final-score winner' : 'final-score';
+    const name = document.createElement('span');
+    name.textContent = players[player];
+    const score = document.createElement('span');
+    score.textContent = String(p.score);
+    item.append(name, score);
+    scores.append(item);
+  });
+
+  const actions = document.createElement('div');
+  actions.className = 'actions';
+  actions.append(
+    actionButton(fr.undo, 'victory-undo', 'button', () => {
+      overlay.remove();
+      undo();
+    }),
+    actionButton(fr.replay, 'replay', 'button replay', () => {
+      releaseScreen();
+      saveGame({ players, log: [] });
+      navigate('game');
+    }),
+    actionButton(fr.newGame, 'new-game', 'button', () => {
+      releaseScreen();
+      clearGame();
+      navigate('setup');
+    }),
+  );
+
+  panel.append(title, winner, scoresTitle, scores, actions);
+  overlay.append(panel);
+  screen.append(overlay);
+}
+
+function actionButton(
+  label: string,
+  id: string,
+  className: string,
+  onClick: () => void,
+): HTMLButtonElement {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.id = id;
+  button.className = className;
+  button.textContent = label;
+  button.addEventListener('click', onClick);
+  return button;
+}

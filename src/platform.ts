@@ -11,15 +11,20 @@ let lock: WakeLockSentinel | null = null;
 
 /**
  * Demande un verrou d'écran. API absente ou refus (batterie faible, page
- * masquée…) : rien, la partie continue sans avertissement.
+ * masquée…) : rien, la partie continue sans avertissement. Le verrou déjà
+ * tenu est relâché au profit du nouveau, pour ne jamais en garder deux.
  */
 async function acquire(): Promise<void> {
   if (!('wakeLock' in navigator)) return;
   try {
     const sentinel = await navigator.wakeLock.request('screen');
     // `releaseScreen` a pu être appelé pendant la demande.
-    if (wanted) lock = sentinel;
-    else sentinel.release().catch(() => {});
+    if (wanted) {
+      lock?.release().catch(() => {});
+      lock = sentinel;
+    } else {
+      sentinel.release().catch(() => {});
+    }
   } catch {
     // Refus du navigateur : ignoré.
   }

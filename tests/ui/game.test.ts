@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { GameState } from '../../src/cricket/types';
+import { TARGETS, type GameState, type Mark } from '../../src/cricket/types';
 import { loadGame, saveGame } from '../../src/storage';
 import { onVictory, symbolFor } from '../../src/ui/game';
 import { currentScreen, navigate } from '../../src/ui/router';
@@ -146,4 +146,32 @@ describe('écran de partie', () => {
     tap(0, 25);
     expect(savedLog()).toHaveLength(21);
   });
+
+  it('prévient dès l’affichage quand la partie reprise est déjà gagnée', () => {
+    const winners: GameState[] = [];
+    onVictory((state) => winners.push(state));
+    saveGame({ players: ['Léa'], log: wonLog() });
+    navigate('game');
+    expect(winners).toHaveLength(1);
+    expect(winners[0].winner).toBe(0);
+  });
+
+  it('rend la grille jouable après l’annulation de la marque gagnante, sans prévenir à nouveau', () => {
+    const winners: GameState[] = [];
+    onVictory((state) => winners.push(state));
+    saveGame({ players: ['Léa', 'Tom'], log: wonLog() });
+    navigate('game');
+    expect(winners).toHaveLength(1);
+    app.querySelector<HTMLButtonElement>('#undo')!.click();
+    expect(winners).toHaveLength(1);
+    tap(1, 20);
+    expect(savedLog()).toHaveLength(21);
+    expect(savedLog().at(-1)).toEqual({ player: 1, target: 20 });
+    expect(winners).toHaveLength(1);
+  });
 });
+
+/** Journal où J0 ferme tous les numéros (21 marques) : J0 gagne. */
+function wonLog(): Mark[] {
+  return TARGETS.flatMap((target) => [0, 1, 2].map(() => ({ player: 0, target })));
+}
