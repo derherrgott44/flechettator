@@ -1,6 +1,6 @@
 import type { GameState } from '../cricket/types';
 import { fr } from '../i18n/fr';
-import { releaseScreen } from '../platform';
+import { keepScreenOn, releaseScreen } from '../platform';
 import { clearGame, saveGame } from '../storage';
 import type { VictoryContext } from './game';
 import { navigate } from './router';
@@ -10,17 +10,19 @@ import { navigate } from './router';
  * scores finaux et trois choix.
  *
  * - « Annuler » retire la marque gagnante et referme l'écran : la partie
- *   reprend (l'écran de partie ne prévient pas de nouveau après une annulation).
+ *   reprend (l'écran de partie ne prévient pas de nouveau après une annulation)
+ *   et l'écran est de nouveau maintenu allumé.
  * - « Rejouer » repart des mêmes joueurs avec un journal vide.
  * - « Nouvelle partie » efface la sauvegarde et ouvre la préparation.
  *
  * La sauvegarde de la partie gagnée est conservée tant que cet écran est
- * affiché : la reprise rouvre la partie, donc cet écran. Quitter la partie
- * relâche le verrou d'écran, le routeur n'ayant pas de hook de sortie ;
+ * affiché : la reprise rouvre la partie, donc cet écran. Le verrou d'écran est
+ * relâché dès l'affichage (la partie est finie, l'écran peut s'éteindre) ;
  * « Rejouer » le reprend en réaffichant l'écran de partie.
  */
 export function showVictory(state: GameState, { screen, players, undo }: VictoryContext): void {
   if (state.winner === null || screen.querySelector('#victory')) return;
+  releaseScreen();
 
   const overlay = document.createElement('div');
   overlay.id = 'victory';
@@ -60,6 +62,7 @@ export function showVictory(state: GameState, { screen, players, undo }: Victory
     actionButton(fr.undo, 'victory-undo', 'button', () => {
       overlay.remove();
       undo();
+      void keepScreenOn();
     }),
     actionButton(fr.replay, 'replay', 'button replay', () => {
       releaseScreen();

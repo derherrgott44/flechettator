@@ -1,23 +1,29 @@
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Le module virtuel de vite-plugin-pwa n'existe qu'au build : on le simule et
-// on garde les options passées à `registerSW` pour déclencher `onNeedRefresh`.
+// on garde les options passées à `registerSW` pour déclencher `onNeedRefresh`
+// et `onRegisteredSW`.
+type OnRegistered = (url: string, reg: ServiceWorkerRegistration | undefined) => void;
 const sw = vi.hoisted(() => ({
   updateSW: vi.fn(async (_reload?: boolean) => {}),
   onNeedRefresh: undefined as (() => void) | undefined,
+  onRegisteredSW: undefined as OnRegistered | undefined,
 }));
 
 vi.mock('virtual:pwa-register', () => ({
-  registerSW: (options: { onNeedRefresh?: () => void }) => {
+  registerSW: (options: { onNeedRefresh?: () => void; onRegisteredSW?: OnRegistered }) => {
     sw.onNeedRefresh = options.onNeedRefresh;
+    sw.onRegisteredSW = options.onRegisteredSW;
     return sw.updateSW;
   },
 }));
 
 import { fr } from '../src/i18n/fr';
-import { initPwa, shouldAutoApplyUpdate } from '../src/pwa';
-import { saveGame } from '../src/storage';
-import { navigate } from '../src/ui/router';
+import { initialScreen, initPwa, shouldAutoApplyUpdate } from '../src/pwa';
+import { clearGame, saveGame } from '../src/storage';
+import { currentScreen, navigate } from '../src/ui/router';
+
+const RESUME_KEY = 'flechettator.resumeAfterUpdate';
 
 /** Faux événement `beforeinstallprompt`, dont `prompt()` est espionné. */
 function fakeInstallPrompt() {
@@ -44,9 +50,31 @@ beforeAll(() => {
 
 beforeEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
   document.body.innerHTML = '<main id="app"></main>';
   sw.updateSW.mockClear();
 });
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  delete (document as { visibilityState?: unknown }).visibilityState;
+  delete (navigator as { onLine?: unknown }).onLine;
+});
+
+function setVisibility(state: DocumentVisibilityState): void {
+  Object.defineProperty(document, 'visibilityState', { value: state, configurable: true });
+  document.dispatchEvent(new Event('visibilitychange'));
+}
+
+function setOnline(online: boolean): void {
+  Object.defineProperty(navigator, 'onLine', { value: online, configurable: true });
+}
+
+/** Faux enregistrement de service worker dont `update()` est espionné. */
+function fakeRegistration(update = vi.fn(async () => {})) {
+  sw.onRegisteredSW!('/flechettator/sw.js', { update } as unknown as ServiceWorkerRegistration);
+  return update;
+}
 
 describe('shouldAutoApplyUpdate', () => {
   it('applique la mise à jour automatiquement sur l’accueil seulement', () => {
@@ -118,5 +146,93 @@ describe('mises à jour', () => {
 
     navigate('home');
     expect(sw.updateSW).toHaveBeenCalledWith(true);
+  });
+});
+
+describe('recherche de mise à jour au retour au premier plan', () => {
+  it('vérifie s’il existe une nouvelle version quand l’application redevient visible', () => {
+    const update = fakeRegistration();
+    setOnline(true);
+    setVisibility('visible');
+    expect(update).toHaveBeenCalledOnce();
+  });
+
+  it('ne vérifie rien hors ligne ni quand l’application passe en arrière-plan', () => {
+    const update = fakeRegistration();
+    setOnline(false);
+    setVisibility('visible');
+    setOnline(true);
+    setVisibility('hidden');
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('ignore les échecs de la vérification', async () => {
+    const update = fakeRegistration(
+      vi.fn(async () => {
+        throw new Error('réseau');
+      }),
+    );
+    setOnline(true);
+    expect(() => setVisibility('visible')).not.toThrow();
+    expect(update).toHaveBeenCalledOnce();
+    // Le rejet est absorbé : pas de rejet non géré signalé par Vitest.
+    await Promise.resolve();
+  });
+
+  it('ne fait rien sans enregistrement de service worker', () => {
+    sw.onRegisteredSW!('/flechettator/sw.js', undefined);
+    setOnline(true);
+    expect(() => setVisibility('visible')).not.toThrow();
+  });
+});
+
+describe('reprise de la partie après une mise à jour', () => {
+  it('reprend la partie au démarrage quand la mise à jour a été acceptée en partie', () => {
+    saveGame({ players: ['Léa', 'Tom'], log: [{ player: 0, target: 20 }] });
+    navigate('game');
+    sw.onNeedRefresh!();
+    updateBanner()!.querySelector<HTMLButtonElement>('button')!.click();
+    expect(sw.updateSW).toHaveBeenCalledWith(true);
+
+    // Rechargement : le démarrage rouvre la partie, une seule fois.
+    expect(initialScreen()).toBe('game');
+    expect(initialScreen()).toBe('home');
+  });
+
+  it('démarre sur l’accueil sans indicateur ou sans partie valide', () => {
+    saveGame({ players: ['Léa'], log: [] });
+    expect(initialScreen()).toBe('home');
+
+    sessionStorage.setItem(RESUME_KEY, '1');
+    clearGame();
+    expect(initialScreen()).toBe('home');
+    expect(sessionStorage.getItem(RESUME_KEY)).toBeNull();
+  });
+
+  it('n’arme pas la reprise pour une mise à jour acceptée hors partie', () => {
+    saveGame({ players: ['Léa'], log: [] });
+    navigate('setup');
+    sw.onNeedRefresh!();
+    updateBanner()!.querySelector<HTMLButtonElement>('button')!.click();
+    expect(initialScreen()).toBe('home');
+  });
+
+  it('démarre sur l’accueil quand sessionStorage est inaccessible', () => {
+    saveGame({ players: ['Léa'], log: [] });
+    navigate('game');
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('refusé', 'SecurityError');
+    });
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new DOMException('refusé', 'SecurityError');
+    });
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+      throw new DOMException('refusé', 'SecurityError');
+    });
+    sw.onNeedRefresh!();
+    expect(() => updateBanner()!.querySelector<HTMLButtonElement>('button')!.click()).not.toThrow();
+    expect(sw.updateSW).toHaveBeenCalledWith(true);
+    expect(initialScreen()).toBe('home');
+    expect(currentScreen()).toBe('game');
   });
 });

@@ -100,18 +100,34 @@ describe('écran de victoire', () => {
     expect(app.querySelectorAll('#victory')).toHaveLength(1);
   });
 
+  it('relâche le verrou d’écran à l’affichage et le reprend avec « Annuler »', async () => {
+    const releases = fakeWakeLock();
+    startAlmostWon();
+    await flush();
+    expect(releases).toHaveLength(1);
+    win();
+    expect(releases[0]).toHaveBeenCalled();
+
+    click('#victory-undo');
+    await flush();
+    expect(releases).toHaveLength(2);
+    expect(releases[1]).not.toHaveBeenCalled();
+  });
+
   it('« Rejouer » relâche l’écran et repart d’un journal vide avec les mêmes joueurs', async () => {
     const releases = fakeWakeLock();
     startAlmostWon();
     await flush();
     win();
     click('#victory-undo');
-    win();
-    click('#replay');
-    expect(releases[0]).toHaveBeenCalled();
     await flush();
+    win();
     expect(releases).toHaveLength(2);
-    expect(releases[1]).not.toHaveBeenCalled();
+    expect(releases.every((release) => release.mock.calls.length > 0)).toBe(true);
+    click('#replay');
+    await flush();
+    expect(releases).toHaveLength(3);
+    expect(releases[2]).not.toHaveBeenCalled();
     expect(savedGame()).toEqual({ v: 1, players: ['Léa', 'Tom'], log: [] });
     expect(currentScreen()).toBe('game');
     expect(app.querySelector('#victory')).toBeNull();
@@ -124,10 +140,12 @@ describe('écran de victoire', () => {
     await flush();
     win();
     click('#victory-undo');
+    await flush();
     win();
     click('#new-game');
-    expect(releases).toHaveLength(1);
-    expect(releases[0]).toHaveBeenCalled();
+    await flush();
+    expect(releases).toHaveLength(2);
+    expect(releases.every((release) => release.mock.calls.length > 0)).toBe(true);
     expect(loadGame().status).toBe('none');
     expect(currentScreen()).toBe('setup');
   });

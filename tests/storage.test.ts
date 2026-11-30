@@ -43,6 +43,25 @@ describe('sauvegarde de la partie', () => {
     expect(loadGame()).toEqual({ status: 'none' });
   });
 
+  it('renvoie none quand le nombre de joueurs n’est pas entre 1 et 4', () => {
+    localStorage.setItem('flechettator.game', JSON.stringify({ v: 1, players: [], log: [] }));
+    expect(loadGame()).toEqual({ status: 'none' });
+    localStorage.setItem(
+      'flechettator.game',
+      JSON.stringify({ v: 1, players: ['A', 'B', 'C', 'D', 'E'], log: [] }),
+    );
+    expect(loadGame()).toEqual({ status: 'none' });
+  });
+
+  it('écarte les entrées du journal qui ne sont pas des objets', () => {
+    const mark = { player: 0, target: 20 };
+    localStorage.setItem(
+      'flechettator.game',
+      JSON.stringify({ v: 1, players: ['Léa'], log: [null, 3, mark, 'x', true, mark] }),
+    );
+    expect(loadGame()).toEqual({ status: 'ok', game: { v: 1, players: ['Léa'], log: [mark, mark] } });
+  });
+
   it('signale une version incompatible puis efface la sauvegarde', () => {
     localStorage.setItem('flechettator.game', JSON.stringify({ v: 99, players: ['Léa'], log: [] }));
     expect(loadGame()).toEqual({ status: 'incompatible' });
