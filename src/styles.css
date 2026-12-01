@@ -234,6 +234,109 @@ input {
   text-align: center;
 }
 
+/* Choix des numéros (évolution V1.4) : sélecteur à 3 choix, puis puces ou case « Bull ». */
+.numbers {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.numbers legend {
+  margin-bottom: 8px;
+  padding: 0;
+}
+
+.numbers-modes {
+  display: flex;
+  gap: 8px;
+}
+
+.numbers-mode {
+  flex: 1;
+  padding: 0 4px;
+}
+
+.numbers-mode[aria-pressed='true'],
+.target-chip[aria-pressed='true'] {
+  background: var(--mark);
+  border-color: var(--mark);
+}
+
+/*
+ * 21 puces d'au moins 48 px : 3 lignes de 7 dès ~390 px de large (la plupart
+ * des téléphones), 6 par ligne sur les écrans de 360 px.
+ */
+.target-chips {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+  gap: 6px;
+}
+
+.target-chip {
+  min-width: 0;
+  min-height: 48px;
+  padding: 0;
+  border: 1px solid #4a4d55;
+  border-radius: 8px;
+  background: #34363d;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Puce bloquée : 7 cases déjà cochées. */
+.target-chip:disabled {
+  opacity: 0.35;
+}
+
+.numbers-count {
+  text-align: right;
+}
+
+/* Aperçu des cases cochées sur une cible simplifiée (décoratif). */
+.board-preview {
+  display: block;
+  width: 200px;
+  height: 200px;
+  margin: 4px auto 0;
+}
+
+.board-sector {
+  stroke: var(--bg);
+  stroke-width: 1.5;
+}
+
+.board-sector.dark {
+  fill: #1b1c20;
+}
+
+.board-sector.light {
+  fill: #e8dcc0;
+}
+
+.board-sector.on {
+  fill: var(--mark);
+}
+
+.board-number {
+  fill: var(--fg);
+  opacity: 0.75;
+  font-size: 17px;
+  font-weight: 600;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.board-number.on,
+.board-bull {
+  opacity: 1;
+}
+
+.board-number.on {
+  fill: var(--mark);
+}
+
 /* Annonce de l'ordre tiré, en grand, par-dessus l'écran ; un toucher la ferme. */
 .order-reveal {
   position: fixed;

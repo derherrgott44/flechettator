@@ -39,6 +39,7 @@ Le modèle de référence est une application existante (capture fournie par le 
 ## 4. Règles du Cricket Standard (V1)
 
 - Numéros en jeu : 15, 16, 17, 18, 19, 20 et Bull (B).
+  - *Évolution V1.4* : c'est le mode **Classique** ; on peut aussi choisir soi-même les 7 cases ou les tirer au sort (voir `2026-12-01-cricket-numeros-design.md`). Les règles ci-dessous s'appliquent aux 7 cases de la partie, chaque marque au-delà de la 3ᵉ rapportant la valeur du numéro.
 - **Marque** : chaque toucher sur une case ajoute 1 marque au joueur sur ce numéro. Un double se saisit en 2 touchers, un triple en 3. Bull : l'anneau extérieur (25) = 1 marque, le centre (double bull, 50) = 2 marques, donc 2 touchers.
 - **Fermeture** : un numéro est fermé pour un joueur à 3 marques.
 - **Points** : chaque marque au-delà de la 3ᵉ rapporte la valeur du numéro (Bull = 25) au joueur, **à condition qu'au moins un adversaire n'ait pas encore fermé ce numéro**.
@@ -67,6 +68,7 @@ Le modèle de référence est une application existante (capture fournie par le 
 - **Ordre aléatoire** *(évolution V1.1)* : bouton « 🎲 Ordre aléatoire » qui mélange uniformément (Fisher-Yates) les noms des joueurs en jeu ; les champs au-delà du nombre choisi ne bougent pas. On joue dans l'ordre affiché (pas de numéro ni de pastille). Bouton inactif avec un seul joueur *(choix assistant)*. « Rejouer » garde l'ordre de la partie précédente.
   - *Évolution V1.3* : le bouton devient une **case à cocher** « 🎲 Ordre aléatoire » (décochée par défaut, choix mémorisé sur l'appareil, désactivée avec un seul joueur). L'ordre n'est plus mélangé à l'avance mais **tiré au sort au clic sur « Commencer »** : le bouton devient « Tirage au sort… », l'écran ne réagit plus aux touchers et les lignes de saisie sont remplacées par de simples étiquettes (rectangles avec le nom, sans champ, poignée ni flèche), qui glissent et s'échangent de plus en plus lentement (~2,1 s), l'ordre tiré reste affiché ~0,5 s, puis il est **annoncé en grand** : panneau plein écran « Ordre de jeu », joueurs numérotés (numéros en rouge) et alignés à gauche, la liste étant centrée dans l'écran, barre qui se vide en 3 s ; la partie démarre à la fin du délai, ou tout de suite si l'on touche le panneau. Le glisser-déposer et ↑/↓ restent disponibles (ordre utilisé quand la case est décochée). Quitter l'écran pendant le tirage ou l'annonce ne lance pas de partie. Si le système demande de réduire les animations : pas de mélange animé (l'ordre est quand même annoncé, sans barre animée).
   - *Évolution V1.3* : avec la case cochée, **« Rejouer »** tire aussi un nouvel ordre : la fenêtre de victoire affiche « Tirage au sort… » et la liste des joueurs qui se mélange de la même façon, l'ordre est annoncé en grand comme ci-dessus, puis la partie démarre. Case décochée : « Rejouer » garde l'ordre de la partie précédente.
+- **Numéros** *(évolution V1.4, détail dans `2026-12-01-cricket-numeros-design.md`)* : sélecteur « Classique / Au choix / Aléatoire » juste avant « Commencer » (Classique par défaut), toujours 7 cases. « Au choix » : puces 1 à 20 et B avec compteur `n/7` (7 par ligne dès ~390 px de large, 6 à 360 px pour garder des puces de 48 px), les autres puces bloquées une fois 7 cases cochées, « Commencer » désactivé avec l'aide « Choisissez 7 numéros » tant qu'il n'y en a pas 7 (un problème de nom est signalé en priorité). Sous les puces, un **aperçu sur une cible** simplifiée (non interactif, ~200 px) montre en rouge les cases cochées à leur place réelle. « Aléatoire » : case « Inclure le Bull » (cochée par défaut) ; 6 numéros tirés parmi 1 à 20 + Bull, ou 7 numéros sans Bull, au clic sur « Commencer » (après le tirage de l'ordre). Réglage mémorisé sur l'appareil à chaque changement.
 - Bouton **Commencer**.
 
 ### 5.3 Partie
@@ -85,6 +87,7 @@ Score    40      0      0     25
 ```
 
 - Grille : numéros à gauche (20 en haut → 15, puis B), une colonne par joueur, scores en haut.
+  - *Évolution V1.4* : la grille affiche les 7 cases de la partie, du plus grand numéro au plus petit, Bull en bas. Une partie reprise garde ses propres numéros.
 - Noms en en-tête sur **une seule ligne** : la police se réduit automatiquement de 16 px jusqu'à 11 px minimum (lisibilité à 1-2 m) pour faire tenir le nom ; au-delà, fin coupée par « … » (nom complet en infobulle). Décision PO après essai de la V1.
   - *Évolution V1.3* : taille maximale portée à 20 px (noms courts plus lisibles) ; minimum inchangé.
 - Symboles : 1 marque `/`, 2 marques `✕`, 3 marques `⊗`. Au-delà, le symbole reste `⊗` et le score augmente.
@@ -111,6 +114,7 @@ Score    40      0      0     25
 - **Confettis** *(évolution V1.3)* : à l'apparition de l'écran de victoire, deux canons tirent des confettis depuis les coins bas (rouge, blanc, jaune, vert, bleu), qui retombent en tournoyant puis s'effacent (~3,5 s). Seulement quand la victoire vient d'être obtenue (marque ou « Rétablir »), pas en rouvrant une partie déjà gagnée. Aucun confetti si le système demande de réduire les animations. Les boutons restent utilisables pendant l'animation. Animation maison sur canvas, sans bibliothèque.
 - **Corriger** (si la dernière marque était une erreur → retour à la partie ; nommé « Annuler » en V1, renommé en *évolution V1.1*). *Évolution V1.2* : picto ↶, vibration + clignotement de la case corrigée, et la marque peut être rétablie depuis l'écran de partie (« Rétablir » rouvre alors l'écran de victoire).
 - **Rejouer avec les mêmes joueurs**.
+  - *Évolution V1.4* : sur les mêmes numéros que la partie terminée (Classique, Au choix) ; en Aléatoire, nouveau tirage avec la même règle pour le Bull.
 - **Nouvelle partie** (retour à la préparation).
 - Une partie terminée n'est pas conservée (pas d'historique).
 
@@ -119,7 +123,9 @@ Score    40      0      0     25
 - **Partie en cours** : stockée sous forme de **journal des marques** (joueur, numéro, dans l'ordre) d'où l'on recalcule marques, points et victoire ; « Corriger » retire la dernière entrée *(choix assistant)*. Sauvegardée automatiquement après chaque marque ou annulation ; restaurée au relancement (bouton « Reprendre »).
 - **Fin de partie** : la sauvegarde est conservée tant que l'écran de victoire est affiché (« Reprendre » rouvre cet écran, d'où « Corriger » reste possible) ; elle est effacée après « Rejouer » ou « Nouvelle partie » *(choix assistant)*.
 - **Version du format** : les données stockées portent un numéro de version. Une partie sauvegardée dans un format incompatible après une mise à jour est abandonnée avec un message, sans migration en V1 *(choix assistant)*.
+- *Évolution V1.4* : la partie sauvegardée contient aussi ses numéros (mode, Bull inclus ou non, 7 cases) ; format v2. Une partie v1 en cours est reprise en Classique au lieu d'être abandonnée.
 - **Joueurs récents** : liste de prénoms.
+- **Réglage « Numéros »** *(évolution V1.4)* : mode, sélection « Au choix » et case « Inclure le Bull ».
 - Rien d'autre n'est stocké.
 
 ## 6 bis. Mises à jour de l'application

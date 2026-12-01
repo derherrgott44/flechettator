@@ -1,15 +1,20 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { CLASSIC_TARGETS, type GameNumbers, classicNumbers } from '../src/cricket/numbers';
 import type { Mark } from '../src/cricket/types';
 import {
   clearGame,
   forgetPlayer,
   loadGame,
+  loadNumbersSettings,
   loadRandomOrder,
   loadRecentPlayers,
   rememberPlayers,
+  saveNumbersSettings,
   saveRandomOrder,
   saveGame,
 } from '../src/storage';
+
+const numbers = classicNumbers();
 
 beforeEach(() => {
   localStorage.clear();
@@ -22,8 +27,8 @@ describe('sauvegarde de la partie', () => {
       { player: 0, target: 20 },
       { player: 1, target: 25 },
     ];
-    saveGame({ players, log });
-    expect(loadGame()).toEqual({ status: 'ok', game: { v: 1, players, log } });
+    saveGame({ players, log, numbers });
+    expect(loadGame()).toEqual({ status: 'ok', game: { v: 2, players, log, numbers } });
   });
 
   it('renvoie none quand rien n’est stocké', () => {
@@ -62,7 +67,10 @@ describe('sauvegarde de la partie', () => {
       'flechettator.game',
       JSON.stringify({ v: 1, players: ['Léa'], log: [null, 3, mark, 'x', true, mark] }),
     );
-    expect(loadGame()).toEqual({ status: 'ok', game: { v: 1, players: ['Léa'], log: [mark, mark] } });
+    expect(loadGame()).toEqual({
+      status: 'ok',
+      game: { v: 2, players: ['Léa'], log: [mark, mark], numbers },
+    });
   });
 
   it('signale une version incompatible puis efface la sauvegarde', () => {
@@ -71,8 +79,43 @@ describe('sauvegarde de la partie', () => {
     expect(loadGame()).toEqual({ status: 'none' });
   });
 
+  it('sauvegarde et relit les numéros de la partie', () => {
+    const drawn: GameNumbers = { mode: 'random', includeBull: false, targets: [19, 12, 8, 7, 5, 2, 1] };
+    saveGame({ players: ['Léa'], log: [], numbers: drawn });
+    expect(loadGame()).toEqual({
+      status: 'ok',
+      game: { v: 2, players: ['Léa'], log: [], numbers: drawn },
+    });
+  });
+
+  it('relit une partie v1 en Classique, journal intact', () => {
+    localStorage.setItem(
+      'flechettator.game',
+      JSON.stringify({ v: 1, players: ['A', 'B'], log: [{ player: 0, target: 20 }] }),
+    );
+    expect(loadGame()).toEqual({
+      status: 'ok',
+      game: { v: 2, players: ['A', 'B'], log: [{ player: 0, target: 20 }], numbers },
+    });
+  });
+
+  it('v2 aux numéros invalides : none, sauvegarde conservée', () => {
+    const invalid = [
+      undefined,
+      { mode: 'classic', includeBull: true, targets: [20, 19, 18, 17, 16, 15] },
+      { mode: 'foo', includeBull: true, targets: [...CLASSIC_TARGETS] },
+      { mode: 'random', includeBull: 'oui', targets: [...CLASSIC_TARGETS] },
+    ];
+    for (const bad of invalid) {
+      const raw = JSON.stringify({ v: 2, players: ['Léa'], log: [], numbers: bad });
+      localStorage.setItem('flechettator.game', raw);
+      expect(loadGame()).toEqual({ status: 'none' });
+      expect(localStorage.getItem('flechettator.game')).toBe(raw);
+    }
+  });
+
   it('clearGame efface la sauvegarde', () => {
-    saveGame({ players: ['Léa'], log: [] });
+    saveGame({ players: ['Léa'], log: [], numbers });
     clearGame();
     expect(loadGame()).toEqual({ status: 'none' });
   });
@@ -100,12 +143,12 @@ describe('joueurs récents', () => {
 
   it('oublie un joueur quelle que soit la casse, sans toucher aux autres ni à la partie', () => {
     rememberPlayers(['Léa', 'Tom', 'Max']);
-    saveGame({ players: ['Tom', 'Léa'], log: [{ player: 0, target: 20 }] });
+    saveGame({ players: ['Tom', 'Léa'], log: [{ player: 0, target: 20 }], numbers });
     forgetPlayer('tom');
     expect(loadRecentPlayers()).toEqual(['Léa', 'Max']);
     expect(loadGame()).toEqual({
       status: 'ok',
-      game: { v: 1, players: ['Tom', 'Léa'], log: [{ player: 0, target: 20 }] },
+      game: { v: 2, players: ['Tom', 'Léa'], log: [{ player: 0, target: 20 }], numbers },
     });
   });
 
@@ -130,5 +173,45 @@ describe('ordre aléatoire', () => {
     expect(loadRandomOrder()).toBe(true);
     saveRandomOrder(false);
     expect(loadRandomOrder()).toBe(false);
+  });
+});
+
+describe('réglages des numéros', () => {
+  it('absents ou illisibles : Classique, Bull inclus, sélection Classique', () => {
+    const defaults = { mode: 'classic', custom: [...CLASSIC_TARGETS], includeBull: true };
+    expect(loadNumbersSettings()).toEqual(defaults);
+    localStorage.setItem('flechettator.numbers', '{');
+    expect(loadNumbersSettings()).toEqual(defaults);
+  });
+
+  it('mémorisés tels quels, sélection incomplète comprise', () => {
+    const settings = { mode: 'custom', custom: [20, 3], includeBull: false } as const;
+    saveNumbersSettings({ ...settings, custom: [...settings.custom] });
+    expect(loadNumbersSettings()).toEqual(settings);
+  });
+
+  it('corrompus : nettoyés (cases valides, sans doublon, triées, 7 au plus)', () => {
+    localStorage.setItem(
+      'flechettator.numbers',
+      JSON.stringify({
+        mode: 'foo',
+        custom: [20, 20, 0, 21, '5', 3, 4, 6, 7, 8, 9, 10],
+        includeBull: 'oui',
+      }),
+    );
+    expect(loadNumbersSettings()).toEqual({
+      mode: 'classic',
+      custom: [20, 10, 9, 8, 7, 6, 4],
+      includeBull: true,
+    });
+  });
+
+  it('sélection absente ou qui n’est pas un tableau : Classique', () => {
+    localStorage.setItem('flechettator.numbers', JSON.stringify({ mode: 'random', custom: 7 }));
+    expect(loadNumbersSettings()).toEqual({
+      mode: 'random',
+      custom: [...CLASSIC_TARGETS],
+      includeBull: true,
+    });
   });
 });

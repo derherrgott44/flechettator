@@ -1,5 +1,6 @@
 import { computeState, isDeadTarget, isMarkAllowed } from '../cricket/engine';
-import { TARGETS, type GameState, type Mark, type Target } from '../cricket/types';
+import type { GameNumbers } from '../cricket/numbers';
+import { BULL, type GameState, type Mark, type Target } from '../cricket/types';
 import { fr } from '../i18n/fr';
 import { keepScreenOn, releaseScreen, vibrate } from '../platform';
 import { clearGame, loadGame, saveGame } from '../storage';
@@ -8,7 +9,6 @@ import { fitText } from './fit';
 import { icon } from './icons';
 import { navigate } from './router';
 
-const BULL: Target = 25;
 /** Délai minimal entre l'armement et la confirmation de l'abandon (ms). */
 const ABANDON_CONFIRM_DELAY_MS = 300;
 
@@ -38,6 +38,8 @@ export interface VictoryContext {
   screen: HTMLElement;
   /** Noms des joueurs, dans l'ordre des colonnes. */
   players: string[];
+  /** Numéros de la partie, pour que « Rejouer » refasse la même partie. */
+  numbers: GameNumbers;
   /**
    * Retire la dernière marque (sauvegarde et grille mises à jour, vibration et
    * clignotement de sa case) et la rend disponible pour « Rétablir ».
@@ -61,7 +63,8 @@ export function onVictory(cb: VictoryCallback | null): void {
 }
 
 /**
- * Écran de partie : grille des numéros (20 → 15 puis B) avec une colonne par
+ * Écran de partie : grille des 7 cases de la partie (du plus grand numéro au
+ * plus petit, Bull en bas ; 20 → 15 puis B en Classique) avec une colonne par
  * joueur et la ligne des scores en haut, boutons « Corriger », « Rétablir »
  * et « Quitter ».
  *
@@ -80,7 +83,8 @@ export function render(root: HTMLElement): void {
     navigate('home');
     return;
   }
-  const { players } = saved.game;
+  const { players, numbers } = saved.game;
+  const { targets } = numbers;
   const log: Mark[] = [...saved.game.log];
   /** Marques corrigées, la dernière corrigée en fin de tableau. */
   const redoStack: Mark[] = [];
@@ -125,7 +129,7 @@ export function render(root: HTMLElement): void {
   const body = document.createElement('tbody');
   const rows = new Map<Target, HTMLTableRowElement>();
   const cells = new Map<Target, HTMLButtonElement[]>();
-  for (const target of TARGETS) {
+  for (const target of targets) {
     const row = document.createElement('tr');
     row.dataset.target = String(target);
     const label = target === BULL ? fr.bull : String(target);
@@ -157,14 +161,14 @@ export function render(root: HTMLElement): void {
   const update = (state: GameState): void => {
     state.players.forEach((p, player) => {
       setText(scores[player], String(p.score));
-      for (const target of TARGETS) {
+      for (const target of targets) {
         const cell = cells.get(target)![player];
         const symbol = symbolFor(p.marks[target]);
         setText(cell, symbol);
         cell.dataset.symbol = SYMBOL_NAMES[symbol];
       }
     });
-    for (const target of TARGETS) {
+    for (const target of targets) {
       rows.get(target)!.classList.toggle('dead', isDeadTarget(state, target));
     }
   };
@@ -187,8 +191,8 @@ export function render(root: HTMLElement): void {
    */
   const addMark = (entry: Mark): void => {
     log.push(entry);
-    saveGame({ players, log });
-    const state = computeState(players.length, log);
+    saveGame({ players, log, numbers });
+    const state = computeState(players.length, log, targets);
     update(state);
     updateHistoryButtons();
     flash(cellOf(entry));
@@ -204,7 +208,7 @@ export function render(root: HTMLElement): void {
   const mark = (cell: HTMLButtonElement): void => {
     const player = Number(cell.dataset.player);
     const target = Number(cell.dataset.target) as Target;
-    if (!isMarkAllowed(computeState(players.length, log), player, target)) return;
+    if (!isMarkAllowed(computeState(players.length, log, targets), player, target)) return;
     redoStack.length = 0;
     addMark({ player, target });
   };
@@ -218,8 +222,8 @@ export function render(root: HTMLElement): void {
     const removed = log.pop();
     if (!removed) return;
     redoStack.push(removed);
-    saveGame({ players, log });
-    update(computeState(players.length, log));
+    saveGame({ players, log, numbers });
+    update(computeState(players.length, log, targets));
     updateHistoryButtons();
     flash(cellOf(removed));
     vibrate();
@@ -236,7 +240,7 @@ export function render(root: HTMLElement): void {
     if (restored) addMark(restored);
   };
 
-  const context: VictoryContext = { screen, players, undo: undoLast };
+  const context: VictoryContext = { screen, players, numbers, undo: undoLast };
 
   table.addEventListener('click', (event) => {
     const cell = (event.target as Element).closest<HTMLButtonElement>('button.cell');
@@ -264,7 +268,7 @@ export function render(root: HTMLElement): void {
   // Les largeurs ne sont connues qu'une fois la grille dans le document.
   for (const label of nameLabels) fitText(label);
 
-  const state = computeState(players.length, log);
+  const state = computeState(players.length, log, targets);
   update(state);
   void keepScreenOn();
   if (state.winner !== null) victoryCallback?.(state, context, false);

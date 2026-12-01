@@ -1,3 +1,4 @@
+import { drawTargets, type GameNumbers } from '../cricket/numbers';
 import type { GameState } from '../cricket/types';
 import { fr } from '../i18n/fr';
 import { keepScreenOn, releaseScreen } from '../platform';
@@ -17,7 +18,9 @@ import { navigate } from './router';
  *   et l'écran est de nouveau maintenu allumé. Comme sur l'écran de partie, la
  *   case clignote, l'appareil vibre et la marque peut être rétablie
  *   (« Rétablir » de l'écran de partie, qui rouvre alors cet écran).
- * - « Rejouer » repart des mêmes joueurs avec un journal vide. Si la case
+ * - « Rejouer » repart des mêmes joueurs avec un journal vide, sur les mêmes
+ *   numéros que la partie terminée (nouveau tirage si ses numéros étaient
+ *   aléatoires, voir {@link nextNumbers}). Si la case
  *   « Ordre aléatoire » de la préparation est cochée, l'ordre est d'abord tiré
  *   au sort : le panneau affiche « Tirage au sort… » et la liste des joueurs
  *   qui se mélange (voir {@link animateDraw}), puis l'ordre est annoncé en
@@ -34,7 +37,7 @@ import { navigate } from './router';
  */
 export function showVictory(
   state: GameState,
-  { screen, players, undo }: VictoryContext,
+  { screen, players, numbers, undo }: VictoryContext,
   live = false,
 ): void {
   if (state.winner === null || screen.querySelector('#victory')) return;
@@ -82,7 +85,7 @@ export function showVictory(
   correct.prepend(icon('undo'));
   actions.append(
     correct,
-    actionButton(fr.replay, 'replay', 'button replay', () => void replay(panel, players)),
+    actionButton(fr.replay, 'replay', 'button replay', () => void replay(panel, players, numbers)),
     actionButton(fr.newGame, 'new-game', 'button', () => {
       releaseScreen();
       clearGame();
@@ -97,11 +100,25 @@ export function showVictory(
 }
 
 /**
+ * Numéros de la partie relancée par « Rejouer » : les mêmes cases en Classique
+ * et en Au choix ; en Aléatoire, un nouveau tirage avec la même règle pour le
+ * Bull (inclus ou non) que la partie terminée.
+ */
+export function nextNumbers(numbers: GameNumbers, random: () => number = Math.random): GameNumbers {
+  if (numbers.mode !== 'random') return numbers;
+  return { ...numbers, targets: drawTargets(numbers.includeBull, random) };
+}
+
+/**
  * « Rejouer » : nouvelle partie avec les mêmes joueurs, dans le même ordre ou,
  * avec l'ordre aléatoire (et au moins 2 joueurs), dans un ordre tiré au sort
  * après l'animation. Rien n'est lancé si l'écran est quitté pendant le tirage.
  */
-async function replay(panel: HTMLElement, players: string[]): Promise<void> {
+async function replay(
+  panel: HTMLElement,
+  players: string[],
+  numbers: GameNumbers,
+): Promise<void> {
   let next = players;
   if (loadRandomOrder() && players.length > 1) {
     const title = document.createElement('h2');
@@ -115,7 +132,7 @@ async function replay(panel: HTMLElement, players: string[]): Promise<void> {
     if (!(await revealOrder(panel.parentElement ?? panel, next))) return;
   }
   releaseScreen();
-  saveGame({ players: next, log: [] });
+  saveGame({ players: next, log: [], numbers: nextNumbers(numbers) });
   navigate('game');
 }
 

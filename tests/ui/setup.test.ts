@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { loadGame, loadRandomOrder, loadRecentPlayers, saveGame } from '../../src/storage';
+import { CLASSIC_TARGETS, classicNumbers, isValidTargets } from '../../src/cricket/numbers';
+import {
+  loadGame,
+  loadNumbersSettings,
+  loadRandomOrder,
+  loadRecentPlayers,
+  saveGame,
+} from '../../src/storage';
 import { currentScreen, navigate } from '../../src/ui/router';
 
 let app: HTMLElement;
@@ -50,7 +57,7 @@ describe('écran de préparation', () => {
     button('.start-game').click();
     expect(loadGame()).toEqual({
       status: 'ok',
-      game: { v: 1, players: ['Tom', 'Léa', 'Max'], log: [] },
+      game: { v: 2, players: ['Tom', 'Léa', 'Max'], log: [], numbers: classicNumbers() },
     });
     expect(currentScreen()).toBe('game');
     expect(loadRecentPlayers()).toEqual(['Tom', 'Léa', 'Max', 'Zoé']);
@@ -190,7 +197,7 @@ describe('suppression d’un joueur récent (appui long)', () => {
   });
 
   it('« Supprimer » retire le joueur de la liste et des puces, sans toucher aux champs ni à la partie', () => {
-    saveGame({ players: ['Zoé', 'Tom'], log: [{ player: 0, target: 20 }] });
+    saveGame({ players: ['Zoé', 'Tom'], log: [{ player: 0, target: 20 }], numbers: classicNumbers() });
     const before = loadGame();
     navigate('setup');
     type(nameInputs()[0], 'Zoé');
@@ -310,7 +317,7 @@ describe('ordre aléatoire', () => {
     threePlayers();
     button('.start-game').click();
     expect(currentScreen()).toBe('game');
-    expect(loadGame()).toEqual({ status: 'ok', game: { v: 1, players: ['Léa', 'Tom', 'Max'], log: [] } });
+    expect(loadGame()).toEqual({ status: 'ok', game: { v: 2, players: ['Léa', 'Tom', 'Max'], log: [], numbers: classicNumbers() } });
   });
 
   it('cochée : tire l’ordre au sort avec une animation, puis démarre la partie', async () => {
@@ -352,7 +359,7 @@ describe('ordre aléatoire', () => {
     await vi.advanceTimersByTimeAsync(100);
     expect(currentScreen()).toBe('game');
     expect(app.querySelector('.order-reveal')).toBeNull();
-    expect(loadGame()).toEqual({ status: 'ok', game: { v: 1, players: ['Tom', 'Max', 'Léa'], log: [] } });
+    expect(loadGame()).toEqual({ status: 'ok', game: { v: 2, players: ['Tom', 'Max', 'Léa'], log: [], numbers: classicNumbers() } });
   });
 
   it('un toucher sur l’ordre affiché lance la partie sans attendre', async () => {
@@ -401,7 +408,187 @@ describe('ordre aléatoire', () => {
     expect(app.querySelector('.order-reveal')).not.toBeNull();
     await vi.advanceTimersByTimeAsync(3000);
     expect(currentScreen()).toBe('game');
-    expect(loadGame()).toEqual({ status: 'ok', game: { v: 1, players: ['Tom', 'Max', 'Léa'], log: [] } });
+    expect(loadGame()).toEqual({ status: 'ok', game: { v: 2, players: ['Tom', 'Max', 'Léa'], log: [], numbers: classicNumbers() } });
+  });
+});
+
+/** Numéros de la partie lancée (échoue si aucune partie n'est sauvegardée). */
+function startedNumbers() {
+  const saved = loadGame();
+  if (saved.status !== 'ok') throw new Error('aucune partie lancée');
+  return saved.game.numbers;
+}
+
+function pressed(selector: string): boolean {
+  return button(selector).getAttribute('aria-pressed') === 'true';
+}
+
+function startHint(): HTMLElement {
+  return app.querySelector<HTMLElement>('.start-hint')!;
+}
+
+function countText(): string {
+  return app.querySelector('.numbers-count')?.textContent ?? '';
+}
+
+/** Préparation à 2 joueurs nommés Léa et Tom. */
+function twoPlayers(): void {
+  navigate('setup');
+  ['Léa', 'Tom'].forEach((name, i) => type(nameInputs()[i], name));
+}
+
+describe('numéros', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('Classique par défaut : lance la partie sur 15-20 + B', () => {
+    twoPlayers();
+    expect(app.querySelector('fieldset.numbers legend')?.textContent).toBe('Numéros');
+    expect(
+      [...app.querySelectorAll('.numbers-mode')].map((b) => b.textContent),
+    ).toEqual(['Classique', 'Au choix', 'Aléatoire']);
+    expect(pressed('[data-mode="classic"]')).toBe(true);
+    expect(app.querySelector('.target-chip')).toBeNull();
+    expect(app.querySelector('.include-bull')).toBeNull();
+    button('.start-game').click();
+    expect(startedNumbers()).toEqual(classicNumbers());
+  });
+
+  it('Au choix : 7 cases cochées, les autres bloquées, partie lancée sur ces cases triées', () => {
+    twoPlayers();
+    button('[data-mode="custom"]').click();
+    expect(pressed('[data-mode="custom"]')).toBe(true);
+    const chips = [...app.querySelectorAll<HTMLButtonElement>('.target-chip')];
+    expect(chips.map((c) => c.textContent)).toEqual([
+      ...Array.from({ length: 20 }, (_, i) => String(i + 1)),
+      'B',
+    ]);
+    expect(chips.filter((c) => c.getAttribute('aria-pressed') === 'true').map((c) => c.dataset.target)).toEqual(
+      ['15', '16', '17', '18', '19', '20', '25'],
+    );
+    expect(countText()).toBe('7/7');
+    expect(button('[data-target="3"]').disabled).toBe(true);
+
+    button('[data-target="20"]').click();
+    expect(countText()).toBe('6/7');
+    expect(button('.start-game').disabled).toBe(true);
+    expect(startHint().hidden).toBe(false);
+    expect(startHint().textContent).toBe('Choisissez 7 numéros');
+    expect(button('[data-target="3"]').disabled).toBe(false);
+
+    button('[data-target="3"]').click();
+    expect(countText()).toBe('7/7');
+    expect(button('.start-game').disabled).toBe(false);
+    button('.start-game').click();
+    expect(startedNumbers()).toEqual({
+      mode: 'custom',
+      includeBull: true,
+      targets: [19, 18, 17, 16, 15, 3, 25],
+    });
+  });
+
+  it('aperçu sur une cible en Au choix seulement, mis à jour à chaque toucher', () => {
+    twoPlayers();
+    expect(app.querySelector('.numbers .board-preview')).toBeNull();
+    button('[data-mode="custom"]').click();
+    const selectedOnBoard = () =>
+      [...app.querySelectorAll('.numbers .board-preview .board-sector.on')]
+        .map((s) => Number(s.getAttribute('data-target')))
+        .sort((a, b) => a - b);
+    expect(selectedOnBoard()).toEqual([15, 16, 17, 18, 19, 20, 25]);
+    button('[data-target="20"]').click();
+    button('[data-target="3"]').click();
+    expect(selectedOnBoard()).toEqual([3, 15, 16, 17, 18, 19, 25]);
+    button('[data-mode="random"]').click();
+    expect(app.querySelector('.numbers .board-preview')).toBeNull();
+  });
+
+  it('le nom manquant passe avant « Choisissez 7 numéros »', () => {
+    navigate('setup');
+    button('[data-mode="custom"]').click();
+    button('[data-target="20"]').click();
+    expect(startHint().textContent).toBe('Saisissez le nom de chaque joueur');
+  });
+
+  it('retour en Classique débloque Commencer', () => {
+    twoPlayers();
+    button('[data-mode="custom"]').click();
+    button('[data-target="20"]').click();
+    expect(button('.start-game').disabled).toBe(true);
+    button('[data-mode="classic"]').click();
+    expect(button('.start-game').disabled).toBe(false);
+    expect(startHint().hidden).toBe(true);
+  });
+
+  it('Aléatoire avec Bull (par défaut) : 6 numéros tirés + Bull', () => {
+    twoPlayers();
+    button('[data-mode="random"]').click();
+    const box = app.querySelector<HTMLInputElement>('input.include-bull')!;
+    expect(box.checked).toBe(true);
+    expect(box.closest('label')?.textContent).toBe('Inclure le Bull');
+    button('.start-game').click();
+    const numbers = startedNumbers();
+    expect(numbers.mode).toBe('random');
+    expect(numbers.includeBull).toBe(true);
+    expect(isValidTargets(numbers.targets)).toBe(true);
+    expect(numbers.targets.at(-1)).toBe(25);
+  });
+
+  it('Aléatoire sans Bull : 7 numéros tirés, pas de 25', () => {
+    twoPlayers();
+    button('[data-mode="random"]').click();
+    check(app.querySelector<HTMLInputElement>('input.include-bull')!, false);
+    button('.start-game').click();
+    const numbers = startedNumbers();
+    expect(numbers).toMatchObject({ mode: 'random', includeBull: false });
+    expect(isValidTargets(numbers.targets)).toBe(true);
+    expect(numbers.targets).not.toContain(25);
+  });
+
+  it('réglages mémorisés à chaque changement et relus à la réouverture', () => {
+    navigate('setup');
+    button('[data-mode="custom"]').click();
+    button('[data-target="20"]').click();
+    expect(loadNumbersSettings()).toEqual({
+      mode: 'custom',
+      custom: [19, 18, 17, 16, 15, 25],
+      includeBull: true,
+    });
+    navigate('home');
+    navigate('setup');
+    expect(pressed('[data-mode="custom"]')).toBe(true);
+    expect(pressed('[data-target="20"]')).toBe(false);
+    expect(countText()).toBe('6/7');
+
+    button('[data-mode="random"]').click();
+    check(app.querySelector<HTMLInputElement>('input.include-bull')!, false);
+    expect(loadNumbersSettings()).toMatchObject({ mode: 'random', includeBull: false });
+    navigate('home');
+    navigate('setup');
+    expect(app.querySelector<HTMLInputElement>('input.include-bull')!.checked).toBe(false);
+  });
+
+  it('changer de mode garde les noms saisis', () => {
+    twoPlayers();
+    button('[data-mode="custom"]').click();
+    expect(nameInputs().map((i) => i.value)).toEqual(['Léa', 'Tom']);
+  });
+
+  it('avec l’ordre aléatoire : numéros tirés au lancement, après l’ordre', async () => {
+    vi.useFakeTimers();
+    threePlayers();
+    check(randomOrderBox(), true);
+    button('[data-mode="random"]').click();
+    button('.start-game').click();
+    expect(loadGame()).toEqual({ status: 'none' });
+    await vi.runAllTimersAsync();
+    expect(currentScreen()).toBe('game');
+    const numbers = startedNumbers();
+    expect(numbers.mode).toBe('random');
+    expect(isValidTargets(numbers.targets)).toBe(true);
+    expect(numbers.targets).not.toEqual([...CLASSIC_TARGETS]);
   });
 });
 

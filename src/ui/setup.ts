@@ -1,12 +1,26 @@
+import {
+  ALL_TARGETS,
+  TARGET_COUNT,
+  classicNumbers,
+  drawTargets,
+  sortTargets,
+  type GameNumbers,
+  type NumbersMode,
+} from '../cricket/numbers';
+import { BULL, type Target } from '../cricket/types';
 import { fr } from '../i18n/fr';
 import {
   forgetPlayer,
+  loadNumbersSettings,
   loadRandomOrder,
   loadRecentPlayers,
   rememberPlayers,
   saveGame,
+  saveNumbersSettings,
   saveRandomOrder,
+  type NumbersSettings,
 } from '../storage';
+import { boardPreview } from './board';
 import { openDialog } from './dialog';
 import { animateDraw, drawList, drawOrder, revealOrder } from './draw';
 import { MAX_NAME_LENGTH, duplicateIndices, moveItem, nameKey, normalizeNames } from './players';
@@ -20,34 +34,60 @@ const LONG_PRESS_MS = 500;
 const LONG_PRESS_TOLERANCE = 10;
 
 /**
- * Lance une partie à partir des noms tels que saisis (nettoyés par
- * {@link normalizeNames}) et les mémorise parmi les joueurs récents. Ne fait
- * rien si un nom est vide ou porté par deux joueurs ({@link duplicateIndices}).
+ * Lance une partie sur les numéros `numbers` à partir des noms tels que saisis
+ * (nettoyés par {@link normalizeNames}) et les mémorise parmi les joueurs
+ * récents. Ne fait rien si un nom est vide ou porté par deux joueurs
+ * ({@link duplicateIndices}).
  */
-export function startGame(players: string[]): void {
+export function startGame(players: string[], numbers: GameNumbers): void {
   const names = normalizeNames(players);
   if (names.some((name) => name === '') || duplicateIndices(names).size > 0) return;
   rememberPlayers(names);
-  saveGame({ players: names, log: [] });
+  saveGame({ players: names, log: [], numbers });
   navigate('game');
 }
 
+/** Libellés du sélecteur « Numéros », dans l'ordre d'affichage. */
+const NUMBERS_MODE_LABELS: Record<NumbersMode, string> = {
+  classic: fr.numbersClassic,
+  custom: fr.numbersCustom,
+  random: fr.numbersRandom,
+};
+
 /**
- * Ce qui empêche de lancer la partie, à afficher sous « Commencer » : un nom
- * manquant (un nom fait d'espaces ne compte pas), sinon un nom en double ;
- * `null` si les noms sont valides.
+ * Numéros de la partie à lancer selon le réglage de la préparation :
+ * cases classiques, sélection « Au choix » triée, ou tirage au sort (fait à
+ * chaque appel, donc au moment de lancer la partie).
  */
-function startProblem(players: string[]): string | null {
+export function numbersForStart(
+  settings: NumbersSettings,
+  random: () => number = Math.random,
+): GameNumbers {
+  const { mode, includeBull } = settings;
+  if (mode === 'custom') return { mode, includeBull, targets: sortTargets(settings.custom) };
+  if (mode === 'random') return { mode, includeBull, targets: drawTargets(includeBull, random) };
+  return classicNumbers();
+}
+
+/**
+ * Ce qui empêche de lancer la partie, à afficher sous « Commencer », par
+ * priorité : un nom manquant (un nom fait d'espaces ne compte pas), un nom en
+ * double, puis une sélection « Au choix » qui n'a pas 7 cases ; `null` si tout
+ * est valide.
+ */
+function startProblem(players: string[], numbers: NumbersSettings): string | null {
   if (players.some((name) => name.trim() === '')) return fr.nameRequired;
   if (duplicateIndices(players).size > 0) return fr.duplicateName;
+  if (numbers.mode === 'custom' && numbers.custom.length !== TARGET_COUNT) return fr.numbersRequired;
   return null;
 }
 
 /**
  * Écran de préparation : nombre de joueurs (1 à 4), un champ par joueur,
  * puces des joueurs récents (appui long pour en supprimer un),
- * réordonnancement (glisser-déposer, ↑/↓), case « Ordre aléatoire » et
- * lancement de la partie.
+ * réordonnancement (glisser-déposer, ↑/↓), case « Ordre aléatoire », choix
+ * des numéros (Classique, Au choix, Aléatoire ; évolution V1.4) et lancement
+ * de la partie.
  *
  * « Commencer » reste désactivé tant qu'un joueur n'a pas de nom ou que deux
  * joueurs ont le même nom (champs concernés signalés, puce d'un joueur récent
@@ -58,6 +98,11 @@ function startProblem(players: string[]): string | null {
  * réagit plus aux touchers pendant le tirage, et les joueurs y sont de simples
  * étiquettes (plus de champs, poignées ni flèches).
  *
+ * Le réglage « Numéros » est mémorisé à chaque changement. En « Au choix »,
+ * une fois 7 cases cochées les autres sont bloquées, et « Commencer » reste
+ * désactivé tant qu'il n'y en a pas 7. En « Aléatoire », les numéros sont
+ * tirés au clic sur « Commencer », après le tirage de l'ordre s'il est demandé.
+ *
  * Les 4 champs sont conservés en mémoire : réduire puis augmenter le nombre de
  * joueurs ne perd pas les noms déjà saisis.
  */
@@ -66,6 +111,7 @@ export function render(root: HTMLElement): void {
   let names: string[] = Array(MAX_PLAYERS).fill('');
   let recent = loadRecentPlayers();
   let randomOrder = loadRandomOrder();
+  let numbers = loadNumbersSettings();
   /**
    * Éléments mis à jour à chaque saisie sans redessiner l'écran (le champ en
    * cours de saisie garderait sinon mal le focus) : « Commencer » et son aide,
@@ -78,7 +124,7 @@ export function render(root: HTMLElement): void {
 
   const updateValidity = (): void => {
     const players = names.slice(0, count);
-    const problem = startProblem(players);
+    const problem = startProblem(players, numbers);
     if (start) start.disabled = problem !== null;
     if (startHint) {
       startHint.hidden = problem === null;
@@ -110,9 +156,9 @@ export function render(root: HTMLElement): void {
     button: HTMLButtonElement,
   ): Promise<void> => {
     const players = names.slice(0, count);
-    if (startProblem(players) !== null) return;
+    if (startProblem(players, numbers) !== null) return;
     if (!randomOrder || count < 2) {
-      startGame(players);
+      startGame(players, numbersForStart(numbers));
       return;
     }
     const order = drawOrder(count);
@@ -126,7 +172,7 @@ export function render(root: HTMLElement): void {
     const drawn = order.map((i) => players[i]);
     // Le panneau va dans `root`, hors de l'écran inerte, pour rester touchable.
     if (!(await revealOrder(root, normalizeNames(drawn)))) return;
-    startGame(drawn);
+    startGame(drawn, numbersForStart(numbers));
   };
 
   /**
@@ -152,6 +198,71 @@ export function render(root: HTMLElement): void {
         },
       ],
     });
+  };
+
+  /** Mémorise le réglage « Numéros » modifié puis redessine l'écran. */
+  const changeNumbers = (next: NumbersSettings): void => {
+    numbers = next;
+    saveNumbersSettings(numbers);
+    draw();
+  };
+
+  /**
+   * Bloc « Numéros » : sélecteur Classique / Au choix / Aléatoire, puis les
+   * 21 puces (1 à 20 et B) avec le compteur et l'aperçu des cases cochées sur
+   * une cible en « Au choix », ou la case « Inclure le Bull » en « Aléatoire ».
+   */
+  const numbersBlock = (): HTMLFieldSetElement => {
+    const group = document.createElement('fieldset');
+    group.className = 'numbers';
+    const legend = document.createElement('legend');
+    legend.textContent = fr.numbers;
+    const modes = document.createElement('div');
+    modes.className = 'numbers-modes';
+    for (const mode of Object.keys(NUMBERS_MODE_LABELS) as NumbersMode[]) {
+      const option = button(NUMBERS_MODE_LABELS[mode], 'button numbers-mode');
+      option.dataset.mode = mode;
+      option.setAttribute('aria-pressed', String(mode === numbers.mode));
+      option.addEventListener('click', () => changeNumbers({ ...numbers, mode }));
+      modes.append(option);
+    }
+    group.append(legend, modes);
+
+    if (numbers.mode === 'custom') {
+      const selected = new Set<Target>(numbers.custom);
+      const full = selected.size >= TARGET_COUNT;
+      const chips = document.createElement('div');
+      chips.className = 'target-chips';
+      for (const target of ALL_TARGETS) {
+        const on = selected.has(target);
+        const chip = button(target === BULL ? fr.bull : String(target), 'target-chip');
+        chip.dataset.target = String(target);
+        chip.setAttribute('aria-pressed', String(on));
+        chip.disabled = full && !on;
+        chip.addEventListener('click', () => {
+          const custom = on
+            ? numbers.custom.filter((t) => t !== target)
+            : sortTargets([...numbers.custom, target]);
+          changeNumbers({ ...numbers, custom });
+        });
+        chips.append(chip);
+      }
+      const counter = document.createElement('p');
+      counter.className = 'hint numbers-count';
+      counter.textContent = fr.numbersCount(selected.size);
+      group.append(chips, counter, boardPreview(numbers.custom));
+    } else if (numbers.mode === 'random') {
+      const label = document.createElement('label');
+      label.className = 'checkbox';
+      const box = document.createElement('input');
+      box.type = 'checkbox';
+      box.className = 'include-bull';
+      box.checked = numbers.includeBull;
+      box.addEventListener('change', () => changeNumbers({ ...numbers, includeBull: box.checked }));
+      label.append(box, fr.includeBull);
+      group.append(label);
+    }
+    return group;
   };
 
   const draw = (): void => {
@@ -231,6 +342,8 @@ export function render(root: HTMLElement): void {
       hint.textContent = fr.forgetPlayerHint;
       screen.append(title, chips, hint);
     }
+
+    screen.append(numbersBlock());
 
     const startButton = button(fr.start, 'button start-game');
     startButton.addEventListener('click', () => void begin(screen, list, startButton));

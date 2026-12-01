@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { TARGETS, type GameState, type Mark } from '../../src/cricket/types';
-import { loadGame, saveGame } from '../../src/storage';
+import { CLASSIC_TARGETS, classicNumbers } from '../../src/cricket/numbers';
+import type { GameState, Mark } from '../../src/cricket/types';
+import { loadGame, saveGame, saveNumbersSettings } from '../../src/storage';
 import { onVictory, symbolFor } from '../../src/ui/game';
 import { currentScreen, navigate } from '../../src/ui/router';
 
@@ -19,7 +20,7 @@ afterEach(() => {
 
 /** Sauvegarde une partie à 2 joueurs puis affiche l'écran de partie. */
 function startTwoPlayers(): void {
-  saveGame({ players: ['Léa', 'Tom'], log: [] });
+  saveGame({ players: ['Léa', 'Tom'], log: [], numbers: classicNumbers() });
   navigate('game');
 }
 
@@ -384,7 +385,7 @@ describe('écran de partie', () => {
   it('prévient quand une marque donne la victoire et bloque ensuite la grille', () => {
     const winners: GameState[] = [];
     onVictory((state) => winners.push(state));
-    saveGame({ players: ['Léa'], log: [] });
+    saveGame({ players: ['Léa'], log: [], numbers: classicNumbers() });
     navigate('game');
     for (const t of [20, 19, 18, 17, 16, 15]) tap(0, t, 3);
     expect(winners).toHaveLength(0);
@@ -398,7 +399,7 @@ describe('écran de partie', () => {
   it('prévient dès l’affichage quand la partie reprise est déjà gagnée', () => {
     const winners: GameState[] = [];
     onVictory((state) => winners.push(state));
-    saveGame({ players: ['Léa'], log: wonLog() });
+    saveGame({ players: ['Léa'], log: wonLog(), numbers: classicNumbers() });
     navigate('game');
     expect(winners).toHaveLength(1);
     expect(winners[0].winner).toBe(0);
@@ -407,7 +408,7 @@ describe('écran de partie', () => {
   it('rend la grille jouable après l’annulation de la marque gagnante, sans prévenir à nouveau', () => {
     const winners: GameState[] = [];
     onVictory((state) => winners.push(state));
-    saveGame({ players: ['Léa', 'Tom'], log: wonLog() });
+    saveGame({ players: ['Léa', 'Tom'], log: wonLog(), numbers: classicNumbers() });
     navigate('game');
     expect(winners).toHaveLength(1);
     app.querySelector<HTMLButtonElement>('#undo')!.click();
@@ -419,7 +420,42 @@ describe('écran de partie', () => {
   });
 });
 
+describe('numéros de la partie', () => {
+  const custom = { mode: 'custom', includeBull: true, targets: [14, 9, 6, 5, 3, 2, 25] } as const;
+
+  function rowLabels(): string[] {
+    return [...app.querySelectorAll('tbody th')].map((th) => th.textContent ?? '');
+  }
+
+  it('affiche les cases de la partie, Bull en bas', () => {
+    saveGame({ players: ['Léa', 'Tom'], log: [], numbers: { ...custom, targets: [...custom.targets] } });
+    navigate('game');
+    expect(rowLabels()).toEqual(['14', '9', '6', '5', '3', '2', 'B']);
+    expect(app.querySelectorAll('button.cell')).toHaveLength(14);
+  });
+
+  it('reprend une partie avec ses propres numéros, quel que soit le réglage', () => {
+    saveNumbersSettings({ mode: 'classic', custom: [...CLASSIC_TARGETS], includeBull: true });
+    saveGame({
+      players: ['Léa'],
+      log: [],
+      numbers: { mode: 'random', includeBull: false, targets: [19, 12, 8, 7, 5, 2, 1] },
+    });
+    navigate('game');
+    expect(rowLabels()).toEqual(['19', '12', '8', '7', '5', '2', '1']);
+  });
+
+  it('une marque compte la valeur du numéro et garde les numéros dans la sauvegarde', () => {
+    saveGame({ players: ['Léa', 'Tom'], log: [], numbers: { ...custom, targets: [...custom.targets] } });
+    navigate('game');
+    tap(0, 3, 5);
+    expect(app.querySelector('td.score[data-player="0"]')!.textContent).toBe('6');
+    const saved = loadGame();
+    expect(saved.status === 'ok' && saved.game.numbers).toEqual(custom);
+  });
+});
+
 /** Journal où J0 ferme tous les numéros (21 marques) : J0 gagne. */
 function wonLog(): Mark[] {
-  return TARGETS.flatMap((target) => [0, 1, 2].map(() => ({ player: 0, target })));
+  return CLASSIC_TARGETS.flatMap((target) => [0, 1, 2].map(() => ({ player: 0, target })));
 }

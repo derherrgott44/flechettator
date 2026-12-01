@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { type GameNumbers, classicNumbers, isValidTargets } from '../../src/cricket/numbers';
 import type { Mark, Target } from '../../src/cricket/types';
 import { releaseScreen } from '../../src/platform';
-import { loadGame, saveGame, saveRandomOrder } from '../../src/storage';
+import { loadGame, saveGame, saveNumbersSettings, saveRandomOrder } from '../../src/storage';
 import { onVictory } from '../../src/ui/game';
 import { currentScreen, navigate } from '../../src/ui/router';
-import { showVictory } from '../../src/ui/victory';
+import { nextNumbers, showVictory } from '../../src/ui/victory';
 
 let app: HTMLElement;
 
@@ -53,7 +54,7 @@ function click(selector: string): void {
 
 /** Ouvre une partie Léa/Tom où Léa n'a plus qu'une marque de Bull à poser. */
 function startAlmostWon(): void {
-  saveGame({ players: ['Léa', 'Tom'], log: [...ALMOST_WON, { player: 1, target: 20 }] });
+  saveGame({ players: ['Léa', 'Tom'], log: [...ALMOST_WON, { player: 1, target: 20 }], numbers: classicNumbers() });
   navigate('game');
 }
 
@@ -106,7 +107,7 @@ describe('confettis de victoire', () => {
   });
 
   it('ne sont pas relancés en reprenant une partie déjà gagnée', () => {
-    saveGame({ players: ['Léa', 'Tom'], log: [...ALMOST_WON, { player: 0, target: 25 }] });
+    saveGame({ players: ['Léa', 'Tom'], log: [...ALMOST_WON, { player: 0, target: 25 }], numbers: classicNumbers() });
     navigate('game');
     expect(app.querySelector('#victory')).not.toBeNull();
     expect(app.querySelector('#confetti')).toBeNull();
@@ -182,7 +183,7 @@ describe('écran de victoire', () => {
     await flush();
     expect(releases).toHaveLength(3);
     expect(releases[2]).not.toHaveBeenCalled();
-    expect(savedGame()).toEqual({ v: 1, players: ['Léa', 'Tom'], log: [] });
+    expect(savedGame()).toEqual({ v: 2, players: ['Léa', 'Tom'], log: [], numbers: classicNumbers() });
     expect(currentScreen()).toBe('game');
     expect(app.querySelector('#victory')).toBeNull();
     expect(app.querySelectorAll('button.cell')).toHaveLength(14);
@@ -211,11 +212,21 @@ describe('écran de victoire', () => {
       await vi.runAllTimersAsync();
       expect(currentScreen()).toBe('game');
       expect(app.querySelector('#victory')).toBeNull();
-      expect(savedGame()).toEqual({ v: 1, players: ['Tom', 'Léa'], log: [] });
+      expect(savedGame()).toEqual({ v: 2, players: ['Tom', 'Léa'], log: [], numbers: classicNumbers() });
     } finally {
       vi.useRealTimers();
       vi.restoreAllMocks();
     }
+  });
+
+  it('« Rejouer » en Au choix garde les cases de la partie, pas le réglage', () => {
+    const custom: GameNumbers = { mode: 'custom', includeBull: false, targets: [14, 9, 6, 5, 3, 2, 1] };
+    saveNumbersSettings({ mode: 'random', custom: [20], includeBull: true });
+    const log: Mark[] = custom.targets.flatMap((target) => [0, 1, 2].map(() => ({ player: 0, target })));
+    saveGame({ players: ['Léa', 'Tom'], log, numbers: custom });
+    navigate('game');
+    click('#replay');
+    expect(savedGame()).toEqual({ v: 2, players: ['Léa', 'Tom'], log: [], numbers: custom });
   });
 
   it('« Nouvelle partie » relâche l’écran, efface la sauvegarde et ouvre la préparation', async () => {
@@ -289,8 +300,26 @@ describe('écran de victoire', () => {
   });
 
   it('se réaffiche à la reprise d’une partie gagnée sauvegardée', () => {
-    saveGame({ players: ['Léa', 'Tom'], log: [...ALMOST_WON, { player: 0, target: 25 }] });
+    saveGame({ players: ['Léa', 'Tom'], log: [...ALMOST_WON, { player: 0, target: 25 }], numbers: classicNumbers() });
     navigate('game');
     expect(app.querySelector('#victory .winner-name')?.textContent).toBe('Léa');
+  });
+});
+
+describe('nextNumbers', () => {
+  it('Classique et Au choix : mêmes numéros', () => {
+    const custom: GameNumbers = { mode: 'custom', includeBull: true, targets: [14, 9, 6, 5, 3, 2, 25] };
+    expect(nextNumbers(custom)).toEqual(custom);
+    expect(nextNumbers(classicNumbers())).toEqual(classicNumbers());
+  });
+
+  it('Aléatoire : nouveau tirage avec la même règle de Bull', () => {
+    const drawn: GameNumbers = { mode: 'random', includeBull: false, targets: [19, 12, 8, 7, 5, 2, 1] };
+    const next = nextNumbers(drawn, () => 0.5);
+    expect(next.mode).toBe('random');
+    expect(next.includeBull).toBe(false);
+    expect(isValidTargets(next.targets)).toBe(true);
+    expect(next.targets).not.toContain(25);
+    expect(nextNumbers({ ...drawn, includeBull: true }).targets.at(-1)).toBe(25);
   });
 });

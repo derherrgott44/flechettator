@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { classicNumbers } from '../src/cricket/numbers';
 
 // Le module virtuel de vite-plugin-pwa n'existe qu'au build : on le simule et
 // on garde les options passées à `registerSW` pour déclencher `onNeedRefresh`
@@ -123,7 +124,7 @@ describe('mises à jour', () => {
   });
 
   it('pendant une partie : bandeau seulement, mise à jour au clic', () => {
-    saveGame({ players: ['Léa', 'Tom'], log: [] });
+    saveGame({ players: ['Léa', 'Tom'], log: [], numbers: classicNumbers() });
     navigate('game');
     sw.onNeedRefresh!();
     expect(sw.updateSW).not.toHaveBeenCalled();
@@ -188,7 +189,7 @@ describe('recherche de mise à jour au retour au premier plan', () => {
 
 describe('reprise de la partie après une mise à jour', () => {
   it('reprend la partie au démarrage quand la mise à jour a été acceptée en partie', () => {
-    saveGame({ players: ['Léa', 'Tom'], log: [{ player: 0, target: 20 }] });
+    saveGame({ players: ['Léa', 'Tom'], log: [{ player: 0, target: 20 }], numbers: classicNumbers() });
     navigate('game');
     sw.onNeedRefresh!();
     updateBanner()!.querySelector<HTMLButtonElement>('button')!.click();
@@ -200,7 +201,7 @@ describe('reprise de la partie après une mise à jour', () => {
   });
 
   it('démarre sur l’accueil sans indicateur ou sans partie valide', () => {
-    saveGame({ players: ['Léa'], log: [] });
+    saveGame({ players: ['Léa'], log: [], numbers: classicNumbers() });
     expect(initialScreen()).toBe('home');
 
     sessionStorage.setItem(RESUME_KEY, '1');
@@ -210,7 +211,7 @@ describe('reprise de la partie après une mise à jour', () => {
   });
 
   it('n’arme pas la reprise pour une mise à jour acceptée hors partie', () => {
-    saveGame({ players: ['Léa'], log: [] });
+    saveGame({ players: ['Léa'], log: [], numbers: classicNumbers() });
     navigate('setup');
     sw.onNeedRefresh!();
     updateBanner()!.querySelector<HTMLButtonElement>('button')!.click();
@@ -218,7 +219,7 @@ describe('reprise de la partie après une mise à jour', () => {
   });
 
   it('démarre sur l’accueil quand sessionStorage est inaccessible', () => {
-    saveGame({ players: ['Léa'], log: [] });
+    saveGame({ players: ['Léa'], log: [], numbers: classicNumbers() });
     navigate('game');
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new DOMException('refusé', 'SecurityError');

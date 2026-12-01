@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { classicNumbers } from '../src/cricket/numbers';
 import { forgetPlayer, loadGame, loadRecentPlayers, rememberPlayers } from '../src/storage';
 import { currentScreen, navigate } from '../src/ui/router';
 import { startGame } from '../src/ui/setup';
@@ -49,7 +50,7 @@ describe('stockage inaccessible (SecurityError)', () => {
   });
 
   it('lance la partie et affiche les marques pendant la session', () => {
-    startGame(['Léa', 'Tom']);
+    startGame(['Léa', 'Tom'], classicNumbers());
     expect(currentScreen()).toBe('game');
     cell(0, 20).click();
     expect(cell(0, 20).textContent).toBe('/');
@@ -69,7 +70,7 @@ describe('stockage inaccessible (SecurityError)', () => {
 describe('stockage plein (QuotaExceededError)', () => {
   it('lance la partie et affiche les marques malgré l’échec des écritures', () => {
     failing('setItem', 'QuotaExceededError');
-    startGame(['Léa', 'Tom']);
+    startGame(['Léa', 'Tom'], classicNumbers());
     expect(currentScreen()).toBe('game');
     cell(1, 19).click();
     expect(cell(1, 19).textContent).toBe('/');

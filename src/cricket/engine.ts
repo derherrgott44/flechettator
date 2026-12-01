@@ -1,9 +1,10 @@
 import { scoreForExtraMark } from './scoring';
-import { TARGETS, type GameState, type Mark, type PlayerState, type Target } from './types';
+import type { GameState, Mark, PlayerState, Target } from './types';
 
-function emptyPlayer(): PlayerState {
-  const marks = {} as Record<Target, number>;
-  for (const t of TARGETS) marks[t] = 0;
+/** Joueur sans marque ni point sur les cases de la partie. */
+function emptyPlayer(targets: readonly Target[]): PlayerState {
+  const marks: Record<Target, number> = {};
+  for (const t of targets) marks[t] = 0;
   return { marks, score: 0 };
 }
 
@@ -25,31 +26,37 @@ export function isDeadTarget(state: GameState, target: Target): boolean {
   return state.players.every((p) => p.marks[target] >= 3);
 }
 
-/** Vrai si `player` a fermé les 7 numéros et a un score ≥ celui de chaque autre joueur. */
+/** Vrai si `player` a fermé les 7 cases de la partie et a un score ≥ celui de chaque autre joueur. */
 function hasWon(state: GameState, player: number): boolean {
   const me = state.players[player];
   return (
-    TARGETS.every((t) => me.marks[t] >= 3) && state.players.every((p) => p.score <= me.score)
+    state.targets.every((t) => me.marks[t] >= 3) && state.players.every((p) => p.score <= me.score)
   );
 }
 
 /**
- * Recalcule l'état de la partie en rejouant le journal des marques.
+ * Recalcule l'état de la partie jouée sur les cases `targets` en rejouant le
+ * journal des marques.
  *
- * Sont ignorées les entrées dont l'index de joueur ou le numéro est invalide
- * (le journal vient du stockage local) et celles non autorisées au moment du
+ * Sont ignorées les entrées dont l'index de joueur est invalide ou dont la
+ * case n'est pas une case de la partie (le journal vient du stockage local) et celles non autorisées au moment du
  * rejeu (case inerte, partie terminée). Une marque au-delà de la 3ᵉ ajoute
  * `scoreForExtraMark`. Après chaque marque, la victoire est vérifiée pour le
  * joueur qui vient de marquer : à égalité, le premier à remplir la condition gagne.
  */
-export function computeState(playerCount: number, log: readonly Mark[]): GameState {
+export function computeState(
+  playerCount: number,
+  log: readonly Mark[],
+  targets: readonly Target[],
+): GameState {
   const state: GameState = {
-    players: Array.from({ length: playerCount }, emptyPlayer),
+    targets: [...targets],
+    players: Array.from({ length: playerCount }, () => emptyPlayer(targets)),
     winner: null,
   };
   for (const { player, target } of log) {
     if (!Number.isInteger(player) || player < 0 || player >= playerCount) continue;
-    if (!TARGETS.includes(target)) continue;
+    if (!targets.includes(target)) continue;
     if (!isMarkAllowed(state, player, target)) continue;
     const me = state.players[player];
     if (me.marks[target] >= 3) me.score += scoreForExtraMark(state, player, target);
