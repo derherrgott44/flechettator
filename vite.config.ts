@@ -1,14 +1,13 @@
 /// <reference types="vitest/config" />
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
-import pkg from './package.json' with { type: 'json' };
+import { appVersion } from './scripts/version.mjs';
 
-const { version } = pkg;
-
-export default defineConfig({
+// Serveur de développement (et tests) : « -dev », le code peut différer du commit.
+export default defineConfig(({ command }) => ({
   base: '/flechettator/',
   define: {
-    __APP_VERSION__: JSON.stringify(version),
+    __APP_VERSION__: JSON.stringify(appVersion() + (command === 'serve' ? '-dev' : '')),
   },
   plugins: [
     VitePWA({
@@ -43,4 +42,4 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
   },
-});
+}));

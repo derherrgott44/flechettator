@@ -130,6 +130,7 @@ Exigence PO : quand une nouvelle version est publiée, l'utilisateur doit pouvoi
 - **Hors partie** (accueil, préparation) : la nouvelle version s'applique automatiquement au prochain lancement ; un bandeau « Nouvelle version disponible — Mettre à jour » permet aussi de l'appliquer tout de suite.
 - **Pendant une partie** : jamais de rechargement automatique ; seul le bandeau discret est affiché. Si l'utilisateur l'accepte, la partie en cours est sauvegardée puis reprise après rechargement.
 - Le numéro de version de l'application est affiché sur l'accueil (petit, en bas), pour savoir quelle version on utilise.
+  - *Évolution V1.3* : numéro calculé automatiquement au build à partir du dernier commit : date (AAAA.MM.JJ) et identifiant court, par exemple `2026.12.01-4481bd2` (suffixe `-dev` en développement). Le champ `version` de `package.json` n'est plus utilisé.
 - Compatibilité des données : voir « Version du format » (§ 6).
 
 ## 7. Exigences de performance (critères de recette)
