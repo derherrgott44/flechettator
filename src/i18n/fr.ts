@@ -20,6 +20,7 @@ export const fr = {
   randomOrder: '🎲 Ordre aléatoire',
   start: 'Commencer',
   nameRequired: 'Saisissez le nom de chaque joueur',
+  duplicateName: 'Deux joueurs ne peuvent pas avoir le même nom',
   drawing: 'Tirage au sort…',
   playOrder: 'Ordre de jeu',
   score: 'Score',

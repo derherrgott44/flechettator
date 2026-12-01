@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { moveItem, normalizeNames, shuffle } from '../../src/ui/players';
+import { duplicateIndices, moveItem, normalizeNames, shuffle } from '../../src/ui/players';
 
 describe('normalizeNames', () => {
   it('nettoie et tronque à 15 caractères, sans inventer de nom', () => {
@@ -13,6 +13,16 @@ describe('normalizeNames', () => {
 
   it('ramène un nom fait d’espaces à une chaîne vide', () => {
     expect(normalizeNames(['   ', 'Tom'])).toEqual(['', 'Tom']);
+  });
+});
+
+describe('duplicateIndices', () => {
+  it('repère les noms en double sans tenir compte de la casse ni des espaces', () => {
+    expect([...duplicateIndices(['Léa', 'Tom', ' tom ', 'Max'])]).toEqual([1, 2]);
+  });
+
+  it('ignore les champs vides et les noms uniques', () => {
+    expect(duplicateIndices(['', '  ', 'Léa', 'Lea']).size).toBe(0);
   });
 });
 

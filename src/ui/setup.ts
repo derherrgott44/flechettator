@@ -9,7 +9,7 @@ import {
 } from '../storage';
 import { openDialog } from './dialog';
 import { animateDraw, drawOrder, revealOrder } from './draw';
-import { MAX_NAME_LENGTH, moveItem, normalizeNames } from './players';
+import { MAX_NAME_LENGTH, duplicateIndices, moveItem, nameKey, normalizeNames } from './players';
 import { navigate } from './router';
 
 const MAX_PLAYERS = 4;
@@ -22,19 +22,25 @@ const LONG_PRESS_TOLERANCE = 10;
 /**
  * Lance une partie à partir des noms tels que saisis (nettoyés par
  * {@link normalizeNames}) et les mémorise parmi les joueurs récents. Ne fait
- * rien si un nom est vide : chaque joueur doit avoir un nom.
+ * rien si un nom est vide ou porté par deux joueurs ({@link duplicateIndices}).
  */
 export function startGame(players: string[]): void {
   const names = normalizeNames(players);
-  if (names.some((name) => name === '')) return;
+  if (names.some((name) => name === '') || duplicateIndices(names).size > 0) return;
   rememberPlayers(names);
   saveGame({ players: names, log: [] });
   navigate('game');
 }
 
-/** Vrai si chaque joueur a un nom (un nom fait d'espaces ne compte pas). */
-function allNamed(players: string[]): boolean {
-  return players.every((name) => name.trim() !== '');
+/**
+ * Ce qui empêche de lancer la partie, à afficher sous « Commencer » : un nom
+ * manquant (un nom fait d'espaces ne compte pas), sinon un nom en double ;
+ * `null` si les noms sont valides.
+ */
+function startProblem(players: string[]): string | null {
+  if (players.some((name) => name.trim() === '')) return fr.nameRequired;
+  if (duplicateIndices(players).size > 0) return fr.duplicateName;
+  return null;
 }
 
 /**
@@ -43,7 +49,9 @@ function allNamed(players: string[]): boolean {
  * réordonnancement (glisser-déposer, ↑/↓), case « Ordre aléatoire » et
  * lancement de la partie.
  *
- * « Commencer » reste désactivé tant qu'un joueur n'a pas de nom. Si la case
+ * « Commencer » reste désactivé tant qu'un joueur n'a pas de nom ou que deux
+ * joueurs ont le même nom (champs concernés signalés, puce d'un joueur récent
+ * déjà saisi désactivée). Si la case
  * « Ordre aléatoire » est cochée (choix mémorisé), « Commencer » tire l'ordre
  * au sort avec une animation de mélange des lignes, l'annonce en grand
  * ({@link revealOrder}), puis lance la partie dans cet ordre ; l'écran ne
@@ -57,14 +65,31 @@ export function render(root: HTMLElement): void {
   let names: string[] = Array(MAX_PLAYERS).fill('');
   let recent = loadRecentPlayers();
   let randomOrder = loadRandomOrder();
-  /** Bouton « Commencer » et son aide, mis à jour à chaque saisie sans redessiner. */
+  /**
+   * Éléments mis à jour à chaque saisie sans redessiner l'écran (le champ en
+   * cours de saisie garderait sinon mal le focus) : « Commencer » et son aide,
+   * champs des noms, puces des joueurs récents.
+   */
   let start: HTMLButtonElement | null = null;
   let startHint: HTMLElement | null = null;
+  let inputs: HTMLInputElement[] = [];
+  let chipButtons: HTMLButtonElement[] = [];
 
-  const updateStart = (): void => {
-    const ready = allNamed(names.slice(0, count));
-    if (start) start.disabled = !ready;
-    if (startHint) startHint.hidden = ready;
+  const updateValidity = (): void => {
+    const players = names.slice(0, count);
+    const problem = startProblem(players);
+    if (start) start.disabled = problem !== null;
+    if (startHint) {
+      startHint.hidden = problem === null;
+      startHint.textContent = problem ?? '';
+    }
+    const duplicates = duplicateIndices(players);
+    inputs.forEach((input, i) => {
+      if (duplicates.has(i)) input.setAttribute('aria-invalid', 'true');
+      else input.removeAttribute('aria-invalid');
+    });
+    const used = new Set(players.map(nameKey));
+    for (const chip of chipButtons) chip.disabled = used.has(nameKey(chip.dataset.name ?? ''));
   };
 
   /** Réordonne les joueurs visibles puis redessine l'écran. */
@@ -84,7 +109,7 @@ export function render(root: HTMLElement): void {
     button: HTMLButtonElement,
   ): Promise<void> => {
     const players = names.slice(0, count);
-    if (!allNamed(players)) return;
+    if (startProblem(players) !== null) return;
     if (!randomOrder || count < 2) {
       startGame(players);
       return;
@@ -127,6 +152,8 @@ export function render(root: HTMLElement): void {
   };
 
   const draw = (): void => {
+    inputs = [];
+    chipButtons = [];
     const screen = document.createElement('section');
     screen.className = 'screen setup';
 
@@ -194,6 +221,7 @@ export function render(root: HTMLElement): void {
           draw();
         });
         chips.append(chip);
+        chipButtons.push(chip);
       }
       const hint = document.createElement('p');
       hint.className = 'hint';
@@ -205,10 +233,9 @@ export function render(root: HTMLElement): void {
     startButton.addEventListener('click', () => void begin(screen, list, startButton));
     const hint = document.createElement('p');
     hint.className = 'hint start-hint';
-    hint.textContent = fr.nameRequired;
     start = startButton;
     startHint = hint;
-    updateStart();
+    updateValidity();
     screen.append(startButton, hint);
 
     root.replaceChildren(screen);
@@ -226,6 +253,7 @@ export function render(root: HTMLElement): void {
     handle.addEventListener('pointerdown', (event) => startDrag(event, row, i));
 
     const input = document.createElement('input');
+    inputs.push(input);
     input.className = 'player-name';
     input.type = 'text';
     input.maxLength = MAX_NAME_LENGTH;
@@ -234,7 +262,7 @@ export function render(root: HTMLElement): void {
     input.setAttribute('aria-label', `${fr.playerName} ${i + 1}`);
     input.addEventListener('input', () => {
       names[i] = input.value;
-      updateStart();
+      updateValidity();
     });
 
     const up = button('↑', 'button move');

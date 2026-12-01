@@ -194,6 +194,16 @@ input {
   user-select: none;
 }
 
+/* Puce d'un joueur déjà saisi dans un champ. */
+.recent-player:disabled {
+  opacity: 0.35;
+}
+
+/* Nom porté par deux joueurs. */
+.player-name[aria-invalid='true'] {
+  border-color: #ff6b6b;
+}
+
 .hint {
   margin: 0;
   font-size: 0.85rem;

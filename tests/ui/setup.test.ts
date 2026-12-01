@@ -73,6 +73,37 @@ describe('écran de préparation', () => {
     expect(button('.start-game').disabled).toBe(true);
   });
 
+  it('refuse deux joueurs du même nom (sans tenir compte de la casse ni des espaces)', () => {
+    navigate('setup');
+    button('[data-count="3"]').click();
+    const hint = () => app.querySelector<HTMLElement>('.start-hint')!;
+    type(nameInputs()[0], 'Léa');
+    type(nameInputs()[1], 'Tom');
+    type(nameInputs()[2], ' tom ');
+    expect(button('.start-game').disabled).toBe(true);
+    expect(hint().hidden).toBe(false);
+    expect(hint().textContent).toBe('Deux joueurs ne peuvent pas avoir le même nom');
+    expect(nameInputs().map((i) => i.getAttribute('aria-invalid'))).toEqual([null, 'true', 'true']);
+
+    type(nameInputs()[2], 'Max');
+    expect(button('.start-game').disabled).toBe(false);
+    expect(hint().hidden).toBe(true);
+    expect(nameInputs().every((i) => !i.hasAttribute('aria-invalid'))).toBe(true);
+  });
+
+  it('grise la puce d’un joueur récent déjà présent dans un champ', () => {
+    localStorage.setItem('flechettator.recentPlayers', JSON.stringify(['Tom', 'Zoé']));
+    navigate('setup');
+    button('.recent-player[data-name="Tom"]').click();
+    expect(button('.recent-player[data-name="Tom"]').disabled).toBe(true);
+    expect(button('.recent-player[data-name="Zoé"]').disabled).toBe(false);
+    // Saisie au clavier : la puce suit sans redessiner l'écran.
+    type(nameInputs()[1], 'zoé');
+    expect(button('.recent-player[data-name="Zoé"]').disabled).toBe(true);
+    type(nameInputs()[0], '');
+    expect(button('.recent-player[data-name="Tom"]').disabled).toBe(false);
+  });
+
   it('ne fait rien quand on touche une puce alors que tous les champs sont remplis', () => {
     localStorage.setItem('flechettator.recentPlayers', JSON.stringify(['Tom']));
     navigate('setup');
