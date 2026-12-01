@@ -15,7 +15,7 @@ describe('fitText', () => {
   it('garde la taille maximale quand le texte tient', () => {
     const el = fakeLabel(3, 66);
     fitText(el);
-    expect(el.style.fontSize).toBe('16px');
+    expect(el.style.fontSize).toBe('20px');
   });
 
   it('réduit la police jusqu’à ce que le texte tienne sur une ligne', () => {

@@ -65,6 +65,17 @@ describe('écran de partie', () => {
     expect(cell(0, 20).textContent).toBe('✕');
   });
 
+  it('indique le symbole affiché pour ajuster sa taille', () => {
+    startTwoPlayers();
+    expect(cell(0, 20).dataset.symbol).toBe('none');
+    tap(0, 20, 1);
+    expect(cell(0, 20).dataset.symbol).toBe('slash');
+    tap(0, 20, 1);
+    expect(cell(0, 20).dataset.symbol).toBe('cross');
+    tap(0, 20, 2);
+    expect(cell(0, 20).dataset.symbol).toBe('closed');
+  });
+
   it('fait clignoter la case touchée et vibre', () => {
     const vibrate = vi.fn();
     Object.defineProperty(navigator, 'vibrate', { value: vibrate, configurable: true });

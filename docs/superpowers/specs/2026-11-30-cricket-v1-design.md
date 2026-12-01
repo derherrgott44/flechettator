@@ -82,6 +82,7 @@ Score    40      0      0     25
 
 - Grille : numéros à gauche (20 en haut → 15, puis B), une colonne par joueur, scores en haut.
 - Noms en en-tête sur **une seule ligne** : la police se réduit automatiquement de 16 px jusqu'à 11 px minimum (lisibilité à 1-2 m) pour faire tenir le nom ; au-delà, fin coupée par « … » (nom complet en infobulle). Décision PO après essai de la V1.
+  - *Évolution V1.3* : taille maximale portée à 20 px (noms courts plus lisibles) ; minimum inchangé.
 - Symboles : 1 marque `/`, 2 marques `✕`, 3 marques `⊗`. Au-delà, le symbole reste `⊗` et le score augmente.
 - **Saisie libre** : toucher n'importe quelle case ajoute une marque à ce joueur sur ce numéro. Pas de joueur actif.
 - **Retour immédiat** à chaque marque : clignotement de la case + vibration courte (`navigator.vibrate`).
@@ -93,6 +94,7 @@ Score    40      0      0     25
   - Une correction faite depuis l'écran de victoire est aussi empilée : « Rétablir » est ensuite disponible sur l'écran de partie.
 - **Pictos** *(évolution V1.2)* : « Corriger » et « Rétablir » portent un picto ↶ / ↷ (SVG décoratif, couleur du texte, ~20 px) à gauche du texte, qui reste le nom accessible. « Corriger », « Rétablir » et « Quitter » tiennent sur une seule ligne à 360 px de large.
 - Zones tactiles ≥ 48 × 48 px, en portrait.
+  - *Évolution V1.3* : cases de marque agrandies (hauteur 52 → 58 px) et symboles plus grands : « / » 1,9 → 2,2 rem ; ✕ et ⊗, dessinés plus petits par la police de secours, à 2,9 rem pour paraître de la même taille.
 - **Écran maintenu allumé** pendant la partie (Wake Lock API), relâché en dehors ; ré-acquis automatiquement au retour de l'application au premier plan (`visibilitychange`). Si l'API est indisponible ou refusée, la partie continue sans avertissement *(choix assistant)*.
 - Moyen de quitter la partie (menu ou bouton discret) avec confirmation ; la partie reste sauvegardée pour être reprise.
 - **Fenêtre « Quitter »** *(évolution V1.1, remplace la boîte native du navigateur)* : fenêtre au style de l'application, titre « Quitter la partie ? », texte « Elle est sauvegardée : vous pourrez la reprendre depuis l'accueil. », trois boutons pleine largeur empilés :

@@ -234,11 +234,11 @@ input {
   vertical-align: bottom;
 }
 
-/* Nom sur une seule ligne : police réduite par fitText (16 → 11 px), puis « … ». */
+/* Nom sur une seule ligne : police réduite par fitText (20 → 11 px), puis « … ». */
 .player-head-label {
   display: block;
   overflow: hidden;
-  font-size: 16px;
+  font-size: 20px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -253,16 +253,22 @@ input {
   display: block;
   width: 100%;
   min-width: 48px;
-  min-height: 52px;
+  min-height: 58px;
   padding: 0;
   border: 1px solid #4a4d55;
   border-radius: 8px;
   background: #34363d;
   color: var(--mark);
-  font-size: 1.9rem;
+  font-size: 2.2rem;
   line-height: 1;
   touch-action: manipulation;
   user-select: none;
+}
+
+/* ✕ et ⊗ (police de secours) sont dessinés plus petits que « / » : on les agrandit. */
+.cell[data-symbol='cross'],
+.cell[data-symbol='closed'] {
+  font-size: 2.9rem;
 }
 
 .dead th,

@@ -20,6 +20,18 @@ export function symbolFor(marks: number): '' | '/' | '✕' | '⊗' {
   return '⊗';
 }
 
+/**
+ * Nom de chaque symbole, posé dans `data-symbol` sur la case : ✕ et ⊗ viennent
+ * d'une police de secours où ils sont dessinés plus petits que « / », le CSS
+ * les agrandit donc à part.
+ */
+const SYMBOL_NAMES: Record<ReturnType<typeof symbolFor>, string> = {
+  '': 'none',
+  '/': 'slash',
+  '✕': 'cross',
+  '⊗': 'closed',
+};
+
 /** Ce que l'écran de partie fournit à l'écran de victoire. */
 export interface VictoryContext {
   /** Écran de partie, sur lequel la victoire s'affiche en surimpression. */
@@ -143,7 +155,12 @@ export function render(root: HTMLElement): void {
   const update = (state: GameState): void => {
     state.players.forEach((p, player) => {
       setText(scores[player], String(p.score));
-      for (const target of TARGETS) setText(cells.get(target)![player], symbolFor(p.marks[target]));
+      for (const target of TARGETS) {
+        const cell = cells.get(target)![player];
+        const symbol = symbolFor(p.marks[target]);
+        setText(cell, symbol);
+        cell.dataset.symbol = SYMBOL_NAMES[symbol];
+      }
     });
     for (const target of TARGETS) {
       rows.get(target)!.classList.toggle('dead', isDeadTarget(state, target));
