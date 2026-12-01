@@ -49,7 +49,7 @@ describe('stockage inaccessible (SecurityError)', () => {
   });
 
   it('lance la partie et affiche les marques pendant la session', () => {
-    startGame(['Léa', '']);
+    startGame(['Léa', 'Tom']);
     expect(currentScreen()).toBe('game');
     cell(0, 20).click();
     expect(cell(0, 20).textContent).toBe('/');

@@ -200,6 +200,105 @@ input {
   opacity: 0.6;
 }
 
+/* Case à cocher avec son libellé : toute la ligne est une zone tactile ≥ 48 px. */
+.checkbox {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  user-select: none;
+}
+
+.checkbox input {
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--mark);
+}
+
+.checkbox:has(input:disabled) {
+  opacity: 0.35;
+}
+
+.start-hint {
+  text-align: center;
+}
+
+/* Pendant le tirage au sort : poignées ≡ et flèches ↑/↓ masquées, leur place gardée
+   (pas de saut des champs). */
+.setup.drawing .drag-handle,
+.setup.drawing .move {
+  visibility: hidden;
+}
+
+/* Annonce de l'ordre tiré, en grand, par-dessus l'écran ; un toucher la ferme. */
+.order-reveal {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  padding: 24px;
+  background: rgb(0 0 0 / 85%);
+  text-align: center;
+}
+
+.order-reveal h2 {
+  font-size: 1.5rem;
+  opacity: 0.85;
+}
+
+.order-reveal ol {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: order;
+}
+
+.order-reveal li {
+  counter-increment: order;
+  font-size: 2.5rem;
+  font-weight: bold;
+  overflow-wrap: anywhere;
+}
+
+.order-reveal li::before {
+  content: counter(order) '.';
+  display: inline-block;
+  min-width: 1.6em;
+  margin-right: 0.3em;
+  color: var(--mark);
+  text-align: right;
+}
+
+/* Barre qui se vide pendant l'affichage (durée posée par le script). */
+.order-reveal-bar {
+  width: min(240px, 70%);
+  height: 4px;
+  border-radius: 2px;
+  background: var(--mark);
+  transform-origin: left;
+  animation: order-reveal-countdown linear forwards;
+}
+
+@keyframes order-reveal-countdown {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .order-reveal-bar {
+    animation: none;
+  }
+}
+
 .game {
   gap: 12px;
 }
@@ -389,6 +488,24 @@ input {
 
 .final-score.winner {
   font-weight: bold;
+}
+
+/* Liste des joueurs pendant le tirage au sort de « Rejouer ». */
+.draw-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.draw-list li {
+  padding: 10px 8px;
+  border: 1px solid #4a4d55;
+  border-radius: 8px;
+  background: #34363d;
+  font-size: 1.15rem;
 }
 
 .replay {

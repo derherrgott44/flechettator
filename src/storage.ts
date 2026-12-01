@@ -5,6 +5,7 @@ export const SCHEMA_VERSION = 1;
 
 const GAME_KEY = 'flechettator.game';
 const RECENT_PLAYERS_KEY = 'flechettator.recentPlayers';
+const RANDOM_ORDER_KEY = 'flechettator.randomOrder';
 const MAX_RECENT_PLAYERS = 10;
 const MAX_PLAYERS = 4;
 
@@ -146,4 +147,14 @@ export function forgetPlayer(name: string): void {
   const kept = recent.filter((player) => player.toLowerCase() !== key);
   if (kept.length === recent.length) return;
   writeItem(RECENT_PLAYERS_KEY, JSON.stringify(kept));
+}
+
+/** Case « Ordre aléatoire » de la préparation : cochée ? Absente ou invalide → non. */
+export function loadRandomOrder(): boolean {
+  return readJson(RANDOM_ORDER_KEY) === true;
+}
+
+/** Mémorise l'état de la case « Ordre aléatoire » (aussi utilisé par « Rejouer »). */
+export function saveRandomOrder(on: boolean): void {
+  writeItem(RANDOM_ORDER_KEY, JSON.stringify(on));
 }

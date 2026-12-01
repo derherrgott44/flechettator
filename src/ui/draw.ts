@@ -1,0 +1,135 @@
+import { fr } from '../i18n/fr';
+import { shuffle } from './players';
+
+/**
+ * Durées des étapes du mélange (ms) : les lignes s'échangent de plus en plus
+ * lentement, la dernière étape amène l'ordre tiré (~2,1 s au total).
+ */
+const STEP_MS = [120, 130, 150, 170, 200, 240, 290, 350, 420];
+/** Pause sur l'ordre final avant de rendre la main (ms). */
+const FINAL_PAUSE_MS = 500;
+/** Part de chaque étape occupée par le glissement (le reste est un temps d'arrêt). */
+const SLIDE_RATIO = 0.85;
+/** Durée d'affichage de l'ordre tiré avant le début de la partie (ms). */
+export const REVEAL_MS = 3000;
+
+/** Indices `0…n-1` dans un ordre aléatoire (tirage uniforme). */
+export function drawOrder(n: number, random: () => number = Math.random): number[] {
+  return shuffle(
+    Array.from({ length: n }, (_, i) => i),
+    random,
+  );
+}
+
+/**
+ * Anime le tirage au sort de l'ordre des lignes de `list` (ses éléments
+ * enfants, de même hauteur ou non) : les lignes glissent et s'échangent de
+ * place de plus en plus lentement, puis s'arrêtent sur `order` et y restent
+ * {@link FINAL_PAUSE_MS} ms.
+ *
+ * `order[k]` est l'indice de départ de la ligne qui finit à la place `k`. Les
+ * lignes ne sont déplacées que visuellement (`transform`) : l'appelant
+ * redessine ou quitte l'écran ensuite. Si `list` quitte le document pendant
+ * l'animation, la promesse se résout quand même : l'appelant doit vérifier
+ * `list.isConnected` avant d'agir.
+ *
+ * Résout tout de suite, sans animation, si l'utilisateur a demandé à réduire
+ * les animations (`prefers-reduced-motion`).
+ */
+export function animateDraw(list: HTMLElement, order: number[]): Promise<void> {
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
+
+  const rows = [...list.children] as HTMLElement[];
+  const slots = rows.map((row) => row.offsetTop);
+  const steps = [...intermediateOrders(order, STEP_MS.length - 1), order];
+
+  return new Promise((resolve) => {
+    let step = 0;
+    const next = (): void => {
+      if (step === steps.length || !list.isConnected) {
+        resolve();
+        return;
+      }
+      const duration = STEP_MS[step];
+      steps[step].forEach((from, to) => {
+        const row = rows[from];
+        row.style.transition = `transform ${Math.round(duration * SLIDE_RATIO)}ms ease-in-out`;
+        row.style.transform = `translateY(${slots[to] - slots[from]}px)`;
+      });
+      step++;
+      setTimeout(next, step === steps.length ? duration + FINAL_PAUSE_MS : duration);
+    };
+    next();
+  });
+}
+
+/**
+ * `count` ordres aléatoires où deux étapes consécutives diffèrent toujours
+ * (sinon l'animation marquerait un arrêt), le dernier différant aussi de
+ * `order` pour que l'arrivée sur l'ordre tiré se voie.
+ */
+function intermediateOrders(order: number[], count: number): number[][] {
+  const same = (a: number[], b: number[]): boolean => a.every((v, i) => v === b[i]);
+  const result: number[][] = [];
+  let previous = order.map((_, i) => i);
+  for (let i = 0; i < count; i++) {
+    const last = i === count - 1;
+    const rejected = (candidate: number[]): boolean =>
+      same(candidate, previous) || (last && same(candidate, order));
+    let candidate = drawOrder(order.length);
+    // Quelques essais suffisent ; au pire (Math.random simulé), on garde le candidat.
+    for (let tries = 0; tries < 10 && rejected(candidate); tries++) {
+      candidate = drawOrder(order.length);
+    }
+    result.push(candidate);
+    previous = candidate;
+  }
+  return result;
+}
+
+/**
+ * Annonce en grand l'ordre de jeu tiré au sort : panneau plein écran
+ * « Ordre de jeu » avec les joueurs numérotés et une barre qui se vide en
+ * {@link REVEAL_MS} ms. Le panneau est ajouté à `container`.
+ *
+ * Se résout avec `true` à la fin du délai ou dès qu'on touche le panneau (il
+ * est alors retiré) ; avec `false` si le panneau a quitté le document entre
+ * temps (écran quitté) : l'appelant ne doit alors pas lancer la partie.
+ */
+export function revealOrder(container: HTMLElement, players: string[]): Promise<boolean> {
+  const panel = document.createElement('div');
+  panel.className = 'order-reveal';
+  panel.setAttribute('role', 'dialog');
+  panel.setAttribute('aria-modal', 'true');
+  panel.setAttribute('aria-labelledby', 'order-reveal-title');
+
+  const title = document.createElement('h2');
+  title.id = 'order-reveal-title';
+  title.textContent = fr.playOrder;
+  const list = document.createElement('ol');
+  for (const name of players) {
+    const item = document.createElement('li');
+    item.textContent = name;
+    list.append(item);
+  }
+  const bar = document.createElement('div');
+  bar.className = 'order-reveal-bar';
+  bar.style.animationDuration = `${REVEAL_MS}ms`;
+  bar.setAttribute('aria-hidden', 'true');
+  panel.append(title, list, bar);
+  container.append(panel);
+
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (): void => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      const shown = panel.isConnected;
+      panel.remove();
+      resolve(shown);
+    };
+    const timer = setTimeout(finish, REVEAL_MS);
+    panel.addEventListener('click', finish);
+  });
+}

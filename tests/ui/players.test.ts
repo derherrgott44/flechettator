@@ -2,17 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { moveItem, normalizeNames, shuffle } from '../../src/ui/players';
 
 describe('normalizeNames', () => {
-  it('nettoie, tronque à 15 caractères et remplace les vides par J{n}', () => {
+  it('nettoie et tronque à 15 caractères, sans inventer de nom', () => {
     expect(normalizeNames(['  Léa ', '', 'Maximilien', 'Jean-Christophe-Marie'])).toEqual([
       'Léa',
-      'J2',
+      '',
       'Maximilien',
       'Jean-Christophe',
     ]);
   });
 
-  it('considère un nom fait d’espaces comme vide', () => {
-    expect(normalizeNames(['   ', 'Tom'])).toEqual(['J1', 'Tom']);
+  it('ramène un nom fait d’espaces à une chaîne vide', () => {
+    expect(normalizeNames(['   ', 'Tom'])).toEqual(['', 'Tom']);
   });
 });
 

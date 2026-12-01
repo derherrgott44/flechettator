@@ -3,11 +3,11 @@ export const MAX_NAME_LENGTH = 15;
 
 /**
  * Prépare les noms saisis pour la partie : espaces de bord retirés, nom tronqué
- * à 15 caractères, champ vide (ou fait d'espaces) remplacé par `J1`, `J2`…
- * selon sa position.
+ * à 15 caractères. Un champ vide (ou fait d'espaces) donne `''` : chaque joueur
+ * doit avoir un nom, la préparation ne lance pas la partie sans.
  */
 export function normalizeNames(raw: string[]): string[] {
-  return raw.map((name, i) => name.trim().slice(0, MAX_NAME_LENGTH) || `J${i + 1}`);
+  return raw.map((name) => name.trim().slice(0, MAX_NAME_LENGTH));
 }
 
 /** Renvoie une copie de `list` où l'élément d'indice `from` est déplacé à l'indice `to`. */

@@ -4,8 +4,10 @@ import {
   clearGame,
   forgetPlayer,
   loadGame,
+  loadRandomOrder,
   loadRecentPlayers,
   rememberPlayers,
+  saveRandomOrder,
   saveGame,
 } from '../src/storage';
 
@@ -113,5 +115,20 @@ describe('joueurs récents', () => {
     rememberPlayers(['Léa']);
     forgetPlayer('Zoé');
     expect(loadRecentPlayers()).toEqual(['Léa']);
+  });
+});
+
+describe('ordre aléatoire', () => {
+  it('est désactivé par défaut ou si la valeur stockée est invalide', () => {
+    expect(loadRandomOrder()).toBe(false);
+    localStorage.setItem('flechettator.randomOrder', '"oui"');
+    expect(loadRandomOrder()).toBe(false);
+  });
+
+  it('mémorise le choix', () => {
+    saveRandomOrder(true);
+    expect(loadRandomOrder()).toBe(true);
+    saveRandomOrder(false);
+    expect(loadRandomOrder()).toBe(false);
   });
 });

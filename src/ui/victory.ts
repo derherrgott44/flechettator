@@ -1,8 +1,9 @@
 import type { GameState } from '../cricket/types';
 import { fr } from '../i18n/fr';
 import { keepScreenOn, releaseScreen } from '../platform';
-import { clearGame, saveGame } from '../storage';
+import { clearGame, loadRandomOrder, saveGame } from '../storage';
 import { launchConfetti } from './confetti';
+import { animateDraw, drawOrder, revealOrder } from './draw';
 import type { VictoryContext } from './game';
 import { icon } from './icons';
 import { navigate } from './router';
@@ -16,7 +17,11 @@ import { navigate } from './router';
  *   et l'écran est de nouveau maintenu allumé. Comme sur l'écran de partie, la
  *   case clignote, l'appareil vibre et la marque peut être rétablie
  *   (« Rétablir » de l'écran de partie, qui rouvre alors cet écran).
- * - « Rejouer » repart des mêmes joueurs avec un journal vide.
+ * - « Rejouer » repart des mêmes joueurs avec un journal vide. Si la case
+ *   « Ordre aléatoire » de la préparation est cochée, l'ordre est d'abord tiré
+ *   au sort : le panneau affiche « Tirage au sort… » et la liste des joueurs
+ *   qui se mélange (voir {@link animateDraw}), puis l'ordre est annoncé en
+ *   grand ({@link revealOrder}).
  * - « Nouvelle partie » efface la sauvegarde et ouvre la préparation.
  *
  * La sauvegarde de la partie gagnée est conservée tant que cet écran est
@@ -77,11 +82,7 @@ export function showVictory(
   correct.prepend(icon('undo'));
   actions.append(
     correct,
-    actionButton(fr.replay, 'replay', 'button replay', () => {
-      releaseScreen();
-      saveGame({ players, log: [] });
-      navigate('game');
-    }),
+    actionButton(fr.replay, 'replay', 'button replay', () => void replay(panel, players)),
     actionButton(fr.newGame, 'new-game', 'button', () => {
       releaseScreen();
       clearGame();
@@ -93,6 +94,35 @@ export function showVictory(
   overlay.append(panel);
   screen.append(overlay);
   if (live) launchConfetti(overlay);
+}
+
+/**
+ * « Rejouer » : nouvelle partie avec les mêmes joueurs, dans le même ordre ou,
+ * avec l'ordre aléatoire (et au moins 2 joueurs), dans un ordre tiré au sort
+ * après l'animation. Rien n'est lancé si l'écran est quitté pendant le tirage.
+ */
+async function replay(panel: HTMLElement, players: string[]): Promise<void> {
+  let next = players;
+  if (loadRandomOrder() && players.length > 1) {
+    const title = document.createElement('h2');
+    title.textContent = fr.drawing;
+    const list = document.createElement('ul');
+    list.className = 'draw-list';
+    for (const name of players) {
+      const item = document.createElement('li');
+      item.textContent = name;
+      list.append(item);
+    }
+    panel.replaceChildren(title, list);
+    const order = drawOrder(players.length);
+    await animateDraw(list, order);
+    if (!list.isConnected) return;
+    next = order.map((i) => players[i]);
+    if (!(await revealOrder(panel.parentElement ?? panel, next))) return;
+  }
+  releaseScreen();
+  saveGame({ players: next, log: [] });
+  navigate('game');
 }
 
 function actionButton(

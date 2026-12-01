@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mark, Target } from '../../src/cricket/types';
 import { releaseScreen } from '../../src/platform';
-import { loadGame, saveGame } from '../../src/storage';
+import { loadGame, saveGame, saveRandomOrder } from '../../src/storage';
 import { onVictory } from '../../src/ui/game';
 import { currentScreen, navigate } from '../../src/ui/router';
 import { showVictory } from '../../src/ui/victory';
@@ -186,6 +186,36 @@ describe('écran de victoire', () => {
     expect(currentScreen()).toBe('game');
     expect(app.querySelector('#victory')).toBeNull();
     expect(app.querySelectorAll('button.cell')).toHaveLength(14);
+  });
+
+  it('« Rejouer » avec l’ordre aléatoire tire un nouvel ordre avec une animation', async () => {
+    vi.useFakeTimers();
+    try {
+      saveRandomOrder(true);
+      startAlmostWon();
+      win();
+      // random() = 0 : Fisher-Yates sur 2 joueurs → [1, 0] → Tom, Léa.
+      vi.spyOn(Math, 'random').mockReturnValue(0);
+      click('#replay');
+      expect(app.querySelector('#victory h2')?.textContent).toBe('Tirage au sort…');
+      expect([...app.querySelectorAll('#victory .draw-list li')].map((li) => li.textContent)).toEqual([
+        'Léa',
+        'Tom',
+      ]);
+      expect(app.querySelector('#replay')).toBeNull();
+      await vi.advanceTimersByTimeAsync(2600);
+      expect([...app.querySelectorAll('.order-reveal li')].map((li) => li.textContent)).toEqual([
+        'Tom',
+        'Léa',
+      ]);
+      await vi.runAllTimersAsync();
+      expect(currentScreen()).toBe('game');
+      expect(app.querySelector('#victory')).toBeNull();
+      expect(savedGame()).toEqual({ v: 1, players: ['Tom', 'Léa'], log: [] });
+    } finally {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    }
   });
 
   it('« Nouvelle partie » relâche l’écran, efface la sauvegarde et ouvre la préparation', async () => {

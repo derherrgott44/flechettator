@@ -1,7 +1,15 @@
 import { fr } from '../i18n/fr';
-import { forgetPlayer, loadRecentPlayers, rememberPlayers, saveGame } from '../storage';
+import {
+  forgetPlayer,
+  loadRandomOrder,
+  loadRecentPlayers,
+  rememberPlayers,
+  saveGame,
+  saveRandomOrder,
+} from '../storage';
 import { openDialog } from './dialog';
-import { MAX_NAME_LENGTH, moveItem, normalizeNames, shuffle } from './players';
+import { animateDraw, drawOrder, revealOrder } from './draw';
+import { MAX_NAME_LENGTH, moveItem, normalizeNames } from './players';
 import { navigate } from './router';
 
 const MAX_PLAYERS = 4;
@@ -12,23 +20,34 @@ const LONG_PRESS_MS = 500;
 const LONG_PRESS_TOLERANCE = 10;
 
 /**
- * Lance une partie à partir des noms tels que saisis (`''` pour un champ vide).
- *
- * Seuls les noms réellement saisis rejoignent les joueurs récents : les noms
- * par défaut `J1`… n'y sont pas mémorisés.
+ * Lance une partie à partir des noms tels que saisis (nettoyés par
+ * {@link normalizeNames}) et les mémorise parmi les joueurs récents. Ne fait
+ * rien si un nom est vide : chaque joueur doit avoir un nom.
  */
 export function startGame(players: string[]): void {
   const names = normalizeNames(players);
-  rememberPlayers(names.filter((_, i) => players[i].trim() !== ''));
+  if (names.some((name) => name === '')) return;
+  rememberPlayers(names);
   saveGame({ players: names, log: [] });
   navigate('game');
+}
+
+/** Vrai si chaque joueur a un nom (un nom fait d'espaces ne compte pas). */
+function allNamed(players: string[]): boolean {
+  return players.every((name) => name.trim() !== '');
 }
 
 /**
  * Écran de préparation : nombre de joueurs (1 à 4), un champ par joueur,
  * puces des joueurs récents (appui long pour en supprimer un),
- * réordonnancement (glisser-déposer, ↑/↓ et ordre aléatoire) et lancement de
- * la partie.
+ * réordonnancement (glisser-déposer, ↑/↓), case « Ordre aléatoire » et
+ * lancement de la partie.
+ *
+ * « Commencer » reste désactivé tant qu'un joueur n'a pas de nom. Si la case
+ * « Ordre aléatoire » est cochée (choix mémorisé), « Commencer » tire l'ordre
+ * au sort avec une animation de mélange des lignes, l'annonce en grand
+ * ({@link revealOrder}), puis lance la partie dans cet ordre ; l'écran ne
+ * réagit plus aux touchers pendant le tirage, poignées ≡ et flèches ↑/↓ masquées.
  *
  * Les 4 champs sont conservés en mémoire : réduire puis augmenter le nombre de
  * joueurs ne perd pas les noms déjà saisis.
@@ -37,6 +56,16 @@ export function render(root: HTMLElement): void {
   let count = DEFAULT_PLAYER_COUNT;
   let names: string[] = Array(MAX_PLAYERS).fill('');
   let recent = loadRecentPlayers();
+  let randomOrder = loadRandomOrder();
+  /** Bouton « Commencer » et son aide, mis à jour à chaque saisie sans redessiner. */
+  let start: HTMLButtonElement | null = null;
+  let startHint: HTMLElement | null = null;
+
+  const updateStart = (): void => {
+    const ready = allNamed(names.slice(0, count));
+    if (start) start.disabled = !ready;
+    if (startHint) startHint.hidden = ready;
+  };
 
   /** Réordonne les joueurs visibles puis redessine l'écran. */
   const move = (from: number, to: number): void => {
@@ -44,10 +73,32 @@ export function render(root: HTMLElement): void {
     draw();
   };
 
-  /** Mélange les joueurs visibles ; les champs au-delà du nombre choisi ne bougent pas. */
-  const shuffleVisible = (): void => {
-    names = [...shuffle(names.slice(0, count)), ...names.slice(count)];
-    draw();
+  /**
+   * « Commencer » : lance la partie dans l'ordre affiché, ou, avec la case
+   * « Ordre aléatoire » (et au moins 2 joueurs), après le tirage animé. Si
+   * l'écran est quitté pendant le tirage, aucune partie n'est lancée.
+   */
+  const begin = async (
+    screen: HTMLElement,
+    list: HTMLElement,
+    button: HTMLButtonElement,
+  ): Promise<void> => {
+    const players = names.slice(0, count);
+    if (!allNamed(players)) return;
+    if (!randomOrder || count < 2) {
+      startGame(players);
+      return;
+    }
+    const order = drawOrder(count);
+    screen.setAttribute('inert', '');
+    screen.classList.add('drawing');
+    button.textContent = fr.drawing;
+    await animateDraw(list, order);
+    if (!list.isConnected) return;
+    const drawn = order.map((i) => players[i]);
+    // Le panneau va dans `root`, hors de l'écran inerte, pour rester touchable.
+    if (!(await revealOrder(root, normalizeNames(drawn)))) return;
+    startGame(drawn);
   };
 
   /**
@@ -112,10 +163,19 @@ export function render(root: HTMLElement): void {
     }
     screen.append(list);
 
-    const shuffleButton = button(fr.shufflePlayers, 'button shuffle');
-    shuffleButton.disabled = count < 2;
-    shuffleButton.addEventListener('click', shuffleVisible);
-    screen.append(shuffleButton);
+    const randomLabel = document.createElement('label');
+    randomLabel.className = 'checkbox';
+    const randomBox = document.createElement('input');
+    randomBox.type = 'checkbox';
+    randomBox.className = 'random-order';
+    randomBox.checked = randomOrder;
+    randomBox.disabled = count < 2;
+    randomBox.addEventListener('change', () => {
+      randomOrder = randomBox.checked;
+      saveRandomOrder(randomOrder);
+    });
+    randomLabel.append(randomBox, fr.randomOrder);
+    screen.append(randomLabel);
 
     if (recent.length > 0) {
       const title = document.createElement('h2');
@@ -141,9 +201,15 @@ export function render(root: HTMLElement): void {
       screen.append(title, chips, hint);
     }
 
-    const start = button(fr.start, 'button start-game');
-    start.addEventListener('click', () => startGame(names.slice(0, count)));
-    screen.append(start);
+    const startButton = button(fr.start, 'button start-game');
+    startButton.addEventListener('click', () => void begin(screen, list, startButton));
+    const hint = document.createElement('p');
+    hint.className = 'hint start-hint';
+    hint.textContent = fr.nameRequired;
+    start = startButton;
+    startHint = hint;
+    updateStart();
+    screen.append(startButton, hint);
 
     root.replaceChildren(screen);
   };
@@ -168,6 +234,7 @@ export function render(root: HTMLElement): void {
     input.setAttribute('aria-label', `${fr.playerName} ${i + 1}`);
     input.addEventListener('input', () => {
       names[i] = input.value;
+      updateStart();
     });
 
     const up = button('↑', 'button move');

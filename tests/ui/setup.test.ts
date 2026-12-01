@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { loadGame, loadRecentPlayers, saveGame } from '../../src/storage';
+import { loadGame, loadRandomOrder, loadRecentPlayers, saveGame } from '../../src/storage';
 import { currentScreen, navigate } from '../../src/ui/router';
 
 let app: HTMLElement;
@@ -46,14 +46,31 @@ describe('écran de préparation', () => {
     button('[data-move="down"][data-index="0"]').click();
     expect(nameInputs().map((i) => i.value)).toEqual(['Tom', 'Léa', '']);
 
+    type(nameInputs()[2], ' Max ');
     button('.start-game').click();
     expect(loadGame()).toEqual({
       status: 'ok',
-      game: { v: 1, players: ['Tom', 'Léa', 'J3'], log: [] },
+      game: { v: 1, players: ['Tom', 'Léa', 'Max'], log: [] },
     });
     expect(currentScreen()).toBe('game');
-    // Seuls les noms saisis sont mémorisés, pas « J3 ».
-    expect(loadRecentPlayers()).toEqual(['Tom', 'Léa', 'Zoé']);
+    expect(loadRecentPlayers()).toEqual(['Tom', 'Léa', 'Max', 'Zoé']);
+  });
+
+  it('n’autorise « Commencer » que lorsque chaque joueur a un nom', () => {
+    navigate('setup');
+    const hint = () => app.querySelector<HTMLElement>('.start-hint')!;
+    expect(button('.start-game').disabled).toBe(true);
+    expect(hint().hidden).toBe(false);
+    expect(hint().textContent).toBe('Saisissez le nom de chaque joueur');
+    type(nameInputs()[0], 'Léa');
+    type(nameInputs()[1], '   ');
+    expect(button('.start-game').disabled).toBe(true);
+    type(nameInputs()[1], 'Tom');
+    expect(button('.start-game').disabled).toBe(false);
+    expect(hint().hidden).toBe(true);
+    // Un 3ᵉ joueur sans nom bloque de nouveau.
+    button('[data-count="3"]').click();
+    expect(button('.start-game').disabled).toBe(true);
   });
 
   it('ne fait rien quand on touche une puce alors que tous les champs sont remplis', () => {
@@ -161,7 +178,7 @@ describe('suppression d’un joueur récent (appui long)', () => {
     press(chip('Tom'), 500);
     dialogButton('Supprimer').click();
     expect(app.querySelector('.chips')).toBeNull();
-    expect(app.querySelector('.hint')).toBeNull();
+    expect(app.querySelector('.hint:not(.start-hint)')).toBeNull();
   });
 
   it('« Garder » ferme la fenêtre ; la puce sert de nouveau normalement', () => {
@@ -209,39 +226,145 @@ describe('suppression d’un joueur récent (appui long)', () => {
   });
 });
 
+/** Case « Ordre aléatoire ». */
+function randomOrderBox(): HTMLInputElement {
+  const el = app.querySelector<HTMLInputElement>('input.random-order');
+  if (!el) throw new Error('case « Ordre aléatoire » introuvable');
+  return el;
+}
+
+function check(box: HTMLInputElement, checked: boolean): void {
+  box.checked = checked;
+  box.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+/** Préparation à 3 joueurs nommés Léa, Tom, Max. */
+function threePlayers(): void {
+  navigate('setup');
+  button('[data-count="3"]').click();
+  ['Léa', 'Tom', 'Max'].forEach((name, i) => type(nameInputs()[i], name));
+}
+
 describe('ordre aléatoire', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
+    delete (window as { matchMedia?: unknown }).matchMedia;
   });
 
-  it('mélange les joueurs en jeu sans toucher aux champs au-delà du nombre choisi', () => {
+  it('est une case décochée par défaut, mémorisée d’une préparation à l’autre', () => {
     navigate('setup');
-    button('[data-count="4"]').click();
-    ['Léa', 'Tom', 'Max', 'Zoé'].forEach((name, i) => type(nameInputs()[i], name));
-    button('[data-count="3"]').click();
-    vi.spyOn(Math, 'random').mockReturnValue(0);
-    const shuffle = button('.shuffle');
-    expect(shuffle.textContent).toBe('🎲 Ordre aléatoire');
-    shuffle.click();
-    expect(nameInputs().map((i) => i.value)).toEqual(['Tom', 'Max', 'Léa']);
-    button('[data-count="4"]').click();
-    expect(nameInputs().map((i) => i.value)).toEqual(['Tom', 'Max', 'Léa', 'Zoé']);
-  });
-
-  it('lance la partie dans l’ordre affiché', () => {
+    const box = randomOrderBox();
+    expect(box.type).toBe('checkbox');
+    expect(box.checked).toBe(false);
+    expect(box.closest('label')?.textContent).toBe('🎲 Ordre aléatoire');
+    check(box, true);
+    expect(loadRandomOrder()).toBe(true);
+    navigate('home');
     navigate('setup');
-    type(nameInputs()[0], 'Léa');
-    type(nameInputs()[1], 'Tom');
-    vi.spyOn(Math, 'random').mockReturnValue(0);
-    button('.shuffle').click();
-    button('.start-game').click();
-    expect(loadGame()).toEqual({ status: 'ok', game: { v: 1, players: ['Tom', 'Léa'], log: [] } });
+    expect(randomOrderBox().checked).toBe(true);
   });
 
-  it('est désactivé avec un seul joueur', () => {
+  it('est désactivée avec un seul joueur', () => {
     navigate('setup');
     button('[data-count="1"]').click();
-    expect(button('.shuffle').disabled).toBe(true);
+    expect(randomOrderBox().disabled).toBe(true);
+  });
+
+  it('décochée : la partie démarre tout de suite dans l’ordre affiché', () => {
+    threePlayers();
+    button('.start-game').click();
+    expect(currentScreen()).toBe('game');
+    expect(loadGame()).toEqual({ status: 'ok', game: { v: 1, players: ['Léa', 'Tom', 'Max'], log: [] } });
+  });
+
+  it('cochée : tire l’ordre au sort avec une animation, puis démarre la partie', async () => {
+    threePlayers();
+    check(randomOrderBox(), true);
+    // random() = 0 : Fisher-Yates donne [1, 2, 0] → Tom, Max, Léa.
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    button('.start-game').click();
+    expect(button('.start-game').textContent).toBe('Tirage au sort…');
+    expect(app.querySelector('.setup')?.hasAttribute('inert')).toBe(true);
+    // Les flèches ↑/↓ sont masquées pendant le mélange.
+    expect(app.querySelector('.setup')?.classList.contains('drawing')).toBe(true);
+    expect(currentScreen()).toBe('setup');
+    expect(loadGame()).toEqual({ status: 'none' });
+
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(app.querySelector('.order-reveal')).toBeNull();
+    // Fin du mélange (~2,6 s) : l'ordre tiré s'affiche en grand.
+    await vi.advanceTimersByTimeAsync(1100);
+    const reveal = app.querySelector<HTMLElement>('.order-reveal');
+    expect(reveal?.querySelector('h2')?.textContent).toBe('Ordre de jeu');
+    expect([...reveal!.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
+      'Tom',
+      'Max',
+      'Léa',
+    ]);
+    expect(currentScreen()).toBe('setup');
+    expect(loadGame()).toEqual({ status: 'none' });
+
+    // La partie démarre seule 3 s plus tard.
+    await vi.advanceTimersByTimeAsync(2900);
+    expect(currentScreen()).toBe('setup');
+    await vi.advanceTimersByTimeAsync(100);
+    expect(currentScreen()).toBe('game');
+    expect(app.querySelector('.order-reveal')).toBeNull();
+    expect(loadGame()).toEqual({ status: 'ok', game: { v: 1, players: ['Tom', 'Max', 'Léa'], log: [] } });
+  });
+
+  it('un toucher sur l’ordre affiché lance la partie sans attendre', async () => {
+    threePlayers();
+    check(randomOrderBox(), true);
+    button('.start-game').click();
+    await vi.advanceTimersByTimeAsync(3000);
+    app.querySelector<HTMLElement>('.order-reveal')!.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(currentScreen()).toBe('game');
+  });
+
+  it('ne lance pas de partie si l’on quitte l’écran pendant l’affichage de l’ordre', async () => {
+    threePlayers();
+    check(randomOrderBox(), true);
+    button('.start-game').click();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(app.querySelector('.order-reveal')).not.toBeNull();
+    navigate('home');
+    await vi.runAllTimersAsync();
+    expect(currentScreen()).toBe('home');
+    expect(loadGame()).toEqual({ status: 'none' });
+  });
+
+  it('ne lance pas de partie si l’on quitte l’écran pendant le tirage', async () => {
+    threePlayers();
+    check(randomOrderBox(), true);
+    button('.start-game').click();
+    navigate('home');
+    await vi.runAllTimersAsync();
+    expect(currentScreen()).toBe('home');
+    expect(loadGame()).toEqual({ status: 'none' });
+  });
+
+  it('sans animation si le système demande de réduire les animations', async () => {
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      value: (query: string) => ({ matches: query.includes('reduce') }),
+    });
+    threePlayers();
+    check(randomOrderBox(), true);
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    button('.start-game').click();
+    await vi.advanceTimersByTimeAsync(0);
+    // Pas de mélange animé, mais l'ordre tiré est quand même annoncé.
+    expect(app.querySelector('.order-reveal')).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(currentScreen()).toBe('game');
+    expect(loadGame()).toEqual({ status: 'ok', game: { v: 1, players: ['Tom', 'Max', 'Léa'], log: [] } });
   });
 });
 
