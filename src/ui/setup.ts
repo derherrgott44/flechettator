@@ -8,7 +8,7 @@ import {
   saveRandomOrder,
 } from '../storage';
 import { openDialog } from './dialog';
-import { animateDraw, drawOrder, revealOrder } from './draw';
+import { animateDraw, drawList, drawOrder, revealOrder } from './draw';
 import { MAX_NAME_LENGTH, duplicateIndices, moveItem, nameKey, normalizeNames } from './players';
 import { navigate } from './router';
 
@@ -55,7 +55,8 @@ function startProblem(players: string[]): string | null {
  * « Ordre aléatoire » est cochée (choix mémorisé), « Commencer » tire l'ordre
  * au sort avec une animation de mélange des lignes, l'annonce en grand
  * ({@link revealOrder}), puis lance la partie dans cet ordre ; l'écran ne
- * réagit plus aux touchers pendant le tirage, poignées ≡ et flèches ↑/↓ masquées.
+ * réagit plus aux touchers pendant le tirage, et les joueurs y sont de simples
+ * étiquettes (plus de champs, poignées ni flèches).
  *
  * Les 4 champs sont conservés en mémoire : réduire puis augmenter le nombre de
  * joueurs ne perd pas les noms déjà saisis.
@@ -116,10 +117,12 @@ export function render(root: HTMLElement): void {
     }
     const order = drawOrder(count);
     screen.setAttribute('inert', '');
-    screen.classList.add('drawing');
     button.textContent = fr.drawing;
-    await animateDraw(list, order);
-    if (!list.isConnected) return;
+    // Les lignes de saisie (champs, poignées, flèches) cèdent la place à de simples étiquettes.
+    const labels = drawList(normalizeNames(players));
+    list.replaceWith(labels);
+    await animateDraw(labels, order);
+    if (!labels.isConnected) return;
     const drawn = order.map((i) => players[i]);
     // Le panneau va dans `root`, hors de l'écran inerte, pour rester touchable.
     if (!(await revealOrder(root, normalizeNames(drawn)))) return;

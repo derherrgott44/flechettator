@@ -13,6 +13,21 @@ const SLIDE_RATIO = 0.85;
 /** Durée d'affichage de l'ordre tiré avant le début de la partie (ms). */
 export const REVEAL_MS = 3000;
 
+/**
+ * Liste des joueurs à mélanger : de simples étiquettes (rectangles) portant
+ * leur nom, sans champ de saisie. Utilisée par la préparation et « Rejouer ».
+ */
+export function drawList(players: string[]): HTMLUListElement {
+  const list = document.createElement('ul');
+  list.className = 'draw-list';
+  for (const name of players) {
+    const item = document.createElement('li');
+    item.textContent = name;
+    list.append(item);
+  }
+  return list;
+}
+
 /** Indices `0…n-1` dans un ordre aléatoire (tirage uniforme). */
 export function drawOrder(n: number, random: () => number = Math.random): number[] {
   return shuffle(

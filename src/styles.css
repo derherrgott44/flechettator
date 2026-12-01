@@ -234,13 +234,6 @@ input {
   text-align: center;
 }
 
-/* Pendant le tirage au sort : poignées ≡ et flèches ↑/↓ masquées, leur place gardée
-   (pas de saut des champs). */
-.setup.drawing .drag-handle,
-.setup.drawing .move {
-  visibility: hidden;
-}
-
 /* Annonce de l'ordre tiré, en grand, par-dessus l'écran ; un toucher la ferme. */
 .order-reveal {
   position: fixed;
@@ -261,10 +254,14 @@ input {
   opacity: 0.85;
 }
 
+/* Liste centrée dans l'écran, noms alignés à gauche derrière des numéros de même largeur. */
 .order-reveal ol {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: 12px;
+  max-width: 100%;
+  text-align: left;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -272,6 +269,8 @@ input {
 }
 
 .order-reveal li {
+  display: flex;
+  max-width: 100%;
   counter-increment: order;
   font-size: 2.5rem;
   font-weight: bold;
@@ -280,7 +279,7 @@ input {
 
 .order-reveal li::before {
   content: counter(order) '.';
-  display: inline-block;
+  flex-shrink: 0;
   min-width: 1.6em;
   margin-right: 0.3em;
   color: var(--mark);
@@ -500,7 +499,7 @@ input {
   font-weight: bold;
 }
 
-/* Liste des joueurs pendant le tirage au sort de « Rejouer ». */
+/* Joueurs en étiquettes pendant le tirage au sort (préparation et « Rejouer »). */
 .draw-list {
   display: flex;
   flex-direction: column;
@@ -511,7 +510,11 @@ input {
 }
 
 .draw-list li {
-  padding: 10px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 12px;
   border: 1px solid #4a4d55;
   border-radius: 8px;
   background: #34363d;

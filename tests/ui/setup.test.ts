@@ -321,8 +321,14 @@ describe('ordre aléatoire', () => {
     button('.start-game').click();
     expect(button('.start-game').textContent).toBe('Tirage au sort…');
     expect(app.querySelector('.setup')?.hasAttribute('inert')).toBe(true);
-    // Les flèches ↑/↓ sont masquées pendant le mélange.
-    expect(app.querySelector('.setup')?.classList.contains('drawing')).toBe(true);
+    // Pendant le mélange, les joueurs sont de simples étiquettes, sans champs ni poignées ni flèches.
+    expect(app.querySelector('.setup .player-list')).toBeNull();
+    expect(app.querySelectorAll('.setup input.player-name')).toHaveLength(0);
+    expect([...app.querySelectorAll('.setup .draw-list li')].map((li) => li.textContent)).toEqual([
+      'Léa',
+      'Tom',
+      'Max',
+    ]);
     expect(currentScreen()).toBe('setup');
     expect(loadGame()).toEqual({ status: 'none' });
 

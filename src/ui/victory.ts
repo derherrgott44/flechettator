@@ -3,7 +3,7 @@ import { fr } from '../i18n/fr';
 import { keepScreenOn, releaseScreen } from '../platform';
 import { clearGame, loadRandomOrder, saveGame } from '../storage';
 import { launchConfetti } from './confetti';
-import { animateDraw, drawOrder, revealOrder } from './draw';
+import { animateDraw, drawList, drawOrder, revealOrder } from './draw';
 import type { VictoryContext } from './game';
 import { icon } from './icons';
 import { navigate } from './router';
@@ -106,13 +106,7 @@ async function replay(panel: HTMLElement, players: string[]): Promise<void> {
   if (loadRandomOrder() && players.length > 1) {
     const title = document.createElement('h2');
     title.textContent = fr.drawing;
-    const list = document.createElement('ul');
-    list.className = 'draw-list';
-    for (const name of players) {
-      const item = document.createElement('li');
-      item.textContent = name;
-      list.append(item);
-    }
+    const list = drawList(players);
     panel.replaceChildren(title, list);
     const order = drawOrder(players.length);
     await animateDraw(list, order);
