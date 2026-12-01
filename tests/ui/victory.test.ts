@@ -68,6 +68,59 @@ function savedGame() {
   return saved.game;
 }
 
+/** Contexte 2D factice : jsdom ne sait pas dessiner dans un canvas. */
+function fakeCanvas(): void {
+  const ctx = new Proxy({}, { get: (target, key) => (key in target ? (target as never)[key] : () => {}) });
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx as never);
+}
+
+/** Simule la préférence système « réduire les animations ». */
+function reducedMotion(reduce: boolean): void {
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    value: (query: string) => ({ matches: reduce && query.includes('reduce') }),
+  });
+}
+
+describe('confettis de victoire', () => {
+  beforeEach(fakeCanvas);
+  afterEach(() => {
+    vi.restoreAllMocks();
+    delete (window as { matchMedia?: unknown }).matchMedia;
+  });
+
+  it('sont lancés quand une marque donne la victoire', () => {
+    startAlmostWon();
+    win();
+    const canvas = app.querySelector('#victory #confetti');
+    expect(canvas).not.toBeNull();
+    expect(canvas?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('sont lancés quand « Rétablir » redonne la victoire', () => {
+    startAlmostWon();
+    win();
+    click('#victory-undo');
+    click('#redo');
+    expect(app.querySelector('#victory #confetti')).not.toBeNull();
+  });
+
+  it('ne sont pas relancés en reprenant une partie déjà gagnée', () => {
+    saveGame({ players: ['Léa', 'Tom'], log: [...ALMOST_WON, { player: 0, target: 25 }] });
+    navigate('game');
+    expect(app.querySelector('#victory')).not.toBeNull();
+    expect(app.querySelector('#confetti')).toBeNull();
+  });
+
+  it('sont omis si le système demande de réduire les animations', () => {
+    reducedMotion(true);
+    startAlmostWon();
+    win();
+    expect(app.querySelector('#victory')).not.toBeNull();
+    expect(app.querySelector('#confetti')).toBeNull();
+  });
+});
+
 describe('écran de victoire', () => {
   it('s’affiche avec le gagnant et les scores quand une marque donne la victoire', () => {
     startAlmostWon();

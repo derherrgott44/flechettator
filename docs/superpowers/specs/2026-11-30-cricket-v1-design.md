@@ -104,6 +104,7 @@ Score    40      0      0     25
 
 ### 5.4 Victoire
 - Annonce du gagnant et des scores finaux, en surimpression du tableau.
+- **Confettis** *(évolution V1.3)* : à l'apparition de l'écran de victoire, deux canons tirent des confettis depuis les coins bas (rouge, blanc, jaune, vert, bleu), qui retombent en tournoyant puis s'effacent (~3,5 s). Seulement quand la victoire vient d'être obtenue (marque ou « Rétablir »), pas en rouvrant une partie déjà gagnée. Aucun confetti si le système demande de réduire les animations. Les boutons restent utilisables pendant l'animation. Animation maison sur canvas, sans bibliothèque.
 - **Corriger** (si la dernière marque était une erreur → retour à la partie ; nommé « Annuler » en V1, renommé en *évolution V1.1*). *Évolution V1.2* : picto ↶, vibration + clignotement de la case corrigée, et la marque peut être rétablie depuis l'écran de partie (« Rétablir » rouvre alors l'écran de victoire).
 - **Rejouer avec les mêmes joueurs**.
 - **Nouvelle partie** (retour à la préparation).

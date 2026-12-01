@@ -2,6 +2,7 @@ import type { GameState } from '../cricket/types';
 import { fr } from '../i18n/fr';
 import { keepScreenOn, releaseScreen } from '../platform';
 import { clearGame, saveGame } from '../storage';
+import { launchConfetti } from './confetti';
 import type { VictoryContext } from './game';
 import { icon } from './icons';
 import { navigate } from './router';
@@ -22,8 +23,15 @@ import { navigate } from './router';
  * affiché : la reprise rouvre la partie, donc cet écran. Le verrou d'écran est
  * relâché dès l'affichage (la partie est finie, l'écran peut s'éteindre) ;
  * « Rejouer » le reprend en réaffichant l'écran de partie.
+ *
+ * Des confettis saluent une victoire qui vient d'être obtenue (`live`), pas
+ * la réouverture d'une partie déjà gagnée.
  */
-export function showVictory(state: GameState, { screen, players, undo }: VictoryContext): void {
+export function showVictory(
+  state: GameState,
+  { screen, players, undo }: VictoryContext,
+  live = false,
+): void {
   if (state.winner === null || screen.querySelector('#victory')) return;
   releaseScreen();
 
@@ -84,6 +92,7 @@ export function showVictory(state: GameState, { screen, players, undo }: Victory
   panel.append(title, winner, scoresTitle, scores, actions);
   overlay.append(panel);
   screen.append(overlay);
+  if (live) launchConfetti(overlay);
 }
 
 function actionButton(

@@ -45,14 +45,16 @@ export interface VictoryContext {
   undo: () => void;
 }
 
-type VictoryCallback = (state: GameState, context: VictoryContext) => void;
+/** `live` : la victoire vient d'être obtenue (et non rouverte depuis une partie reprise). */
+type VictoryCallback = (state: GameState, context: VictoryContext, live: boolean) => void;
 
 let victoryCallback: VictoryCallback | null = null;
 
 /**
  * Enregistre la fonction appelée quand la partie affichée a un gagnant : après
  * la marque qui donne la victoire, et dès l'affichage de l'écran si la partie
- * reprise est déjà gagnée. `null` retire la fonction enregistrée.
+ * reprise est déjà gagnée (`live` vaut alors `false`). `null` retire la
+ * fonction enregistrée.
  */
 export function onVictory(cb: VictoryCallback | null): void {
   victoryCallback = cb;
@@ -191,7 +193,7 @@ export function render(root: HTMLElement): void {
     updateHistoryButtons();
     flash(cellOf(entry));
     vibrate();
-    if (state.winner !== null) victoryCallback?.(state, context);
+    if (state.winner !== null) victoryCallback?.(state, context, true);
   };
 
   /**
@@ -265,7 +267,7 @@ export function render(root: HTMLElement): void {
   const state = computeState(players.length, log);
   update(state);
   void keepScreenOn();
-  if (state.winner !== null) victoryCallback?.(state, context);
+  if (state.winner !== null) victoryCallback?.(state, context, false);
 }
 
 /**
