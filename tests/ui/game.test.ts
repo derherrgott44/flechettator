@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CLASSIC_TARGETS, classicNumbers } from '../../src/cricket/numbers';
 import type { GameState, Mark } from '../../src/cricket/types';
 import { loadGame, saveGame, saveNumbersSettings } from '../../src/storage';
+import { fr } from '../../src/i18n/fr';
 import { onVictory, symbolFor } from '../../src/ui/game';
 import { currentScreen, navigate } from '../../src/ui/router';
 
@@ -417,6 +418,70 @@ describe('écran de partie', () => {
     expect(savedLog()).toHaveLength(21);
     expect(savedLog().at(-1)).toEqual({ player: 1, target: 20 });
     expect(winners).toHaveLength(1);
+  });
+});
+
+describe('variante Cut Throat (évolution V1.5)', () => {
+  /** Partie Cut Throat Léa/Tom/Max sur les numéros classiques, affichée. */
+  function startCutThroat(): void {
+    saveGame({ players: ['Léa', 'Tom', 'Max'], log: [], numbers: classicNumbers(), variant: 'cutthroat' });
+    navigate('game');
+  }
+
+  function shownScores(): string[] {
+    return [...app.querySelectorAll('td.score')].map((td) => td.textContent ?? '');
+  }
+
+  function isFlashing(player: number): boolean {
+    const td = app.querySelector(`td.score[data-player="${player}"]`)!;
+    return td.classList.contains('flash-a') || td.classList.contains('flash-b');
+  }
+
+  it('affiche « Cut Throat · le plus bas gagne » en Cut Throat, rien en Standard', () => {
+    startCutThroat();
+    expect(app.querySelector('.variant-banner')?.textContent).toBe(fr.cutThroatBanner);
+    expect(app.querySelector('.variant-banner')?.textContent).toBe('Cut Throat · le plus bas gagne');
+    startTwoPlayers();
+    expect(app.querySelector('.variant-banner')).toBeNull();
+  });
+
+  it('une marque en trop crédite les adversaires ouverts et fait clignoter leur score', () => {
+    startCutThroat();
+    tap(2, 20, 3);
+    tap(0, 20, 4);
+    expect(shownScores()).toEqual(['0', '20', '0']);
+    expect(isFlashing(1)).toBe(true);
+    expect(isFlashing(0)).toBe(false);
+    expect(isFlashing(2)).toBe(false);
+  });
+
+  it('corriger fait clignoter les scores qui baissent', () => {
+    startCutThroat();
+    tap(2, 20, 3);
+    tap(0, 20, 4);
+    const before = app.querySelector('td.score[data-player="1"]')!.className;
+    app.querySelector<HTMLButtonElement>('#undo')!.click();
+    expect(shownScores()).toEqual(['0', '0', '0']);
+    expect(isFlashing(1)).toBe(true);
+    expect(app.querySelector('td.score[data-player="1"]')!.className).not.toBe(before);
+    expect(isFlashing(0)).toBe(false);
+  });
+
+  it('les scores ne clignotent pas en Standard', () => {
+    startTwoPlayers();
+    tap(0, 20, 4);
+    expect(app.querySelector('td.score[data-player="0"]')!.textContent).toBe('20');
+    expect(isFlashing(0)).toBe(false);
+  });
+
+  it('la reprise garde la variante de la partie', () => {
+    startCutThroat();
+    tap(2, 20, 3);
+    navigate('game');
+    tap(0, 20, 4);
+    expect(shownScores()).toEqual(['0', '20', '0']);
+    const saved = loadGame();
+    expect(saved.status === 'ok' && saved.game.variant).toBe('cutthroat');
   });
 });
 

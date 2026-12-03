@@ -9,27 +9,33 @@ import {
   type GameNumbers,
   type NumbersMode,
 } from './cricket/numbers';
-import type { Mark, Target } from './cricket/types';
+import { VARIANTS, type Mark, type Target, type Variant } from './cricket/types';
 
 /**
  * Version du format de sauvegarde ; à incrémenter à chaque changement incompatible.
  * v2 (évolution V1.4) : ajout des numéros de la partie (`numbers`).
+ * v3 (évolution V1.5) : ajout de la variante de la partie (`variant`).
  */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 const GAME_KEY = 'flechettator.game';
 const RECENT_PLAYERS_KEY = 'flechettator.recentPlayers';
 const RANDOM_ORDER_KEY = 'flechettator.randomOrder';
 const NUMBERS_KEY = 'flechettator.numbers';
+const VARIANT_KEY = 'flechettator.variant';
 const MAX_RECENT_PLAYERS = 10;
 const MAX_PLAYERS = 4;
 
-/** Partie en cours telle que stockée : noms des joueurs, journal des marques et numéros joués. */
+/**
+ * Partie en cours telle que stockée : noms des joueurs, journal des marques,
+ * numéros joués et variante (Standard ou Cut Throat).
+ */
 export interface SavedGame {
   v: number;
   players: string[];
   log: Mark[];
   numbers: GameNumbers;
+  variant: Variant;
 }
 
 /**
@@ -106,6 +112,10 @@ function isNumbersMode(value: unknown): value is NumbersMode {
   return NUMBERS_MODES.includes(value as NumbersMode);
 }
 
+function isVariant(value: unknown): value is Variant {
+  return VARIANTS.includes(value as Variant);
+}
+
 /** Numéros d'une partie relus du stockage, ou `null` s'ils sont invalides. */
 function readGameNumbers(value: unknown): GameNumbers | null {
   if (typeof value !== 'object' || value === null) return null;
@@ -116,13 +126,17 @@ function readGameNumbers(value: unknown): GameNumbers | null {
   return { mode, includeBull, targets: sortTargets(targets) };
 }
 
-/** Enregistre la partie en cours en y ajoutant la version du schéma. */
-export function saveGame(game: Omit<SavedGame, 'v'>): void {
+/**
+ * Enregistre la partie en cours en y ajoutant la version du schéma.
+ * `variant` absent → Standard.
+ */
+export function saveGame(game: Omit<SavedGame, 'v' | 'variant'> & { variant?: Variant }): void {
   const saved: SavedGame = {
     v: SCHEMA_VERSION,
     players: game.players,
     log: game.log,
     numbers: game.numbers,
+    variant: game.variant ?? 'standard',
   };
   writeItem(GAME_KEY, JSON.stringify(saved));
 }
@@ -132,10 +146,15 @@ export function saveGame(game: Omit<SavedGame, 'v'>): void {
  *
  * - rien de stocké, JSON illisible ou structure invalide (`players` qui n'est pas
  *   un tableau de 1 à 4 chaînes, `log` qui n'est pas un tableau) → `none` ;
- * - version 1 (avant l'évolution V1.4, sans numéros) → partie Classique,
- *   renvoyée au format courant, pour ne pas perdre une partie en cours à la
- *   mise à jour ;
- * - version 2 dont les numéros sont invalides → `none` (sauvegarde conservée) ;
+ * - version 1 (avant l'évolution V1.4, sans numéros) → partie Classique en
+ *   Standard, renvoyée au format courant, pour ne pas perdre une partie en
+ *   cours à la mise à jour ;
+ * - version 2 (avant l'évolution V1.5, sans variante) → partie Standard,
+ *   renvoyée au format courant ;
+ * - version 2 ou 3 dont les numéros sont invalides, ou version 3 dont la
+ *   variante est inconnue → `none` (sauvegarde conservée) ;
+ * - partie à 1 joueur → toujours Standard, même si `cutthroat` est stocké
+ *   (le Cut Throat n'a pas de sens sans adversaire) ;
  * - autre version → `incompatible`, et la sauvegarde est effacée (l'appel
  *   suivant renvoie donc `none`).
  *
@@ -147,7 +166,7 @@ export function loadGame(): LoadResult {
   const data = readJson(GAME_KEY);
   if (typeof data !== 'object' || data === null || Array.isArray(data)) return { status: 'none' };
   const { v, players, log } = data as Record<string, unknown>;
-  if (v !== 1 && v !== SCHEMA_VERSION) {
+  if (v !== 1 && v !== 2 && v !== SCHEMA_VERSION) {
     clearGame();
     return { status: 'incompatible' };
   }
@@ -155,8 +174,11 @@ export function loadGame(): LoadResult {
   if (players.length < 1 || players.length > MAX_PLAYERS) return { status: 'none' };
   const numbers = v === 1 ? classicNumbers() : readGameNumbers((data as Record<string, unknown>).numbers);
   if (!numbers) return { status: 'none' };
+  const stored = v === SCHEMA_VERSION ? (data as Record<string, unknown>).variant : 'standard';
+  if (!isVariant(stored)) return { status: 'none' };
+  const variant: Variant = players.length === 1 ? 'standard' : stored;
   const marks = log.filter((entry): entry is Mark => typeof entry === 'object' && entry !== null);
-  return { status: 'ok', game: { v: SCHEMA_VERSION, players, log: marks, numbers } };
+  return { status: 'ok', game: { v: SCHEMA_VERSION, players, log: marks, numbers, variant } };
 }
 
 export function clearGame(): void {
@@ -236,4 +258,15 @@ export function loadNumbersSettings(): NumbersSettings {
 /** Mémorise le réglage « Numéros » de la préparation (à chaque changement). */
 export function saveNumbersSettings(settings: NumbersSettings): void {
   writeItem(NUMBERS_KEY, JSON.stringify(settings));
+}
+
+/** Réglage « Variante » de la préparation ; absent ou invalide → Standard. */
+export function loadVariant(): Variant {
+  const data = readJson(VARIANT_KEY);
+  return isVariant(data) ? data : 'standard';
+}
+
+/** Mémorise le réglage « Variante » de la préparation (à chaque changement). */
+export function saveVariant(variant: Variant): void {
+  writeItem(VARIANT_KEY, JSON.stringify(variant));
 }

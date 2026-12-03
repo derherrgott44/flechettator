@@ -135,3 +135,57 @@ describe('partie sur des cases choisies', () => {
     expect(isMarkAllowed(s, 0, 6)).toBe(false);
   });
 });
+
+describe('Cut Throat', () => {
+  it('une 4e marque donne la valeur du numéro à chaque adversaire ouvert', () => {
+    const s = computeState(3, [...marks(2, 20, 3), ...marks(0, 20, 4)], CLASSIC_TARGETS, 'cutthroat');
+    expect(s.players.map((p) => p.score)).toEqual([0, 20, 0]);
+  });
+
+  it('le Bull donne 25 points par marque en trop', () => {
+    const s = computeState(2, marks(0, 25, 5), CLASSIC_TARGETS, 'cutthroat');
+    expect(s.players[1].score).toBe(50);
+  });
+
+  it('numéro mort : marque ignorée', () => {
+    const s = computeState(2, [...marks(0, 20, 3), ...marks(1, 20, 3), ...marks(0, 20, 1)], CLASSIC_TARGETS, 'cutthroat');
+    expect(s.players.map((p) => p.score)).toEqual([0, 0]);
+  });
+
+  it('gagne en fermant tout avec le score le plus bas (égalité comprise)', () => {
+    const s = computeState(2, closeAll(0), CLASSIC_TARGETS, 'cutthroat');
+    expect(s.winner).toBe(0);
+  });
+
+  it('ne gagne pas en fermant tout avec un score plus haut', () => {
+    // J1 ferme le 20 et donne 40 points à J0, puis J0 ferme tout.
+    const log = [...marks(1, 20, 5), ...closeAll(0)];
+    const s = computeState(2, log, CLASSIC_TARGETS, 'cutthroat');
+    expect(s.players[0].score).toBe(40);
+    expect(s.winner).toBeNull();
+  });
+
+  it("victoire d'un joueur fermé quand un autre le fait passer devant", () => {
+    // J1 ferme le 20 et donne 2×20 à J0 et J2 ; J0 ferme tout (40, ne gagne pas : J1 a 0) ;
+    // J2 ferme le 20 (mort) puis le 19 et donne 3×19 à J1, seul ouvert sur le 19 :
+    // J1 = 57 > 40 = J0 = J2 → J0 gagne pendant le tour de J2.
+    const log = [
+      ...marks(1, 20, 5),
+      ...closeAll(0),
+      ...marks(2, 20, 3),
+      ...marks(2, 19, 6),
+    ];
+    const s = computeState(3, log, CLASSIC_TARGETS, 'cutthroat');
+    expect(s.players.map((p) => p.score)).toEqual([40, 57, 40]);
+    expect(s.winner).toBe(0);
+  });
+
+  it('solo : aucun point', () => {
+    const s = computeState(1, marks(0, 20, 5), CLASSIC_TARGETS, 'cutthroat');
+    expect(s.players[0].score).toBe(0);
+  });
+
+  it('sans variante, computeState joue en Standard', () => {
+    expect(computeState(2, marks(0, 20, 4), CLASSIC_TARGETS).players[0].score).toBe(20);
+  });
+});

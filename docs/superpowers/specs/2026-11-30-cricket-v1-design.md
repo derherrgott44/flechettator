@@ -47,6 +47,7 @@ Le modèle de référence est une application existante (capture fournie par le 
 - **Numéro mort** : quand tous les joueurs ont fermé un numéro, la ligne est grisée.
 - **Victoire** : un joueur gagne dès qu'il a fermé les 7 numéros **et** que son score est ≥ celui de chacun des autres joueurs. Vérifiée après chaque marque, pour le joueur qui vient de marquer *(choix assistant : à égalité, le premier à remplir la condition gagne)*. Un joueur qui a tout fermé mais est mené au score continue de marquer sur les numéros encore ouverts chez un adversaire ; la partie se termine quand un joueur remplit la condition. Pas de bouton « Terminer » : « Quitter » suffit *(choix assistant)*.
 - **Partie à 1 joueur** (entraînement) : pas d'adversaire, donc aucun point ; la partie se termine quand les 7 numéros sont fermés.
+  - *Évolution V1.5* : variante **Cut Throat** au choix (voir `2026-12-03-cricket-cut-throat-design.md`) : chaque marque au-delà de la 3ᵉ ajoute la valeur du numéro (Bull = 25) au score de chaque adversaire qui ne l'a pas encore fermé, celui du joueur qui marque ne change pas ; victoire avec les 7 cases fermées **et** un score ≤ celui de chacun des autres joueurs (le plus bas gagne). Une partie à 1 joueur se joue toujours en Standard.
 - **Sources** (vérifiées le 2026-11-30) : [Wikipedia — Cricket (darts)](https://en.wikipedia.org/wiki/Cricket_(darts)) (« has equal or more points than his opponent, that player wins » ; bull extérieur 1 marque, centre 2 marques) et [DARTSLIVE — Cricket](https://www.dartslive.com/beginner/en/cricket/). Ni l'une ni l'autre ne formule la règle à 3-4 joueurs en Standard ; Wikipedia l'implique (« scoring points on closed numbers until all players have closed a given number »), d'où la règle « au moins un adversaire » retenue par le PO.
 - Le calcul des points est isolé dans une fonction/module unique, pour pouvoir ajouter Cut-Throat et No Score sans réécrire le moteur.
 
@@ -69,6 +70,7 @@ Le modèle de référence est une application existante (capture fournie par le 
   - *Évolution V1.3* : le bouton devient une **case à cocher** « 🎲 Ordre aléatoire » (décochée par défaut, choix mémorisé sur l'appareil, désactivée avec un seul joueur). L'ordre n'est plus mélangé à l'avance mais **tiré au sort au clic sur « Commencer »** : le bouton devient « Tirage au sort… », l'écran ne réagit plus aux touchers et les lignes de saisie sont remplacées par de simples étiquettes (rectangles avec le nom, sans champ, poignée ni flèche), qui glissent et s'échangent de plus en plus lentement (~2,1 s), l'ordre tiré reste affiché ~0,5 s, puis il est **annoncé en grand** : panneau plein écran « Ordre de jeu », joueurs numérotés (numéros en rouge) et alignés à gauche, la liste étant centrée dans l'écran, barre qui se vide en 3 s ; la partie démarre à la fin du délai, ou tout de suite si l'on touche le panneau. Le glisser-déposer et ↑/↓ restent disponibles (ordre utilisé quand la case est décochée). Quitter l'écran pendant le tirage ou l'annonce ne lance pas de partie. Si le système demande de réduire les animations : pas de mélange animé (l'ordre est quand même annoncé, sans barre animée).
   - *Évolution V1.3* : avec la case cochée, **« Rejouer »** tire aussi un nouvel ordre : la fenêtre de victoire affiche « Tirage au sort… » et la liste des joueurs qui se mélange de la même façon, l'ordre est annoncé en grand comme ci-dessus, puis la partie démarre. Case décochée : « Rejouer » garde l'ordre de la partie précédente.
 - **Numéros** *(évolution V1.4, détail dans `2026-12-01-cricket-numeros-design.md`)* : sélecteur « Classique / Au choix / Aléatoire » juste avant « Commencer » (Classique par défaut), toujours 7 cases. « Au choix » : puces 1 à 20 et B avec compteur `n/7` (7 par ligne dès ~390 px de large, 6 à 360 px pour garder des puces de 48 px), les autres puces bloquées une fois 7 cases cochées, « Commencer » désactivé avec l'aide « Choisissez 7 numéros » tant qu'il n'y en a pas 7 (un problème de nom est signalé en priorité). Sous les puces, un **aperçu sur une cible** simplifiée (non interactif, ~200 px) montre en rouge les cases cochées à leur place réelle. « Aléatoire » : case « Inclure le Bull » (cochée par défaut) ; 6 numéros tirés parmi 1 à 20 + Bull, ou 7 numéros sans Bull, au clic sur « Commencer » (après le tirage de l'ordre). Réglage mémorisé sur l'appareil à chaque changement.
+- **Variante** *(évolution V1.5, détail dans `2026-12-03-cricket-cut-throat-design.md`)* : sélecteur « Standard / Cut Throat » juste avant « Numéros », même construction que ce dernier, Standard par défaut, mémorisé sur l'appareil. Avec un seul joueur, « Cut Throat » est désactivé et la partie se lance en Standard, sans changer le réglage mémorisé.
 - Bouton **Commencer**.
 
 ### 5.3 Partie
@@ -88,6 +90,7 @@ Score    40      0      0     25
 
 - Grille : numéros à gauche (20 en haut → 15, puis B), une colonne par joueur, scores en haut.
   - *Évolution V1.4* : la grille affiche les 7 cases de la partie, du plus grand numéro au plus petit, Bull en bas. Une partie reprise garde ses propres numéros.
+  - *Évolution V1.5* : en Cut Throat, une ligne discrète « Cut Throat · le plus bas gagne » au-dessus de la grille (rien en Standard), et les scores modifiés par une marque, « Corriger » ou « Rétablir » clignotent comme les cases. Une partie reprise garde sa propre variante (voir `2026-12-03-cricket-cut-throat-design.md`).
 - Noms en en-tête sur **une seule ligne** : la police se réduit automatiquement de 16 px jusqu'à 11 px minimum (lisibilité à 1-2 m) pour faire tenir le nom ; au-delà, fin coupée par « … » (nom complet en infobulle). Décision PO après essai de la V1.
   - *Évolution V1.3* : taille maximale portée à 20 px (noms courts plus lisibles) ; minimum inchangé.
 - Symboles : 1 marque `/`, 2 marques `✕`, 3 marques `⊗`. Au-delà, le symbole reste `⊗` et le score augmente.
@@ -115,6 +118,7 @@ Score    40      0      0     25
 - **Corriger** (si la dernière marque était une erreur → retour à la partie ; nommé « Annuler » en V1, renommé en *évolution V1.1*). *Évolution V1.2* : picto ↶, vibration + clignotement de la case corrigée, et la marque peut être rétablie depuis l'écran de partie (« Rétablir » rouvre alors l'écran de victoire).
 - **Rejouer avec les mêmes joueurs**.
   - *Évolution V1.4* : sur les mêmes numéros que la partie terminée (Classique, Au choix) ; en Aléatoire, nouveau tirage avec la même règle pour le Bull.
+  - *Évolution V1.5* : dans la même variante (Standard ou Cut Throat) que la partie terminée (voir `2026-12-03-cricket-cut-throat-design.md`).
 - **Nouvelle partie** (retour à la préparation).
 - Une partie terminée n'est pas conservée (pas d'historique).
 
@@ -124,6 +128,7 @@ Score    40      0      0     25
 - **Fin de partie** : la sauvegarde est conservée tant que l'écran de victoire est affiché (« Reprendre » rouvre cet écran, d'où « Corriger » reste possible) ; elle est effacée après « Rejouer » ou « Nouvelle partie » *(choix assistant)*.
 - **Version du format** : les données stockées portent un numéro de version. Une partie sauvegardée dans un format incompatible après une mise à jour est abandonnée avec un message, sans migration en V1 *(choix assistant)*.
 - *Évolution V1.4* : la partie sauvegardée contient aussi ses numéros (mode, Bull inclus ou non, 7 cases) ; format v2. Une partie v1 en cours est reprise en Classique au lieu d'être abandonnée.
+- *Évolution V1.5* : la partie sauvegardée contient aussi sa variante ; format v3. Une partie v1 ou v2 en cours est reprise en Standard. Le réglage « Variante » de la préparation est mémorisé sur l'appareil (voir `2026-12-03-cricket-cut-throat-design.md`).
 - **Joueurs récents** : liste de prénoms.
 - **Réglage « Numéros »** *(évolution V1.4)* : mode, sélection « Au choix » et case « Inclure le Bull ».
 - Rien d'autre n'est stocké.

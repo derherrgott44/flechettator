@@ -7,17 +7,19 @@ import {
   type GameNumbers,
   type NumbersMode,
 } from '../cricket/numbers';
-import { BULL, type Target } from '../cricket/types';
+import { BULL, type Target, type Variant } from '../cricket/types';
 import { fr } from '../i18n/fr';
 import {
   forgetPlayer,
   loadNumbersSettings,
   loadRandomOrder,
   loadRecentPlayers,
+  loadVariant,
   rememberPlayers,
   saveGame,
   saveNumbersSettings,
   saveRandomOrder,
+  saveVariant,
   type NumbersSettings,
 } from '../storage';
 import { boardPreview } from './board';
@@ -34,17 +36,36 @@ const LONG_PRESS_MS = 500;
 const LONG_PRESS_TOLERANCE = 10;
 
 /**
- * Lance une partie sur les numéros `numbers` à partir des noms tels que saisis
- * (nettoyés par {@link normalizeNames}) et les mémorise parmi les joueurs
- * récents. Ne fait rien si un nom est vide ou porté par deux joueurs
- * ({@link duplicateIndices}).
+ * Lance une partie sur les numéros `numbers`, dans la variante `variant`, à
+ * partir des noms tels que saisis (nettoyés par {@link normalizeNames}) et les
+ * mémorise parmi les joueurs récents. Ne fait rien si un nom est vide ou porté
+ * par deux joueurs ({@link duplicateIndices}).
  */
-export function startGame(players: string[], numbers: GameNumbers): void {
+export function startGame(
+  players: string[],
+  numbers: GameNumbers,
+  variant: Variant = 'standard',
+): void {
   const names = normalizeNames(players);
   if (names.some((name) => name === '') || duplicateIndices(names).size > 0) return;
   rememberPlayers(names);
-  saveGame({ players: names, log: [], numbers });
+  saveGame({ players: names, log: [], numbers, variant });
   navigate('game');
+}
+
+/** Libellés du sélecteur « Variante », dans l'ordre d'affichage. */
+const VARIANT_LABELS: Record<Variant, string> = {
+  standard: fr.variantStandard,
+  cutthroat: fr.variantCutThroat,
+};
+
+/**
+ * Variante de la partie à lancer : le Cut Throat n'a pas de sens en solo
+ * (personne à pénaliser), la partie se joue alors en Standard, sans toucher
+ * au réglage mémorisé.
+ */
+export function variantForStart(variant: Variant, playerCount: number): Variant {
+  return playerCount < 2 ? 'standard' : variant;
 }
 
 /** Libellés du sélecteur « Numéros », dans l'ordre d'affichage. */
@@ -86,8 +107,8 @@ function startProblem(players: string[], numbers: NumbersSettings): string | nul
  * Écran de préparation : nombre de joueurs (1 à 4), un champ par joueur,
  * puces des joueurs récents (appui long pour en supprimer un),
  * réordonnancement (glisser-déposer, ↑/↓), case « Ordre aléatoire », choix
- * des numéros (Classique, Au choix, Aléatoire ; évolution V1.4) et lancement
- * de la partie.
+ * de la variante (Standard, Cut Throat ; évolution V1.5), choix des numéros
+ * (Classique, Au choix, Aléatoire ; évolution V1.4) et lancement de la partie.
  *
  * « Commencer » reste désactivé tant qu'un joueur n'a pas de nom ou que deux
  * joueurs ont le même nom (champs concernés signalés, puce d'un joueur récent
@@ -103,6 +124,11 @@ function startProblem(players: string[], numbers: NumbersSettings): string | nul
  * désactivé tant qu'il n'y en a pas 7. En « Aléatoire », les numéros sont
  * tirés au clic sur « Commencer », après le tirage de l'ordre s'il est demandé.
  *
+ * Le réglage « Variante » est mémorisé à chaque changement. Avec un seul
+ * joueur, « Cut Throat » est désactivé, « Standard » apparaît sélectionné et
+ * la partie se lance en Standard ; le réglage mémorisé n'est pas modifié et
+ * réapparaît dès qu'on repasse à 2 joueurs ou plus ({@link variantForStart}).
+ *
  * Les 4 champs sont conservés en mémoire : réduire puis augmenter le nombre de
  * joueurs ne perd pas les noms déjà saisis.
  */
@@ -112,6 +138,7 @@ export function render(root: HTMLElement): void {
   let recent = loadRecentPlayers();
   let randomOrder = loadRandomOrder();
   let numbers = loadNumbersSettings();
+  let variant = loadVariant();
   /**
    * Éléments mis à jour à chaque saisie sans redessiner l'écran (le champ en
    * cours de saisie garderait sinon mal le focus) : « Commencer » et son aide,
@@ -158,7 +185,7 @@ export function render(root: HTMLElement): void {
     const players = names.slice(0, count);
     if (startProblem(players, numbers) !== null) return;
     if (!randomOrder || count < 2) {
-      startGame(players, numbersForStart(numbers));
+      startGame(players, numbersForStart(numbers), variantForStart(variant, count));
       return;
     }
     const order = drawOrder(count);
@@ -172,7 +199,7 @@ export function render(root: HTMLElement): void {
     const drawn = order.map((i) => players[i]);
     // Le panneau va dans `root`, hors de l'écran inerte, pour rester touchable.
     if (!(await revealOrder(root, normalizeNames(drawn)))) return;
-    startGame(drawn, numbersForStart(numbers));
+    startGame(drawn, numbersForStart(numbers), variantForStart(variant, count));
   };
 
   /**
@@ -205,6 +232,35 @@ export function render(root: HTMLElement): void {
     numbers = next;
     saveNumbersSettings(numbers);
     draw();
+  };
+
+  /**
+   * Bloc « Variante » : sélecteur Standard / Cut Throat, mémorisé à chaque
+   * changement. Avec un seul joueur, c'est la variante effective
+   * ({@link variantForStart}) qui est affichée et « Cut Throat » est désactivé.
+   */
+  const variantBlock = (): HTMLFieldSetElement => {
+    const group = document.createElement('fieldset');
+    group.className = 'variant';
+    const legend = document.createElement('legend');
+    legend.textContent = fr.variant;
+    const options = document.createElement('div');
+    options.className = 'variant-options';
+    const shown = variantForStart(variant, count);
+    for (const option of Object.keys(VARIANT_LABELS) as Variant[]) {
+      const el = button(VARIANT_LABELS[option], 'button variant-option');
+      el.dataset.variant = option;
+      el.setAttribute('aria-pressed', String(option === shown));
+      el.disabled = variantForStart(option, count) !== option;
+      el.addEventListener('click', () => {
+        variant = option;
+        saveVariant(variant);
+        draw();
+      });
+      options.append(el);
+    }
+    group.append(legend, options);
+    return group;
   };
 
   /**
@@ -343,7 +399,7 @@ export function render(root: HTMLElement): void {
       screen.append(title, chips, hint);
     }
 
-    screen.append(numbersBlock());
+    screen.append(variantBlock(), numbersBlock());
 
     const startButton = button(fr.start, 'button start-game');
     startButton.addEventListener('click', () => void begin(screen, list, startButton));

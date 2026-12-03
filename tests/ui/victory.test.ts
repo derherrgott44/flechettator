@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type GameNumbers, classicNumbers, isValidTargets } from '../../src/cricket/numbers';
 import type { Mark, Target } from '../../src/cricket/types';
 import { releaseScreen } from '../../src/platform';
-import { loadGame, saveGame, saveNumbersSettings, saveRandomOrder } from '../../src/storage';
+import { loadGame, saveGame, saveNumbersSettings, saveRandomOrder, saveVariant } from '../../src/storage';
 import { onVictory } from '../../src/ui/game';
 import { currentScreen, navigate } from '../../src/ui/router';
 import { nextNumbers, showVictory } from '../../src/ui/victory';
@@ -183,7 +183,7 @@ describe('écran de victoire', () => {
     await flush();
     expect(releases).toHaveLength(3);
     expect(releases[2]).not.toHaveBeenCalled();
-    expect(savedGame()).toEqual({ v: 2, players: ['Léa', 'Tom'], log: [], numbers: classicNumbers() });
+    expect(savedGame()).toEqual({ v: 3, players: ['Léa', 'Tom'], log: [], numbers: classicNumbers(), variant: 'standard' });
     expect(currentScreen()).toBe('game');
     expect(app.querySelector('#victory')).toBeNull();
     expect(app.querySelectorAll('button.cell')).toHaveLength(14);
@@ -212,7 +212,7 @@ describe('écran de victoire', () => {
       await vi.runAllTimersAsync();
       expect(currentScreen()).toBe('game');
       expect(app.querySelector('#victory')).toBeNull();
-      expect(savedGame()).toEqual({ v: 2, players: ['Tom', 'Léa'], log: [], numbers: classicNumbers() });
+      expect(savedGame()).toEqual({ v: 3, players: ['Tom', 'Léa'], log: [], numbers: classicNumbers(), variant: 'standard' });
     } finally {
       vi.useRealTimers();
       vi.restoreAllMocks();
@@ -226,7 +226,31 @@ describe('écran de victoire', () => {
     saveGame({ players: ['Léa', 'Tom'], log, numbers: custom });
     navigate('game');
     click('#replay');
-    expect(savedGame()).toEqual({ v: 2, players: ['Léa', 'Tom'], log: [], numbers: custom });
+    expect(savedGame()).toEqual({ v: 3, players: ['Léa', 'Tom'], log: [], numbers: custom, variant: 'standard' });
+  });
+
+  it('reprise et Rejouer gardent la variante de la partie (évolution V1.5)', () => {
+    saveVariant('standard');
+    saveGame({
+      players: ['Léa', 'Tom'],
+      log: [...ALMOST_WON, { player: 1, target: 20 }],
+      numbers: classicNumbers(),
+      variant: 'cutthroat',
+    });
+    navigate('game');
+    navigate('game');
+    win();
+    expect(savedGame().variant).toBe('cutthroat');
+    expect(app.querySelector('#victory')).not.toBeNull();
+    click('#replay');
+    expect(savedGame()).toEqual({
+      v: 3,
+      players: ['Léa', 'Tom'],
+      log: [],
+      numbers: classicNumbers(),
+      variant: 'cutthroat',
+    });
+    expect(app.querySelector('.variant-banner')).not.toBeNull();
   });
 
   it('« Nouvelle partie » relâche l’écran, efface la sauvegarde et ouvre la préparation', async () => {

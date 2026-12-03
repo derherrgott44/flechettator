@@ -1,5 +1,5 @@
 import { drawTargets, type GameNumbers } from '../cricket/numbers';
-import type { GameState } from '../cricket/types';
+import type { GameState, Variant } from '../cricket/types';
 import { fr } from '../i18n/fr';
 import { keepScreenOn, releaseScreen } from '../platform';
 import { clearGame, loadRandomOrder, saveGame } from '../storage';
@@ -20,7 +20,8 @@ import { navigate } from './router';
  *   (« Rétablir » de l'écran de partie, qui rouvre alors cet écran).
  * - « Rejouer » repart des mêmes joueurs avec un journal vide, sur les mêmes
  *   numéros que la partie terminée (nouveau tirage si ses numéros étaient
- *   aléatoires, voir {@link nextNumbers}). Si la case
+ *   aléatoires, voir {@link nextNumbers}) et dans la même variante (Standard
+ *   ou Cut Throat, évolution V1.5). Si la case
  *   « Ordre aléatoire » de la préparation est cochée, l'ordre est d'abord tiré
  *   au sort : le panneau affiche « Tirage au sort… » et la liste des joueurs
  *   qui se mélange (voir {@link animateDraw}), puis l'ordre est annoncé en
@@ -37,7 +38,7 @@ import { navigate } from './router';
  */
 export function showVictory(
   state: GameState,
-  { screen, players, numbers, undo }: VictoryContext,
+  { screen, players, numbers, variant, undo }: VictoryContext,
   live = false,
 ): void {
   if (state.winner === null || screen.querySelector('#victory')) return;
@@ -85,7 +86,7 @@ export function showVictory(
   correct.prepend(icon('undo'));
   actions.append(
     correct,
-    actionButton(fr.replay, 'replay', 'button replay', () => void replay(panel, players, numbers)),
+    actionButton(fr.replay, 'replay', 'button replay', () => void replay(panel, players, numbers, variant)),
     actionButton(fr.newGame, 'new-game', 'button', () => {
       releaseScreen();
       clearGame();
@@ -118,6 +119,7 @@ async function replay(
   panel: HTMLElement,
   players: string[],
   numbers: GameNumbers,
+  variant: Variant,
 ): Promise<void> {
   let next = players;
   if (loadRandomOrder() && players.length > 1) {
@@ -132,7 +134,7 @@ async function replay(
     if (!(await revealOrder(panel.parentElement ?? panel, next))) return;
   }
   releaseScreen();
-  saveGame({ players: next, log: [], numbers: nextNumbers(numbers) });
+  saveGame({ players: next, log: [], numbers: nextNumbers(numbers), variant });
   navigate('game');
 }
 

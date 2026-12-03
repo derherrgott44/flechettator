@@ -8,10 +8,12 @@ import {
   loadNumbersSettings,
   loadRandomOrder,
   loadRecentPlayers,
+  loadVariant,
   rememberPlayers,
   saveNumbersSettings,
   saveRandomOrder,
   saveGame,
+  saveVariant,
 } from '../src/storage';
 
 const numbers = classicNumbers();
@@ -28,7 +30,7 @@ describe('sauvegarde de la partie', () => {
       { player: 1, target: 25 },
     ];
     saveGame({ players, log, numbers });
-    expect(loadGame()).toEqual({ status: 'ok', game: { v: 2, players, log, numbers } });
+    expect(loadGame()).toEqual({ status: 'ok', game: { v: 3, players, log, numbers, variant: 'standard' } });
   });
 
   it('renvoie none quand rien n’est stocké', () => {
@@ -69,7 +71,7 @@ describe('sauvegarde de la partie', () => {
     );
     expect(loadGame()).toEqual({
       status: 'ok',
-      game: { v: 2, players: ['Léa'], log: [mark, mark], numbers },
+      game: { v: 3, players: ['Léa'], log: [mark, mark], numbers, variant: 'standard' },
     });
   });
 
@@ -84,7 +86,7 @@ describe('sauvegarde de la partie', () => {
     saveGame({ players: ['Léa'], log: [], numbers: drawn });
     expect(loadGame()).toEqual({
       status: 'ok',
-      game: { v: 2, players: ['Léa'], log: [], numbers: drawn },
+      game: { v: 3, players: ['Léa'], log: [], numbers: drawn, variant: 'standard' },
     });
   });
 
@@ -95,7 +97,7 @@ describe('sauvegarde de la partie', () => {
     );
     expect(loadGame()).toEqual({
       status: 'ok',
-      game: { v: 2, players: ['A', 'B'], log: [{ player: 0, target: 20 }], numbers },
+      game: { v: 3, players: ['A', 'B'], log: [{ player: 0, target: 20 }], numbers, variant: 'standard' },
     });
   });
 
@@ -112,6 +114,45 @@ describe('sauvegarde de la partie', () => {
       expect(loadGame()).toEqual({ status: 'none' });
       expect(localStorage.getItem('flechettator.game')).toBe(raw);
     }
+  });
+
+  it('enregistre et relit la variante de la partie', () => {
+    saveGame({ players: ['Léa', 'Tom'], log: [], numbers: classicNumbers(), variant: 'cutthroat' });
+    expect(loadGame()).toEqual({
+      status: 'ok',
+      game: { v: 3, players: ['Léa', 'Tom'], log: [], numbers: classicNumbers(), variant: 'cutthroat' },
+    });
+  });
+
+  it('sans variante, saveGame enregistre Standard', () => {
+    saveGame({ players: ['Léa'], log: [], numbers: classicNumbers() });
+    expect(JSON.parse(localStorage.getItem('flechettator.game')!).variant).toBe('standard');
+  });
+
+  it('v2 relue en Standard', () => {
+    localStorage.setItem(
+      'flechettator.game',
+      JSON.stringify({ v: 2, players: ['A', 'B'], log: [{ player: 0, target: 20 }], numbers }),
+    );
+    expect(loadGame()).toEqual({
+      status: 'ok',
+      game: { v: 3, players: ['A', 'B'], log: [{ player: 0, target: 20 }], numbers, variant: 'standard' },
+    });
+  });
+
+  it('v3 avec une variante invalide → none, sauvegarde conservée', () => {
+    const raw = JSON.stringify({ v: 3, players: ['A', 'B'], log: [], numbers: classicNumbers(), variant: 'nope' });
+    localStorage.setItem('flechettator.game', raw);
+    expect(loadGame()).toEqual({ status: 'none' });
+    expect(localStorage.getItem('flechettator.game')).toBe(raw);
+  });
+
+  it('partie solo relue en Standard', () => {
+    localStorage.setItem(
+      'flechettator.game',
+      JSON.stringify({ v: 3, players: ['A'], log: [], numbers: classicNumbers(), variant: 'cutthroat' }),
+    );
+    expect(loadGame()).toMatchObject({ status: 'ok', game: { variant: 'standard' } });
   });
 
   it('clearGame efface la sauvegarde', () => {
@@ -148,7 +189,7 @@ describe('joueurs récents', () => {
     expect(loadRecentPlayers()).toEqual(['Léa', 'Max']);
     expect(loadGame()).toEqual({
       status: 'ok',
-      game: { v: 2, players: ['Tom', 'Léa'], log: [{ player: 0, target: 20 }], numbers },
+      game: { v: 3, players: ['Tom', 'Léa'], log: [{ player: 0, target: 20 }], numbers, variant: 'standard' },
     });
   });
 
@@ -213,5 +254,15 @@ describe('réglages des numéros', () => {
       custom: [...CLASSIC_TARGETS],
       includeBull: true,
     });
+  });
+});
+
+describe('réglage de la variante', () => {
+  it('Standard par défaut, mémorisé, invalide → Standard', () => {
+    expect(loadVariant()).toBe('standard');
+    saveVariant('cutthroat');
+    expect(loadVariant()).toBe('cutthroat');
+    localStorage.setItem('flechettator.variant', '"x"');
+    expect(loadVariant()).toBe('standard');
   });
 });

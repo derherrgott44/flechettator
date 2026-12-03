@@ -5,9 +5,12 @@ import {
   loadNumbersSettings,
   loadRandomOrder,
   loadRecentPlayers,
+  loadVariant,
   saveGame,
+  saveVariant,
 } from '../../src/storage';
 import { currentScreen, navigate } from '../../src/ui/router';
+import { variantForStart } from '../../src/ui/setup';
 
 let app: HTMLElement;
 
@@ -57,7 +60,7 @@ describe('écran de préparation', () => {
     button('.start-game').click();
     expect(loadGame()).toEqual({
       status: 'ok',
-      game: { v: 2, players: ['Tom', 'Léa', 'Max'], log: [], numbers: classicNumbers() },
+      game: { v: 3, players: ['Tom', 'Léa', 'Max'], log: [], numbers: classicNumbers(), variant: 'standard' },
     });
     expect(currentScreen()).toBe('game');
     expect(loadRecentPlayers()).toEqual(['Tom', 'Léa', 'Max', 'Zoé']);
@@ -317,7 +320,7 @@ describe('ordre aléatoire', () => {
     threePlayers();
     button('.start-game').click();
     expect(currentScreen()).toBe('game');
-    expect(loadGame()).toEqual({ status: 'ok', game: { v: 2, players: ['Léa', 'Tom', 'Max'], log: [], numbers: classicNumbers() } });
+    expect(loadGame()).toEqual({ status: 'ok', game: { v: 3, players: ['Léa', 'Tom', 'Max'], log: [], numbers: classicNumbers(), variant: 'standard' } });
   });
 
   it('cochée : tire l’ordre au sort avec une animation, puis démarre la partie', async () => {
@@ -359,7 +362,7 @@ describe('ordre aléatoire', () => {
     await vi.advanceTimersByTimeAsync(100);
     expect(currentScreen()).toBe('game');
     expect(app.querySelector('.order-reveal')).toBeNull();
-    expect(loadGame()).toEqual({ status: 'ok', game: { v: 2, players: ['Tom', 'Max', 'Léa'], log: [], numbers: classicNumbers() } });
+    expect(loadGame()).toEqual({ status: 'ok', game: { v: 3, players: ['Tom', 'Max', 'Léa'], log: [], numbers: classicNumbers(), variant: 'standard' } });
   });
 
   it('un toucher sur l’ordre affiché lance la partie sans attendre', async () => {
@@ -408,7 +411,7 @@ describe('ordre aléatoire', () => {
     expect(app.querySelector('.order-reveal')).not.toBeNull();
     await vi.advanceTimersByTimeAsync(3000);
     expect(currentScreen()).toBe('game');
-    expect(loadGame()).toEqual({ status: 'ok', game: { v: 2, players: ['Tom', 'Max', 'Léa'], log: [], numbers: classicNumbers() } });
+    expect(loadGame()).toEqual({ status: 'ok', game: { v: 3, players: ['Tom', 'Max', 'Léa'], log: [], numbers: classicNumbers(), variant: 'standard' } });
   });
 });
 
@@ -589,6 +592,66 @@ describe('numéros', () => {
     expect(numbers.mode).toBe('random');
     expect(isValidTargets(numbers.targets)).toBe(true);
     expect(numbers.targets).not.toEqual([...CLASSIC_TARGETS]);
+  });
+});
+
+describe('variante', () => {
+  it('affiche le bloc Variante avant Numéros, Standard par défaut', () => {
+    navigate('setup');
+    const group = app.querySelector('fieldset.variant')!;
+    expect(group.querySelector('legend')?.textContent).toBe('Variante');
+    expect(
+      [...app.querySelectorAll('.variant-option')].map((b) => b.textContent),
+    ).toEqual(['Standard', 'Cut Throat']);
+    expect(group.nextElementSibling).toBe(app.querySelector('fieldset.numbers'));
+    expect(pressed('[data-variant="standard"]')).toBe(true);
+    expect(pressed('[data-variant="cutthroat"]')).toBe(false);
+  });
+
+  it('mémorise Cut Throat et lance la partie dans cette variante', () => {
+    twoPlayers();
+    button('[data-variant="cutthroat"]').click();
+    expect(loadVariant()).toBe('cutthroat');
+    expect(pressed('[data-variant="cutthroat"]')).toBe(true);
+    expect(pressed('[data-variant="standard"]')).toBe(false);
+    // Le changement de variante ne perd pas les noms saisis.
+    expect(nameInputs().map((i) => i.value)).toEqual(['Léa', 'Tom']);
+    navigate('home');
+    navigate('setup');
+    expect(pressed('[data-variant="cutthroat"]')).toBe(true);
+    ['Léa', 'Tom'].forEach((name, i) => type(nameInputs()[i], name));
+    button('.start-game').click();
+    const saved = loadGame();
+    expect(saved.status === 'ok' && saved.game.variant).toBe('cutthroat');
+  });
+
+  it('solo : Cut Throat désactivé, réglage conservé', () => {
+    saveVariant('cutthroat');
+    navigate('setup');
+    button('[data-count="1"]').click();
+    expect(button('[data-variant="cutthroat"]').disabled).toBe(true);
+    expect(pressed('[data-variant="cutthroat"]')).toBe(false);
+    expect(pressed('[data-variant="standard"]')).toBe(true);
+    // Toucher le bouton désactivé ne change rien.
+    button('[data-variant="cutthroat"]').click();
+    expect(loadVariant()).toBe('cutthroat');
+
+    button('[data-count="2"]').click();
+    expect(button('[data-variant="cutthroat"]').disabled).toBe(false);
+    expect(pressed('[data-variant="cutthroat"]')).toBe(true);
+
+    button('[data-count="1"]').click();
+    type(nameInputs()[0], 'Léa');
+    button('.start-game').click();
+    const saved = loadGame();
+    expect(saved.status === 'ok' && saved.game.variant).toBe('standard');
+    expect(loadVariant()).toBe('cutthroat');
+  });
+
+  it('variantForStart force Standard sous 2 joueurs', () => {
+    expect(variantForStart('cutthroat', 1)).toBe('standard');
+    expect(variantForStart('cutthroat', 2)).toBe('cutthroat');
+    expect(variantForStart('standard', 4)).toBe('standard');
   });
 });
 

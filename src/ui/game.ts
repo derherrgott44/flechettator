@@ -1,6 +1,6 @@
 import { computeState, isDeadTarget, isMarkAllowed } from '../cricket/engine';
 import type { GameNumbers } from '../cricket/numbers';
-import { BULL, type GameState, type Mark, type Target } from '../cricket/types';
+import { BULL, type GameState, type Mark, type Target, type Variant } from '../cricket/types';
 import { fr } from '../i18n/fr';
 import { keepScreenOn, releaseScreen, vibrate } from '../platform';
 import { clearGame, loadGame, saveGame } from '../storage';
@@ -40,6 +40,8 @@ export interface VictoryContext {
   players: string[];
   /** Numéros de la partie, pour que « Rejouer » refasse la même partie. */
   numbers: GameNumbers;
+  /** Variante de la partie, gardée par « Rejouer » (évolution V1.5). */
+  variant: Variant;
   /**
    * Retire la dernière marque (sauvegarde et grille mises à jour, vibration et
    * clignotement de sa case) et la rend disponible pour « Rétablir ».
@@ -76,6 +78,11 @@ export function onVictory(cb: VictoryCallback | null): void {
  * Les marques corrigées sont empilées pour « Rétablir » (évolution V1.2). Cette
  * pile vit seulement le temps de l'écran : elle n'est pas sauvegardée, donc
  * réafficher l'écran (reprise, relance de l'application) repart d'une pile vide.
+ *
+ * En Cut Throat (évolution V1.5), la variante de la sauvegarde est rappelée par
+ * une ligne au-dessus de la grille, et les scores changés par une marque, une
+ * correction ou un rétablissement clignotent : une marque en trop modifie le
+ * score des adversaires, pas celui du joueur touché.
  */
 export function render(root: HTMLElement): void {
   const saved = loadGame();
@@ -83,7 +90,7 @@ export function render(root: HTMLElement): void {
     navigate('home');
     return;
   }
-  const { players, numbers } = saved.game;
+  const { players, numbers, variant } = saved.game;
   const { targets } = numbers;
   const log: Mark[] = [...saved.game.log];
   /** Marques corrigées, la dernière corrigée en fin de tableau. */
@@ -176,6 +183,18 @@ export function render(root: HTMLElement): void {
   const cellOf = ({ player, target }: Mark): HTMLButtonElement => cells.get(target)![player];
 
   /**
+   * En Cut Throat, fait clignoter chaque score affiché qui diffère entre
+   * `before` et `after` (adversaires crédités ou débités par une marque en
+   * trop). Sans effet en Standard.
+   */
+  const flashScores = (before: GameState, after: GameState): void => {
+    if (variant !== 'cutthroat') return;
+    after.players.forEach((p, player) => {
+      if (p.score !== before.players[player].score) flash(scores[player]);
+    });
+  };
+
+  /**
    * « Corriger » n'est utilisable que s'il y a une marque à retirer, et
    * « Rétablir » que s'il reste une marque corrigée.
    */
@@ -190,12 +209,14 @@ export function render(root: HTMLElement): void {
    * d'une case et à « Rétablir ».
    */
   const addMark = (entry: Mark): void => {
+    const before = computeState(players.length, log, targets, variant);
     log.push(entry);
-    saveGame({ players, log, numbers });
-    const state = computeState(players.length, log, targets);
+    saveGame({ players, log, numbers, variant });
+    const state = computeState(players.length, log, targets, variant);
     update(state);
     updateHistoryButtons();
     flash(cellOf(entry));
+    flashScores(before, state);
     vibrate();
     if (state.winner !== null) victoryCallback?.(state, context, true);
   };
@@ -208,7 +229,7 @@ export function render(root: HTMLElement): void {
   const mark = (cell: HTMLButtonElement): void => {
     const player = Number(cell.dataset.player);
     const target = Number(cell.dataset.target) as Target;
-    if (!isMarkAllowed(computeState(players.length, log, targets), player, target)) return;
+    if (!isMarkAllowed(computeState(players.length, log, targets, variant), player, target)) return;
     redoStack.length = 0;
     addMark({ player, target });
   };
@@ -219,13 +240,16 @@ export function render(root: HTMLElement): void {
    * Sans effet sur une partie vierge.
    */
   const undoLast = (): void => {
-    const removed = log.pop();
-    if (!removed) return;
+    if (log.length === 0) return;
+    const before = computeState(players.length, log, targets, variant);
+    const removed = log.pop()!;
     redoStack.push(removed);
-    saveGame({ players, log, numbers });
-    update(computeState(players.length, log, targets));
+    saveGame({ players, log, numbers, variant });
+    const after = computeState(players.length, log, targets, variant);
+    update(after);
     updateHistoryButtons();
     flash(cellOf(removed));
+    flashScores(before, after);
     vibrate();
   };
 
@@ -240,7 +264,7 @@ export function render(root: HTMLElement): void {
     if (restored) addMark(restored);
   };
 
-  const context: VictoryContext = { screen, players, numbers, undo: undoLast };
+  const context: VictoryContext = { screen, players, numbers, variant, undo: undoLast };
 
   table.addEventListener('click', (event) => {
     const cell = (event.target as Element).closest<HTMLButtonElement>('button.cell');
@@ -263,12 +287,18 @@ export function render(root: HTMLElement): void {
   quit.addEventListener('click', confirmQuit);
   actions.append(undo, redo, quit);
 
+  if (variant === 'cutthroat') {
+    const banner = document.createElement('p');
+    banner.className = 'variant-banner';
+    banner.textContent = fr.cutThroatBanner;
+    screen.append(banner);
+  }
   screen.append(table, actions);
   root.append(screen);
   // Les largeurs ne sont connues qu'une fois la grille dans le document.
   for (const label of nameLabels) fitText(label);
 
-  const state = computeState(players.length, log, targets);
+  const state = computeState(players.length, log, targets, variant);
   update(state);
   void keepScreenOn();
   if (state.winner !== null) victoryCallback?.(state, context, false);

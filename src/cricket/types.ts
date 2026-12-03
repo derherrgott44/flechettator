@@ -7,6 +7,16 @@ export type Target = number;
 /** Valeur du Bull, qui est aussi le nombre de points de chaque marque au-delà de la 3ᵉ. */
 export const BULL: Target = 25;
 
+/**
+ * Variante de Cricket : `standard` (les points vont au marqueur, le plus haut
+ * score gagne) ou `cutthroat` (les points vont aux adversaires ouverts, le plus
+ * bas score gagne).
+ */
+export type Variant = 'standard' | 'cutthroat';
+
+/** Variantes proposées, dans l'ordre d'affichage. */
+export const VARIANTS: readonly Variant[] = ['standard', 'cutthroat'];
+
 /** Entrée du journal de partie : une marque d'un joueur (index 0..n-1) sur une case. */
 export interface Mark {
   player: number;
@@ -23,6 +33,8 @@ export interface PlayerState {
 export interface GameState {
   /** Les 7 cases de la partie, dans l'ordre d'affichage. */
   targets: Target[];
+  /** Variante jouée, qui fixe les règles de points et de victoire. */
+  variant: Variant;
   players: PlayerState[];
   winner: number | null;
 }

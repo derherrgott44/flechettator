@@ -234,8 +234,12 @@ input {
   text-align: center;
 }
 
-/* Choix des numéros (évolution V1.4) : sélecteur à 3 choix, puis puces ou case « Bull ». */
-.numbers {
+/*
+ * Choix des numéros (évolution V1.4) : sélecteur à 3 choix, puis puces ou case
+ * « Bull ». Le choix de la variante (évolution V1.5) reprend le même sélecteur.
+ */
+.numbers,
+.variant {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -244,22 +248,26 @@ input {
   border: 0;
 }
 
-.numbers legend {
+.numbers legend,
+.variant legend {
   margin-bottom: 8px;
   padding: 0;
 }
 
-.numbers-modes {
+.numbers-modes,
+.variant-options {
   display: flex;
   gap: 8px;
 }
 
-.numbers-mode {
+.numbers-mode,
+.variant-option {
   flex: 1;
   padding: 0 4px;
 }
 
 .numbers-mode[aria-pressed='true'],
+.variant-option[aria-pressed='true'],
 .target-chip[aria-pressed='true'] {
   background: var(--mark);
   border-color: var(--mark);
@@ -415,6 +423,15 @@ input {
   gap: 12px;
 }
 
+/* Rappel de la variante Cut Throat (évolution V1.5) : une ligne discrète, comme les aides. */
+.variant-banner {
+  margin: 0;
+  font-size: 0.85rem;
+  opacity: 0.6;
+  text-align: center;
+  white-space: nowrap;
+}
+
 .board {
   width: 100%;
   table-layout: fixed;
@@ -487,12 +504,17 @@ input {
   opacity: 0.3;
 }
 
-/* Deux animations identiques : alterner leur nom relance le clignotement. */
-.cell.flash-a {
+/*
+ * Deux animations identiques : alterner leur nom relance le clignotement.
+ * Les scores changés par une marque clignotent aussi en Cut Throat (évolution V1.5).
+ */
+.cell.flash-a,
+.score.flash-a {
   animation: flash-a 250ms ease-out;
 }
 
-.cell.flash-b {
+.cell.flash-b,
+.score.flash-b {
   animation: flash-b 250ms ease-out;
 }
 
