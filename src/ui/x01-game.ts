@@ -1,8 +1,8 @@
 import { fr } from '../i18n/fr';
 import { keepScreenOn, vibrate } from '../platform';
 import { loadGame, saveX01Game } from '../storage';
-import { computeX01, isPossibleVolley, needsDoubleConfirm } from '../x01/engine';
-import type { X01Entry, X01PlayerState, X01Settings, X01State } from '../x01/types';
+import { computeX01, dartLabel, isPossibleVolley, isValidDart, needsDoubleConfirm } from '../x01/engine';
+import type { Dart, X01Entry, X01PlayerState, X01Settings, X01State } from '../x01/types';
 import { openDialog } from './dialog';
 import { fitText } from './fit';
 import { confirmQuit, flash } from './game';
@@ -17,6 +17,13 @@ const BUST_VIBRATION_MS = 200;
 const VOLLEY_DIGITS = 3;
 /** Touches du pavé de saisie par volée, ligne par ligne ; « Valider » complète la dernière. */
 const VOLLEY_KEYS = ['7', '8', '9', '4', '5', '6', '1', '2', '3', 'back', '0'];
+/** Nombre de fléchettes d'une volée. */
+const DARTS_PER_VOLLEY = 3;
+/** Modificateurs de la saisie par fléchette (double, triple), dans l'ordre d'affichage. */
+const MODIFIERS = [
+  { multiplier: 2, label: fr.double },
+  { multiplier: 3, label: fr.triple },
+] as const;
 
 /** Ce que l'écran de partie X01 fournit à l'écran de victoire. */
 export interface X01VictoryContext {
@@ -58,6 +65,39 @@ export function formatAverage(p: X01PlayerState): string {
   return (p.points / p.volleys).toFixed(1).replace('.', ',');
 }
 
+/**
+ * Fléchette correspondant à une touche du pavé de saisie par fléchette :
+ * `segment` est le `data-segment` de la touche (« 1 » à « 20 », « 25 », « 50 »
+ * ou « 0 » pour « Raté »). Seuls les numéros 1 à 20 prennent `multiplier` ;
+ * 25, 50 et le raté l'ignorent (50 est le bull central, un double).
+ */
+function dartOf(segment: string, multiplier: 1 | 2 | 3): Dart {
+  if (segment === '50') return { kind: 'dart', segment: 25, multiplier: 2 };
+  if (segment === '25' || segment === '0') return { kind: 'dart', segment: Number(segment), multiplier: 1 };
+  return { kind: 'dart', segment: Number(segment), multiplier };
+}
+
+/**
+ * Journal arrêté juste avant la volée en cours, dont les `darts` dernières
+ * fléchettes valides sont celles de la volée (les entrées que le moteur ignore
+ * n'en font pas partie et sont sautées).
+ */
+function logBeforeVolley(log: readonly X01Entry[], darts: number): readonly X01Entry[] {
+  let end = log.length;
+  let left = darts;
+  while (left > 0) {
+    end -= 1;
+    const entry = log[end];
+    if (entry.kind === 'dart' && isValidDart(entry)) left -= 1;
+  }
+  return log.slice(0, end);
+}
+
+/** Libellés des fléchettes de la volée en cours, « – » pour celles qui restent (« T20 · 5 · – »). */
+function dartsText(darts: readonly Dart[]): string {
+  return Array.from({ length: DARTS_PER_VOLLEY }, (_, i) => (darts[i] ? dartLabel(darts[i]) : '–')).join(' · ');
+}
+
 /** Ligne des options actives (« Entrée double · Sortie double ») ; vide si aucune. */
 function rulesText(settings: X01Settings): string {
   const rules: string[] = [];
@@ -82,8 +122,16 @@ function rulesText(settings: X01Settings): string {
  * désactivé pour un total impossible en 3 fléchettes ou supérieur à 180. Un
  * total qui amène pile à zéro en sortie double demande « Fini sur un double ? » :
  * Oui gagne, Non est un bust, fermer la fenêtre autrement n'enregistre rien et
- * laisse le total dans le pavé. En saisie par fléchette, aucun pavé n'est
- * encore affiché.
+ * laisse le total dans le pavé.
+ *
+ * Saisie par fléchette : « Double » / « Triple » (modificateur de la
+ * prochaine touche, simple état d'écran ni sauvegardé ni journalisé, qui se
+ * désactive après chaque saisie, correction ou rétablissement, ou quand on le
+ * retouche), les numéros 1 à 20, « 25 », « 50 », « Raté » et « Fin de volée »
+ * (complète la volée par des ratés). Chaque fléchette est une saisie ; le
+ * moteur décide du bust, de l'entrée et de la sortie double. La ligne du
+ * joueur actif garde son score de début de volée et montre les fléchettes
+ * déjà lancées et le score qu'il lui resterait.
  *
  * L'état est toujours recalculé depuis le journal sauvegardé ; l'écran est
  * construit une seule fois puis mis à jour sur place. Chaque saisie est
@@ -152,7 +200,7 @@ export function render(root: HTMLElement): void {
     bust.hidden = true;
     li.append(marker, nameBox, remaining, averageBox, bust);
     board.append(li);
-    return { li, marker, nameBox, label, pending, remaining, average, bust };
+    return { li, marker, nameBox, label, pending, remaining, averageBox, average, bust };
   });
   /** Minuteries qui masquent « Bust ! », une par joueur. */
   const bustTimers: (ReturnType<typeof setTimeout> | undefined)[] = players.map(() => undefined);
@@ -176,6 +224,22 @@ export function render(root: HTMLElement): void {
   /** Total de la volée en cours de saisie (chiffres tapés, vide au départ). */
   let digits = '';
   const pad = settings.input === 'volley' ? buildVolleyPad() : null;
+  /** Modificateur de la prochaine fléchette (1 : aucun). */
+  let multiplier: 1 | 2 | 3 = 1;
+  const dartPad = settings.input === 'dart' ? buildDartPad() : null;
+  const volleyLine = settings.input === 'dart' ? buildVolleyLine() : null;
+
+  /**
+   * Score du joueur actif au début de sa volée, affiché en grand pendant la
+   * saisie par fléchette (le moteur a déjà déduit les fléchettes qui
+   * comptent) : obtenu en rejouant le journal sans les fléchettes de la volée.
+   */
+  const volleyStartRemaining = (state: X01State): number => {
+    const p = state.players[state.current];
+    if (state.darts.length === 0) return p.remaining;
+    const before = computeX01(players.length, settings, logBeforeVolley(log, state.darts.length));
+    return before.players[state.current].remaining;
+  };
 
   /** Reporte l'état calculé sur l'écran, en ne touchant que ce qui change. */
   const update = (state: X01State): void => {
@@ -184,7 +248,8 @@ export function render(root: HTMLElement): void {
       const active = player === state.current;
       row.li.classList.toggle('active', active);
       setText(row.marker, active ? '▶' : '');
-      setText(row.remaining, String(p.remaining));
+      const shown = volleyLine && active ? volleyStartRemaining(state) : p.remaining;
+      setText(row.remaining, String(shown));
       setText(row.average, formatAverage(p));
       if (p.opened) row.pending.remove();
       else if (!row.pending.isConnected) row.nameBox.append(row.pending);
@@ -193,6 +258,37 @@ export function render(root: HTMLElement): void {
       pad.hint.hidden = state.winner !== null || state.players[state.current].opened;
       updatePad(state);
     }
+    if (volleyLine) updateVolleyLine(state);
+    if (dartPad) updateDartPad(state);
+  };
+
+  /**
+   * Place sur la ligne du joueur actif les fléchettes de sa volée (sous son
+   * nom) et le score qu'il lui resterait (sous sa moyenne) : le moteur ne
+   * retient que les fléchettes qui comptent, rien avant l'ouverture en entrée
+   * double. Retirés une fois la partie gagnée.
+   */
+  const updateVolleyLine = (state: X01State): void => {
+    if (!volleyLine) return;
+    if (state.winner !== null) {
+      volleyLine.darts.remove();
+      volleyLine.projectedBox.remove();
+      return;
+    }
+    const row = rows[state.current];
+    if (volleyLine.darts.parentElement !== row.nameBox) row.label.after(volleyLine.darts);
+    if (volleyLine.projectedBox.parentElement !== row.averageBox) row.averageBox.append(volleyLine.projectedBox);
+    setText(volleyLine.darts, dartsText(state.darts));
+    setText(volleyLine.projected, String(state.players[state.current].remaining));
+  };
+
+  /** Reporte le modificateur choisi ; touches désactivées une fois la partie gagnée. */
+  const updateDartPad = (state: X01State): void => {
+    if (!dartPad) return;
+    for (const el of dartPad.modifiers) {
+      el.setAttribute('aria-pressed', String(Number(el.dataset.multiplier) === multiplier));
+    }
+    for (const el of dartPad.box.querySelectorAll('button')) el.disabled = state.winner !== null;
   };
 
   /** Reporte le total tapé et l'état de « Valider » (total possible, partie en cours). */
@@ -214,12 +310,14 @@ export function render(root: HTMLElement): void {
   /**
    * Ajoute une saisie au journal, la sauvegarde et l'affiche avec
    * clignotement de la ligne du joueur et vibration (plus longue et « Bust ! »
-   * en cas de bust) ; prévient de la victoire si elle la donne. Commun à
-   * « Valider » et à « Rétablir ».
+   * en cas de bust) ; prévient de la victoire si elle la donne. Désactive le
+   * modificateur de la saisie par fléchette. Commun à « Valider », aux touches
+   * de la saisie par fléchette et à « Rétablir ».
    */
   const addEntry = (entry: X01Entry): void => {
     const player = compute().current;
     log.push(entry);
+    multiplier = 1;
     saveX01Game({ players, settings, log });
     const state = compute();
     update(state);
@@ -285,11 +383,13 @@ export function render(root: HTMLElement): void {
   /**
    * Retire la dernière saisie du journal et l'empile pour « Rétablir », avec
    * clignotement de la ligne du joueur qui reprend la main et vibration.
-   * Masque « Bust ! ». Sans effet sur une partie vierge.
+   * Masque « Bust ! » et désactive le modificateur de la saisie par
+   * fléchette. Sans effet sur une partie vierge.
    */
   const undoLast = (): void => {
     if (log.length === 0) return;
     redoStack.push(log.pop()!);
+    multiplier = 1;
     saveX01Game({ players, settings, log });
     const state = compute();
     hideBusts();
@@ -347,6 +447,65 @@ export function render(root: HTMLElement): void {
     return { box, display, hint, submit };
   }
 
+  /**
+   * Pavé de saisie par fléchette : « Double » / « Triple » au-dessus des
+   * numéros 1 à 20 (5 colonnes), puis « 25 », « 50 », « Raté » et « Fin de
+   * volée ». Une touche n'enregistre rien une fois la partie gagnée.
+   */
+  function buildDartPad() {
+    const box = document.createElement('div');
+    box.className = 'dart-pad';
+    const modifierLine = document.createElement('div');
+    modifierLine.className = 'dart-modifiers';
+    const modifiers = MODIFIERS.map(({ multiplier: m, label }) => {
+      const el = button(label, 'button modifier');
+      el.dataset.multiplier = String(m);
+      el.setAttribute('aria-pressed', 'false');
+      el.addEventListener('click', () => {
+        multiplier = multiplier === m ? 1 : m;
+        updateDartPad(compute());
+      });
+      return el;
+    });
+    modifierLine.append(...modifiers);
+    const keys = document.createElement('div');
+    keys.className = 'dart-keys';
+    const segments = [...Array.from({ length: 20 }, (_, i) => String(i + 1)), '25', '50', '0'];
+    for (const s of segments) {
+      const el = button(s === '0' ? fr.miss : s, 'button segment');
+      el.dataset.segment = s;
+      keys.append(el);
+    }
+    const end = button(fr.endVolley, 'button end-volley');
+    keys.append(end);
+    keys.addEventListener('click', (event) => {
+      const key = (event.target as Element).closest<HTMLButtonElement>('button.segment');
+      if (!key || compute().winner !== null) return;
+      enter(dartOf(key.dataset.segment!, multiplier));
+    });
+    end.addEventListener('click', () => {
+      if (compute().winner === null) enter({ kind: 'end' });
+    });
+    box.append(modifierLine, keys);
+    return { box, modifiers };
+  }
+
+  /** Fléchettes de la volée en cours et score qui resterait, affichés sur la ligne du joueur actif. */
+  function buildVolleyLine() {
+    const darts = document.createElement('span');
+    darts.className = 'x01-darts';
+    const projectedBox = document.createElement('span');
+    projectedBox.className = 'x01-projected-box';
+    const arrow = document.createElement('span');
+    arrow.className = 'x01-arrow';
+    arrow.setAttribute('aria-hidden', 'true');
+    arrow.textContent = '→';
+    const projected = document.createElement('span');
+    projected.className = 'x01-projected';
+    projectedBox.append(arrow, ' ', projected);
+    return { darts, projectedBox, projected };
+  }
+
   const actions = document.createElement('div');
   actions.className = 'game-actions';
   const undo = button(fr.correct, 'button undo');
@@ -365,6 +524,7 @@ export function render(root: HTMLElement): void {
 
   screen.append(board);
   if (pad) screen.append(pad.box);
+  if (dartPad) screen.append(dartPad.box);
   screen.append(actions);
   root.append(screen);
 

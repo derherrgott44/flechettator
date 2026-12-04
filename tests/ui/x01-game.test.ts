@@ -292,6 +292,168 @@ describe('écran de partie X01', () => {
   });
 });
 
+const D: X01Settings = { ...V, input: 'dart' };
+
+function segment(s: string): HTMLButtonElement {
+  const el = app.querySelector<HTMLButtonElement>(`button.segment[data-segment="${s}"]`);
+  if (!el) throw new Error(`numéro introuvable : ${s}`);
+  return el;
+}
+
+function modifier(m: 2 | 3): HTMLButtonElement {
+  return app.querySelector<HTMLButtonElement>(`button.modifier[data-multiplier="${m}"]`)!;
+}
+
+function darts(player: number): string | null | undefined {
+  return row(player).querySelector('.x01-darts')?.textContent;
+}
+
+describe('écran de partie X01, saisie par fléchette', () => {
+  it('affiche le pavé de segments à la place du pavé numérique', () => {
+    start(D);
+    expect(app.querySelector('.volley-pad')).toBeNull();
+    expect(app.querySelector('button.key')).toBeNull();
+    const segments = [...app.querySelectorAll<HTMLButtonElement>('button.segment')].map((b) => b.dataset.segment);
+    expect(segments).toEqual([...Array.from({ length: 20 }, (_, i) => String(i + 1)), '25', '50', '0']);
+    expect(segment('0').textContent).toBe(fr.miss);
+    expect(modifier(2).textContent).toBe(fr.double);
+    expect(modifier(3).textContent).toBe(fr.triple);
+    expect(app.querySelector('button.end-volley')?.textContent).toBe(fr.endVolley);
+    expect(darts(0)).toBe('– · – · –');
+    expect(row(0).querySelector('.x01-projected')?.textContent).toBe('501');
+    expect(row(1).querySelector('.x01-darts')).toBeNull();
+    expect(row(1).querySelector('.x01-projected')).toBeNull();
+  });
+
+  it('modificateur Triple puis 20 enregistre un T20 et se désactive', () => {
+    const vibrate = mockVibrate();
+    start(D);
+    modifier(3).click();
+    expect(modifier(3).getAttribute('aria-pressed')).toBe('true');
+    expect(modifier(2).getAttribute('aria-pressed')).toBe('false');
+    segment('20').click();
+    expect(savedLog()).toEqual([{ kind: 'dart', segment: 20, multiplier: 3 }]);
+    expect(modifier(3).getAttribute('aria-pressed')).toBe('false');
+    expect(darts(0)).toBe('T20 · – · –');
+    expect(row(0).querySelector('.x01-projected')?.textContent).toBe('441');
+    expect(remaining()).toEqual(['501', '501']);
+    expect(row(0).classList.contains('active')).toBe(true);
+    expect(row(0).className).toMatch(/flash/);
+    expect(vibrate).toHaveBeenCalledTimes(1);
+  });
+
+  it('retoucher le modificateur l’annule ; 25 et 50 l’ignorent', () => {
+    start(D);
+    modifier(2).click();
+    expect(modifier(2).getAttribute('aria-pressed')).toBe('true');
+    modifier(2).click();
+    expect(modifier(2).getAttribute('aria-pressed')).toBe('false');
+    modifier(2).click();
+    modifier(3).click();
+    expect(modifier(2).getAttribute('aria-pressed')).toBe('false');
+    expect(modifier(3).getAttribute('aria-pressed')).toBe('true');
+    segment('50').click();
+    modifier(3).click();
+    segment('25').click();
+    expect(savedLog()).toEqual([
+      { kind: 'dart', segment: 25, multiplier: 2 },
+      { kind: 'dart', segment: 25, multiplier: 1 },
+    ]);
+    expect(darts(0)).toBe('50 · 25 · –');
+  });
+
+  it('après 3 fléchettes la main passe', () => {
+    start(D);
+    segment('20').click();
+    segment('20').click();
+    segment('20').click();
+    expect(remaining()).toEqual(['441', '501']);
+    expect(row(1).classList.contains('active')).toBe(true);
+    expect(darts(1)).toBe('– · – · –');
+    expect(row(0).querySelector('.x01-darts')).toBeNull();
+    expect(row(0).querySelector('.x01-average')?.textContent).toBe('60,0');
+  });
+
+  it('Fin de volée complète par des ratés', () => {
+    start(D);
+    segment('20').click();
+    app.querySelector<HTMLButtonElement>('button.end-volley')!.click();
+    expect(savedLog()).toEqual([{ kind: 'dart', segment: 20, multiplier: 1 }, { kind: 'end' }]);
+    expect(row(1).classList.contains('active')).toBe(true);
+    expect(remaining()).toEqual(['481', '501']);
+  });
+
+  it('sortie double : finir sur D20 gagne, sur 20 simple est un bust', () => {
+    const vibrate = mockVibrate();
+    const spy = vi.fn();
+    start({ ...D, start: 40 });
+    onX01Victory(spy);
+    segment('20').click();
+    segment('20').click();
+    expect(remaining()).toEqual(['40', '40']);
+    expect(row(0).querySelector<HTMLElement>('.x01-bust')!.hidden).toBe(false);
+    expect(vibrate).toHaveBeenLastCalledWith(200);
+    expect(row(1).classList.contains('active')).toBe(true);
+    click('undo');
+    click('undo');
+    expect(savedLog()).toEqual([]);
+    modifier(2).click();
+    segment('20').click();
+    expect(dialog()).toBeNull();
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy.mock.calls[0][0].winner).toBe(0);
+    expect(remaining()[0]).toBe('0');
+  });
+
+  it('entrée double : les fléchettes avant le premier double ne comptent pas', () => {
+    start({ ...D, doubleIn: true });
+    segment('20').click();
+    expect(row(0).querySelector('.x01-projected')?.textContent).toBe('501');
+    modifier(2).click();
+    segment('10').click();
+    segment('5').click();
+    expect(remaining()).toEqual(['476', '501']);
+    expect(row(0).querySelector('.x01-pending')).toBeNull();
+  });
+
+  it('Corriger retire une fléchette à la fois', () => {
+    start(D);
+    modifier(3).click();
+    segment('20').click();
+    modifier(3).click();
+    segment('20').click();
+    click('undo');
+    expect(savedLog()).toEqual([{ kind: 'dart', segment: 20, multiplier: 3 }]);
+    expect(darts(0)).toBe('T20 · – · –');
+    expect(row(0).querySelector('.x01-projected')?.textContent).toBe('441');
+    expect(remaining()).toEqual(['501', '501']);
+  });
+
+  it('Corriger et Rétablir désactivent le modificateur', () => {
+    start(D);
+    segment('20').click();
+    modifier(3).click();
+    click('undo');
+    expect(modifier(3).getAttribute('aria-pressed')).toBe('false');
+    modifier(2).click();
+    click('redo');
+    expect(modifier(2).getAttribute('aria-pressed')).toBe('false');
+    expect(savedLog()).toEqual([{ kind: 'dart', segment: 20, multiplier: 1 }]);
+  });
+
+  it('Corriger après un changement de main rend la main au joueur précédent', () => {
+    start(D);
+    segment('20').click();
+    segment('20').click();
+    segment('20').click();
+    click('undo');
+    expect(row(0).classList.contains('active')).toBe(true);
+    expect(darts(0)).toBe('20 · 20 · –');
+    expect(row(0).querySelector('.x01-projected')?.textContent).toBe('461');
+    expect(remaining()).toEqual(['501', '501']);
+  });
+});
+
 describe('formatAverage', () => {
   it('donne « – » avant la première volée, sinon une décimale avec virgule', () => {
     expect(formatAverage({ remaining: 501, opened: true, points: 0, volleys: 0 })).toBe('–');

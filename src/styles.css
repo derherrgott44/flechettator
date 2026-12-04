@@ -285,6 +285,7 @@ input {
 .game-kind-option[aria-pressed='true'],
 .x01-preset[aria-pressed='true'],
 .x01-input-option[aria-pressed='true'],
+.modifier[aria-pressed='true'],
 .target-chip[aria-pressed='true'] {
   background: var(--mark);
   border-color: var(--mark);
@@ -551,10 +552,12 @@ input {
 
 /*
  * Partie 301 / 501 : tableau, pavé et boutons tiennent sans défilement à
- * 4 joueurs sur 360 × 640 px.
+ * 4 joueurs sur 360 × 640 px, y compris le pavé de la saisie par fléchette
+ * (marges haute et basse réduites pour lui).
  */
 .x01 {
   gap: 8px;
+  padding-block: 8px;
 }
 
 /* Options actives (entrée / sortie double) : une ligne discrète, comme les aides. */
@@ -709,6 +712,69 @@ input {
   background: var(--mark);
   border-color: var(--mark);
   font-weight: bold;
+}
+
+/*
+ * Saisie par fléchette, joueur actif : fléchettes de la volée sous le nom,
+ * score qui resterait sous la moyenne, sans agrandir la ligne.
+ */
+.x01-darts {
+  overflow: hidden;
+  font-size: 0.85rem;
+  font-weight: bold;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x01-projected-box {
+  display: block;
+}
+
+.x01-arrow {
+  opacity: 0.6;
+}
+
+.x01-projected {
+  font-size: 1rem;
+  font-weight: bold;
+  font-variant-numeric: tabular-nums;
+}
+
+.dart-pad {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dart-modifiers {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px;
+}
+
+/* Numéros 1 à 20 sur 5 colonnes ; « Fin de volée » occupe les deux dernières. */
+.dart-keys {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+}
+
+.dart-pad .button {
+  min-height: 48px;
+  padding: 0 4px;
+  font-size: 1.25rem;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.dart-pad .modifier,
+.dart-pad .end-volley {
+  font-size: 1rem;
+}
+
+.end-volley {
+  grid-column: span 2;
+  white-space: nowrap;
 }
 
 /* « Corriger », « Rétablir », « Quitter » sur une ligne, même à 360 px de large. */
