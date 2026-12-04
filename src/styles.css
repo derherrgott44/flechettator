@@ -861,11 +861,15 @@ input {
 .final-score {
   display: flex;
   justify-content: space-between;
+  gap: 12px;
   padding: 6px 8px;
   font-size: 1.15rem;
 }
 
-/* Nom à gauche, valeurs alignées en colonnes à droite (score ; en 301 / 501, score restant et moyenne). */
+/*
+ * Nom à gauche, valeurs en colonnes de largeur fixe calées à droite (score ;
+ * en 301 / 501, score restant jusqu'à 9999 et moyenne jusqu'à « 180,0 »).
+ */
 .final-score > span:first-child {
   flex: 1;
   min-width: 0;
@@ -874,8 +878,12 @@ input {
 }
 
 .final-score > span + span {
-  min-width: 4.5ch;
+  flex: none;
+  /* En em (et non en ch) : même largeur sur la ligne du gagnant, en gras. */
+  width: 3.6em;
+  font-variant-numeric: tabular-nums;
   text-align: right;
+  white-space: nowrap;
 }
 
 .final-score.winner {
