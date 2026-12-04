@@ -101,8 +101,9 @@ describe('écran de partie X01', () => {
     expect(row(0).querySelector('.x01-average')?.textContent).toBe('–');
     expect(app.querySelector('p.x01-rules')?.textContent).toBe('Sortie double');
     start({ ...V, doubleOut: false });
-    // La ligne du haut reste (elle porte le sélecteur de saisie), sans texte.
-    expect(app.querySelector('p.x01-rules')?.textContent).toBe('');
+    // Sans option active, pas de ligne du haut.
+    expect(app.querySelector('p.x01-rules')).toBeNull();
+    expect(app.querySelector('section.x01')?.firstElementChild?.matches('ol.x01-board')).toBe(true);
     start({ ...V, doubleIn: true });
     expect(app.querySelector('p.x01-rules')?.textContent).toBe('Entrée double · Sortie double');
   });
@@ -506,35 +507,53 @@ describe('écran de partie X01, saisie par fléchette', () => {
   });
 });
 
+/** Touche de changement de saisie qui passe au mode `input` (dans le pavé de l'autre mode). */
 function modeButton(input: X01Input): HTMLButtonElement {
-  const el = app.querySelector<HTMLButtonElement>(`button.x01-mode[data-input="${input}"]`);
-  if (!el) throw new Error(`sélecteur introuvable : ${input}`);
+  const el = app.querySelector<HTMLButtonElement>(`button.mode-switch[data-input="${input}"]`);
+  if (!el) throw new Error(`touche de changement de saisie introuvable : ${input}`);
   return el;
 }
 
-/** Mode de saisie affiché : pressé sur le sélecteur et pavé visible correspondant. */
+/** Mode de saisie affiché : pavé visible, qui porte la touche vers l'autre mode. */
 function shownMode(): X01Input {
-  const volleyShown = !app.querySelector<HTMLElement>('.volley-pad')!.hidden;
-  const dartShown = !app.querySelector<HTMLElement>('.dart-pad')!.hidden;
-  expect(volleyShown).not.toBe(dartShown);
-  const pressed = volleyShown ? 'volley' : 'dart';
-  expect(modeButton(pressed).getAttribute('aria-pressed')).toBe('true');
-  expect(modeButton(pressed === 'volley' ? 'dart' : 'volley').getAttribute('aria-pressed')).toBe('false');
-  return pressed;
+  const volleyPad = app.querySelector<HTMLElement>('.volley-pad')!;
+  const dartPad = app.querySelector<HTMLElement>('.dart-pad')!;
+  expect(volleyPad.hidden).not.toBe(dartPad.hidden);
+  const shown = volleyPad.hidden ? 'dart' : 'volley';
+  const visiblePad = shown === 'volley' ? volleyPad : dartPad;
+  expect(visiblePad.querySelector<HTMLButtonElement>('button.mode-switch')?.dataset.input).toBe(
+    shown === 'volley' ? 'dart' : 'volley',
+  );
+  return shown;
 }
 
-describe('écran de partie X01, sélecteur de saisie', () => {
-  it('sur la ligne du haut, à droite des règles, mode initial = dernier mode utilisé', () => {
+describe('écran de partie X01, touche de changement de saisie', () => {
+  it('dans chaque pavé, mode initial = dernier mode utilisé, plus de sélecteur en haut', () => {
     start(V);
-    const top = app.querySelector('.x01-top')!;
-    expect(top.firstElementChild?.matches('p.x01-rules')).toBe(true);
-    expect([...top.querySelectorAll('button.x01-mode')].map((b) => b.textContent)).toEqual([
-      fr.inputVolleyShort,
-      fr.inputDartShort,
-    ]);
-    expect(fr.inputVolleyShort).toBe('Volée');
-    expect(fr.inputDartShort).toBe('Fléchettes');
-    expect(app.querySelector('section.x01')?.firstElementChild).toBe(top);
+    expect(app.querySelector('.x01-top')).toBeNull();
+    expect(app.querySelector('.x01-modes, button.x01-mode')).toBeNull();
+    expect(app.querySelector('section.x01')?.firstElementChild?.matches('p.x01-rules')).toBe(true);
+    // Pavé fléchettes : 3e touche de la ligne « Double · Triple ».
+    const toVolley = modeButton('volley');
+    expect(toVolley.parentElement?.matches('.dart-pad .dart-modifiers')).toBe(true);
+    expect([...toVolley.parentElement!.children].indexOf(toVolley)).toBe(2);
+    expect(toVolley.textContent).toBe(fr.switchToVolley);
+    expect(toVolley.querySelector('svg.icon')?.getAttribute('aria-hidden')).toBe('true');
+    expect(toVolley.firstElementChild?.tagName.toLowerCase()).toBe('svg');
+    expect(toVolley.getAttribute('aria-label')).toBe(fr.switchToVolleyLabel);
+    expect(fr.switchToVolley).toBe('Volée');
+    expect(fr.switchToVolleyLabel).toBe('Passer à la saisie par volée');
+    // Pavé volée : à droite de la ligne « Volée : [total] ».
+    const toDart = modeButton('dart');
+    expect(toDart.closest('.volley-pad')).not.toBeNull();
+    expect(toDart.previousElementSibling?.matches('p.volley-line')).toBe(true);
+    expect(toDart.textContent).toBe(fr.switchToDart);
+    expect(toDart.querySelector('svg.icon')?.getAttribute('aria-hidden')).toBe('true');
+    expect(toDart.firstElementChild?.tagName.toLowerCase()).toBe('svg');
+    expect(toDart.getAttribute('aria-label')).toBe(fr.switchToDartLabel);
+    expect(fr.switchToDart).toBe('Fléchettes');
+    expect(fr.switchToDartLabel).toBe('Passer à la saisie fléchette par fléchette');
+    expect(app.querySelectorAll('button.mode-switch')).toHaveLength(2);
     expect(shownMode()).toBe('volley');
     start(V, 'dart');
     expect(shownMode()).toBe('dart');
@@ -574,6 +593,10 @@ describe('écran de partie X01, sélecteur de saisie', () => {
     expect(modes()).toEqual([false, false]);
     segment('20').click();
     expect(modes()).toEqual([true, true]);
+    // Toucher Double / Triple ne la réactive pas.
+    modifier(2).click();
+    expect(modes()).toEqual([true, true]);
+    modifier(2).click();
     modeButton('volley').click();
     expect(shownMode()).toBe('dart');
     click('undo');
@@ -584,7 +607,7 @@ describe('écran de partie X01, sélecteur de saisie', () => {
     expect(modes()).toEqual([false, false]);
   });
 
-  it('partie mixte jusqu’à la victoire, sélecteur désactivé ensuite', () => {
+  it('partie mixte jusqu’à la victoire, touche désactivée ensuite', () => {
     const spy = vi.fn();
     start({ ...V, start: 100 });
     onX01Victory(spy);
@@ -614,7 +637,7 @@ describe('écran de partie X01, sélecteur de saisie', () => {
     expect(modeButton('dart').disabled).toBe(true);
   });
 
-  it('Corriger une volée par total en mode fléchettes : état recalculé, sélecteur utilisable', () => {
+  it('Corriger une volée par total en mode fléchettes : état recalculé, touche utilisable', () => {
     start(V);
     type('60');
     modeButton('dart').click();
@@ -626,15 +649,17 @@ describe('écran de partie X01, sélecteur de saisie', () => {
     expect(modeButton('volley').disabled).toBe(false);
   });
 
-  it('Corriger qui rouvre une volée commencée par fléchette repasse en mode fléchettes', () => {
+  it('Corriger qui rouvre une volée commencée par fléchette repasse en mode fléchettes, sans le mémoriser', () => {
     start(V, 'dart');
     segment('20').click();
     segment('20').click();
     segment('20').click();
     modeButton('volley').click();
+    expect(loadX01Preferences().input).toBe('volley');
     click('undo');
     expect(shownMode()).toBe('dart');
-    expect(loadX01Preferences().input).toBe('dart');
+    // Seul un geste sur la touche mémorise le mode.
+    expect(loadX01Preferences().input).toBe('volley');
     expect(darts(0)).toBe('20 · 20 · –');
     expect(modeButton('volley').disabled).toBe(true);
   });
@@ -645,6 +670,7 @@ describe('écran de partie X01, sélecteur de saisie', () => {
     navigate('game');
     expect(shownMode()).toBe('dart');
     expect(darts(0)).toBe('20 · – · –');
+    expect(loadX01Preferences().input).toBe('volley');
   });
 });
 

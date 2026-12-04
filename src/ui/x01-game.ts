@@ -2,15 +2,7 @@ import { fr } from '../i18n/fr';
 import { keepScreenOn, vibrate } from '../platform';
 import { loadGame, loadX01Preferences, saveX01Game, saveX01Preferences } from '../storage';
 import { computeX01, dartLabel, isPossibleVolley, isValidDart, needsDoubleConfirm } from '../x01/engine';
-import {
-  X01_INPUTS,
-  type Dart,
-  type X01Entry,
-  type X01Input,
-  type X01PlayerState,
-  type X01Settings,
-  type X01State,
-} from '../x01/types';
+import type { Dart, X01Entry, X01Input, X01PlayerState, X01Settings, X01State } from '../x01/types';
 import { openDialog } from './dialog';
 import { fitText } from './fit';
 import { confirmQuit, flash } from './game';
@@ -32,11 +24,6 @@ const MODIFIERS = [
   { multiplier: 2, label: fr.double },
   { multiplier: 3, label: fr.triple },
 ] as const;
-/** Libellés courts du sélecteur de saisie de la ligne du haut. */
-const INPUT_LABELS: Record<X01Input, string> = {
-  volley: fr.inputVolleyShort,
-  dart: fr.inputDartShort,
-};
 
 /** Ce que l'écran de partie X01 fournit à l'écran de victoire. */
 export interface X01VictoryContext {
@@ -127,11 +114,9 @@ function rulesText(settings: X01Settings): string {
  * Écran de partie X01 (301, 501, 701 ou départ libre), affiché par le routeur
  * à la place de l'écran Cricket quand la partie sauvegardée est une partie X01.
  *
- * Affichage : une ligne du haut avec, à gauche, le rappel des options actives
- * (entrée / sortie double, vide sans option) et, à droite, le sélecteur du
- * mode de saisie (« Volée » | « Fléchettes »), puis une ligne par joueur avec
- * son nom (police ajustée par `fitText`), son score restant en très grand et
- * sa moyenne par volée. Le
+ * Affichage : la ligne des options actives (entrée / sortie double, absente
+ * sans option), puis une ligne par joueur avec son nom (police ajustée par
+ * `fitText`), son score restant en très grand et sa moyenne par volée. Le
  * joueur actif est mis en évidence (repère ▶) ; en entrée double, un joueur
  * pas encore ouvert porte la mention « pas encore ouvert ». Un bust affiche
  * « Bust ! » environ une seconde sur la ligne du joueur, avec une vibration
@@ -139,15 +124,18 @@ function rulesText(settings: X01Settings): string {
  *
  * Mode de saisie (décision PO, après essai) : ce n'est pas un réglage de la
  * partie. Le pavé affiché à l'ouverture est celui du dernier mode utilisé sur
- * l'appareil (`X01Preferences.input`). On en change entre deux volées : le
- * sélecteur est désactivé dès qu'une volée est commencée fléchette par
- * fléchette et une fois la partie gagnée. Changer de mode n'écrit rien dans le
- * journal (Corriger / Rétablir inchangés), mémorise le mode, vide le total en
- * cours de frappe et remet le modificateur à simple. Si la volée en cours a
- * déjà des fléchettes alors que le pavé de la volée est affiché (reprise de
- * partie, « Corriger » qui rouvre une volée saisie par fléchette), l'écran
- * repasse en mode fléchettes : un total serait ignoré par le moteur. Les deux
- * pavés sont construits une fois ; un seul est visible.
+ * l'appareil (`X01Preferences.input`). On en change entre deux volées par la
+ * touche de changement de saisie que porte chaque pavé (« Volée » à côté de
+ * Double / Triple, « Fléchettes » à droite du total de la volée) : elle est
+ * désactivée dès qu'une volée est commencée fléchette par fléchette et une
+ * fois la partie gagnée. Changer de mode n'écrit rien dans le journal
+ * (Corriger / Rétablir inchangés), mémorise le mode, vide le total en cours de
+ * frappe et remet le modificateur à simple. Si la volée en cours a déjà des
+ * fléchettes alors que le pavé de la volée est affiché (reprise de partie,
+ * « Corriger » ou « Rétablir » qui rouvre une volée saisie par fléchette),
+ * l'écran repasse en mode fléchettes, sans le mémoriser (seul un geste sur la
+ * touche mémorise) : un total serait ignoré par le moteur. Les deux pavés sont
+ * construits une fois ; un seul est visible.
  *
  * Saisie par volée : un pavé numérique (3 chiffres au plus) et « Valider »,
  * désactivé pour un total impossible en 3 fléchettes ou supérieur à 180. Un
@@ -192,24 +180,13 @@ export function render(root: HTMLElement): void {
   /** Mode de saisie affiché (voir {@link useMode}). */
   let mode: X01Input = loadX01Preferences().input;
 
-  const top = document.createElement('div');
-  top.className = 'x01-top';
-  const rulesLine = document.createElement('p');
-  rulesLine.className = 'x01-rules';
-  rulesLine.textContent = rulesText(settings);
-  const modeSwitch = document.createElement('div');
-  modeSwitch.className = 'x01-modes';
-  modeSwitch.setAttribute('role', 'group');
-  modeSwitch.setAttribute('aria-label', fr.x01Input);
-  const modeButtons = X01_INPUTS.map((input) => {
-    const el = button(INPUT_LABELS[input], 'button x01-mode');
-    el.dataset.input = input;
-    el.addEventListener('click', () => switchMode(input));
-    return el;
-  });
-  modeSwitch.append(...modeButtons);
-  top.append(rulesLine, modeSwitch);
-  screen.append(top);
+  const rules = rulesText(settings);
+  if (rules) {
+    const line = document.createElement('p');
+    line.className = 'x01-rules';
+    line.textContent = rules;
+    screen.append(line);
+  }
 
   const board = document.createElement('ol');
   board.className = 'x01-board';
@@ -276,26 +253,27 @@ export function render(root: HTMLElement): void {
   const volleyLine = buildVolleyLine();
 
   /**
-   * Passe au mode de saisie `next` : vide le total en cours de frappe, remet
-   * le modificateur à simple et mémorise le mode sur l'appareil. N'écrit rien
-   * dans le journal ; l'affichage est mis à jour par l'appelant.
+   * Passe au mode de saisie `next` : vide le total en cours de frappe et remet
+   * le modificateur à simple. Ne mémorise rien et n'écrit rien dans le
+   * journal ; l'affichage est mis à jour par l'appelant.
    */
   const useMode = (next: X01Input): void => {
     mode = next;
     digits = '';
     multiplier = 1;
-    saveX01Preferences({ ...loadX01Preferences(), input: next });
   };
 
   /**
-   * Sélecteur de saisie : change de mode entre deux volées. Sans effet sur le
-   * mode déjà affiché, pendant une volée commencée ou une fois la partie gagnée
-   * (le sélecteur est alors désactivé).
+   * Touche de changement de saisie : change de mode entre deux volées et
+   * mémorise le mode sur l'appareil (seul ce geste le mémorise). Sans effet
+   * sur le mode déjà affiché, pendant une volée commencée ou une fois la
+   * partie gagnée (la touche est alors désactivée).
    */
   const switchMode = (next: X01Input): void => {
     const state = compute();
     if (next === mode || state.darts.length > 0 || state.winner !== null) return;
     useMode(next);
+    saveX01Preferences({ ...loadX01Preferences(), input: next });
     update(state);
   };
 
@@ -313,8 +291,8 @@ export function render(root: HTMLElement): void {
 
   /**
    * Reporte l'état calculé sur l'écran, en ne touchant que ce qui change.
-   * Repasse en mode fléchettes si la volée en cours en a déjà (voir
-   * {@link render}).
+   * Repasse en mode fléchettes, sans le mémoriser, si la volée en cours en a
+   * déjà (voir {@link render}).
    */
   const update = (state: X01State): void => {
     if (state.darts.length > 0 && mode !== 'dart') useMode('dart');
@@ -329,7 +307,6 @@ export function render(root: HTMLElement): void {
       if (p.opened) row.pending.remove();
       else if (!row.pending.isConnected) row.nameBox.append(row.pending);
     });
-    updateModeSwitch(state);
     pad.box.hidden = mode !== 'volley';
     dartPad.box.hidden = mode !== 'dart';
     pad.hint.hidden = state.winner !== null || state.players[state.current].opened;
@@ -338,13 +315,15 @@ export function render(root: HTMLElement): void {
     updateDartPad(state);
   };
 
-  /** Reporte le mode affiché ; sélecteur désactivé pendant une volée commencée et après la victoire. */
-  const updateModeSwitch = (state: X01State): void => {
+  /**
+   * Touches de changement de saisie désactivées pendant une volée commencée et
+   * après la victoire. Appelée par {@link updateDartPad}, après qu'il a réglé
+   * les touches du pavé des fléchettes sur la seule victoire.
+   */
+  const updateModeSwitches = (state: X01State): void => {
     const locked = state.darts.length > 0 || state.winner !== null;
-    for (const el of modeButtons) {
-      el.setAttribute('aria-pressed', String(el.dataset.input === mode));
-      el.disabled = locked;
-    }
+    pad.modeSwitch.disabled = locked;
+    dartPad.modeSwitch.disabled = locked;
   };
 
   /**
@@ -366,12 +345,16 @@ export function render(root: HTMLElement): void {
     setText(volleyLine.projected, String(state.players[state.current].remaining));
   };
 
-  /** Reporte le modificateur choisi ; touches désactivées une fois la partie gagnée. */
+  /**
+   * Reporte le modificateur choisi ; touches désactivées une fois la partie
+   * gagnée, touches de changement de saisie aussi pendant une volée commencée.
+   */
   const updateDartPad = (state: X01State): void => {
     for (const el of dartPad.modifiers) {
       el.setAttribute('aria-pressed', String(Number(el.dataset.multiplier) === multiplier));
     }
     for (const el of dartPad.box.querySelectorAll('button')) el.disabled = state.winner !== null;
+    updateModeSwitches(state);
   };
 
   /** Reporte le total tapé et l'état de « Valider » (total possible, partie en cours). */
@@ -493,15 +476,23 @@ export function render(root: HTMLElement): void {
 
   const context: X01VictoryContext = { screen, players, settings, undo: undoLast };
 
-  /** Pavé de saisie par volée : total tapé, chiffres, effacement, « Valider » et aide d'entrée double. */
+  /**
+   * Pavé de saisie par volée : total tapé avec, à sa droite, la touche
+   * « Fléchettes », puis l'aide d'entrée double, les chiffres, l'effacement
+   * et « Valider ».
+   */
   function buildVolleyPad() {
     const box = document.createElement('div');
     box.className = 'volley-pad';
+    const head = document.createElement('div');
+    head.className = 'volley-head';
     const line = document.createElement('p');
     line.className = 'volley-line';
     const display = document.createElement('output');
     display.className = 'volley-display';
     line.append(`${fr.volley} : `, display);
+    const modeSwitch = modeSwitchButton('dart', 'dart', fr.switchToDart, fr.switchToDartLabel);
+    head.append(line, modeSwitch);
     const hint = document.createElement('p');
     hint.className = 'volley-hint';
     hint.textContent = fr.countFromDouble;
@@ -525,14 +516,14 @@ export function render(root: HTMLElement): void {
       updatePad(compute());
     });
     submit.addEventListener('click', () => submitVolley());
-    box.append(line, hint, keys);
-    return { box, display, hint, submit };
+    box.append(head, hint, keys);
+    return { box, display, hint, submit, modeSwitch };
   }
 
   /**
-   * Pavé de saisie par fléchette : « Double » / « Triple » au-dessus des
-   * numéros 1 à 20 (5 colonnes), puis « 25 », « 50 » et « Fin de volée ».
-   * Une touche n'enregistre rien une fois la partie gagnée.
+   * Pavé de saisie par fléchette : « Double », « Triple » et la touche
+   * « Volée » au-dessus des numéros 1 à 20 (5 colonnes), puis « 25 », « 50 »
+   * et « Fin de volée ». Une touche n'enregistre rien une fois la partie gagnée.
    */
   function buildDartPad() {
     const box = document.createElement('div');
@@ -549,7 +540,8 @@ export function render(root: HTMLElement): void {
       });
       return el;
     });
-    modifierLine.append(...modifiers);
+    const modeSwitch = modeSwitchButton('volley', 'keypad', fr.switchToVolley, fr.switchToVolleyLabel);
+    modifierLine.append(...modifiers, modeSwitch);
     const keys = document.createElement('div');
     keys.className = 'dart-keys';
     const segments = [...Array.from({ length: 20 }, (_, i) => String(i + 1)), '25', '50'];
@@ -569,7 +561,26 @@ export function render(root: HTMLElement): void {
       if (compute().winner === null) enter({ kind: 'end' });
     });
     box.append(modifierLine, keys);
-    return { box, modifiers };
+    return { box, modifiers, modeSwitch };
+  }
+
+  /**
+   * Touche de changement de saisie d'un pavé, qui passe au mode `target`
+   * (`data-input`) : picto `iconName` devant le libellé court `label` ;
+   * `ariaLabel` dit l'action en entier.
+   */
+  function modeSwitchButton(
+    target: X01Input,
+    iconName: 'dart' | 'keypad',
+    label: string,
+    ariaLabel: string,
+  ): HTMLButtonElement {
+    const el = button(label, 'button mode-switch');
+    el.prepend(icon(iconName));
+    el.dataset.input = target;
+    el.setAttribute('aria-label', ariaLabel);
+    el.addEventListener('click', () => switchMode(target));
+    return el;
   }
 
   /** Fléchettes de la volée en cours et score qui resterait, affichés sur la ligne du joueur actif. */
