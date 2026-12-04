@@ -549,6 +549,168 @@ input {
   }
 }
 
+/*
+ * Partie 301 / 501 : tableau, pavé et boutons tiennent sans défilement à
+ * 4 joueurs sur 360 × 640 px.
+ */
+.x01 {
+  gap: 8px;
+}
+
+/* Options actives (entrée / sortie double) : une ligne discrète, comme les aides. */
+.x01-rules {
+  margin: 0;
+  font-size: 0.85rem;
+  opacity: 0.6;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.x01-board {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Repère ▶ | nom (et « pas encore ouvert ») | score restant | moyenne. */
+.x01-player {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.1rem minmax(0, 1fr) auto 5rem;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 2px 8px;
+  border: 1px solid #4a4d55;
+  border-radius: 8px;
+  background: #34363d;
+}
+
+.x01-player.active {
+  border-color: var(--mark);
+  background: #4a2f35;
+}
+
+.x01-marker {
+  color: var(--mark);
+}
+
+.x01-name-box {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Nom sur une seule ligne : police réduite par fitText (20 → 11 px), puis « … ». */
+.x01-name {
+  display: block;
+  overflow: hidden;
+  font-size: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x01-pending {
+  overflow: hidden;
+  font-size: 0.75rem;
+  opacity: 0.6;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Score restant lisible à 1-2 m de la cible. */
+.x01-remaining {
+  font-size: 2.5rem;
+  font-weight: bold;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.x01-average-box {
+  font-size: 0.85rem;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.x01-average-label {
+  opacity: 0.6;
+}
+
+/* « Bust ! » par-dessus la ligne du joueur, sans la décaler. */
+.x01-bust {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  padding: 2px 12px;
+  border-radius: 8px;
+  background: var(--mark);
+  font-size: 1.5rem;
+  font-weight: bold;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.x01-bust[hidden] {
+  display: none;
+}
+
+.x01-player.flash-a {
+  animation: flash-a 250ms ease-out;
+}
+
+.x01-player.flash-b {
+  animation: flash-b 250ms ease-out;
+}
+
+.volley-pad {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.volley-line {
+  margin: 0;
+  font-size: 1.1rem;
+  text-align: center;
+}
+
+.volley-display {
+  display: inline-block;
+  min-width: 4ch;
+  font-size: 1.5rem;
+  font-weight: bold;
+  font-variant-numeric: tabular-nums;
+}
+
+.volley-hint {
+  margin: 0;
+  font-size: 0.85rem;
+  opacity: 0.6;
+  text-align: center;
+}
+
+.volley-keys {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.volley-keys .button {
+  min-height: 48px;
+  font-size: 1.25rem;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.volley-submit {
+  background: var(--mark);
+  border-color: var(--mark);
+  font-weight: bold;
+}
+
 /* « Corriger », « Rétablir », « Quitter » sur une ligne, même à 360 px de large. */
 .game-actions {
   display: flex;

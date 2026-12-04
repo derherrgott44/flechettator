@@ -311,7 +311,7 @@ export function render(root: HTMLElement): void {
  * l'abandon ? ») puis efface la sauvegarde : l'accueil ne propose plus de
  * reprise. Chaque ouverture repart d'un abandon non armé.
  */
-function confirmQuit(): void {
+export function confirmQuit(): void {
   /** Instant où l'abandon a été armé (0 = non armé). */
   let abandonArmedAt = 0;
   const close = openDialog({
@@ -359,7 +359,7 @@ function setText(el: HTMLElement, text: string): void {
  * animations identiques : changer le nom de l'animation la redémarre sans
  * forcer de recalcul de mise en page.
  */
-function flash(cell: HTMLElement): void {
+export function flash(cell: HTMLElement): void {
   const next = cell.classList.contains('flash-a') ? 'flash-b' : 'flash-a';
   cell.classList.remove('flash-a', 'flash-b');
   cell.classList.add(next);
