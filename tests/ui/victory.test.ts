@@ -2,10 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type GameNumbers, classicNumbers, isValidTargets } from '../../src/cricket/numbers';
 import type { Mark, Target } from '../../src/cricket/types';
 import { releaseScreen } from '../../src/platform';
-import { loadGame, saveGame, saveNumbersSettings, saveRandomOrder, saveVariant } from '../../src/storage';
+import { loadGame, saveGame, saveNumbersSettings, saveRandomOrder, saveVariant, saveX01Game } from '../../src/storage';
 import { onVictory } from '../../src/ui/game';
 import { currentScreen, navigate } from '../../src/ui/router';
-import { nextNumbers, showVictory } from '../../src/ui/victory';
+import { nextNumbers, showVictory, showX01Victory } from '../../src/ui/victory';
+import { onX01Victory } from '../../src/ui/x01-game';
+import type { X01Settings } from '../../src/x01/types';
 
 let app: HTMLElement;
 
@@ -346,5 +348,82 @@ describe('nextNumbers', () => {
     expect(isValidTargets(next.targets)).toBe(true);
     expect(next.targets).not.toContain(25);
     expect(nextNumbers({ ...drawn, includeBull: true }).targets.at(-1)).toBe(25);
+  });
+});
+
+describe('victoire 301 / 501', () => {
+  const SETTINGS: X01Settings = { start: 60, doubleIn: false, doubleOut: false, input: 'volley' };
+
+  beforeEach(() => {
+    fakeCanvas();
+    onX01Victory(showX01Victory);
+  });
+  afterEach(() => {
+    onX01Victory(null);
+    vi.restoreAllMocks();
+  });
+
+  /** Ouvre une partie Léa / Tom à 60 en sortie simple, que Léa gagne d'une volée de 60. */
+  function winX01(): void {
+    saveX01Game({ players: ['Léa', 'Tom'], settings: SETTINGS, log: [] });
+    navigate('game');
+    click('button.key[data-key="6"]');
+    click('button.key[data-key="0"]');
+    click('button.volley-submit');
+  }
+
+  function savedX01() {
+    const saved = loadGame();
+    if (saved.status !== 'ok' || saved.game.game !== 'x01') throw new Error('aucune partie X01 sauvegardée');
+    return saved.game;
+  }
+
+  it('affiche le gagnant, les scores restants et les moyennes', () => {
+    winX01();
+    const overlay = app.querySelector('#victory');
+    expect(overlay).not.toBeNull();
+    expect(overlay!.querySelector('.winner-name')?.textContent).toBe('Léa');
+    expect(overlay!.querySelector('h3')?.textContent).toBe('Scores restants');
+    const lines = [...overlay!.querySelectorAll('li.final-score')].map((li) =>
+      [...li.children].map((el) => el.textContent).join(' '),
+    );
+    expect(lines).toEqual(['Léa 0 60,0', 'Tom 60 –']);
+    expect(overlay!.querySelector('li.final-score.winner')?.firstElementChild?.textContent).toBe('Léa');
+  });
+
+  it('Corriger retire la volée gagnante sans reposer de question', () => {
+    winX01();
+    click('#victory-undo');
+    expect(app.querySelector('#victory')).toBeNull();
+    expect(document.querySelector('.dialog')).toBeNull();
+    expect(savedX01().log).toEqual([]);
+    expect(app.querySelector('li.x01-player.active')?.getAttribute('data-player')).toBe('0');
+  });
+
+  it('Rejouer garde les réglages et les joueurs', () => {
+    winX01();
+    click('#replay');
+    expect(currentScreen()).toBe('game');
+    expect(app.querySelector('#victory')).toBeNull();
+    expect(savedX01()).toEqual({ v: 4, game: 'x01', players: ['Léa', 'Tom'], settings: SETTINGS, log: [] });
+  });
+
+  it('Rejouer avec ordre aléatoire tire un nouvel ordre', async () => {
+    vi.useFakeTimers();
+    try {
+      saveRandomOrder(true);
+      winX01();
+      // random() = 0 : Fisher-Yates sur 2 joueurs → [1, 0] → Tom, Léa.
+      vi.spyOn(Math, 'random').mockReturnValue(0);
+      click('#replay');
+      expect(app.querySelector('#victory h2')?.textContent).toBe('Tirage au sort…');
+      await vi.runAllTimersAsync();
+      expect(currentScreen()).toBe('game');
+      expect(app.querySelector('#victory')).toBeNull();
+      expect(savedX01()).toEqual({ v: 4, game: 'x01', players: ['Tom', 'Léa'], settings: SETTINGS, log: [] });
+    } finally {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    }
   });
 });

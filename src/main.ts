@@ -1,8 +1,10 @@
 import { initialScreen, initPwa } from './pwa';
 import { onVictory } from './ui/game';
 import { navigate } from './ui/router';
-import { showVictory } from './ui/victory';
+import { showVictory, showX01Victory } from './ui/victory';
+import { onX01Victory } from './ui/x01-game';
 
 onVictory(showVictory);
+onX01Victory(showX01Victory);
 initPwa();
 navigate(initialScreen());

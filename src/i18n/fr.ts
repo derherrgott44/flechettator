@@ -72,6 +72,7 @@ export const fr = {
   abandonConfirm: 'Confirmer l’abandon ?',
   victory: 'Victoire !',
   finalScores: 'Scores finaux',
+  finalScoresX01: 'Scores restants',
   replay: 'Rejouer',
   installApp: 'Installer l’application',
   updateAvailable: 'Nouvelle version disponible',

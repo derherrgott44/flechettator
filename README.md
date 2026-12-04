@@ -2,7 +2,7 @@
 
 Application web de fléchettes installable (PWA), jouable hors ligne.
 
-Premier mode de jeu ciblé : **Cricket**.
+Jeux : **Cricket** (Standard, Cut Throat) et **301 / 501**.
 
 ## Application
 

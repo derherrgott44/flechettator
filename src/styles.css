@@ -865,6 +865,19 @@ input {
   font-size: 1.15rem;
 }
 
+/* Nom à gauche, valeurs alignées en colonnes à droite (score ; en 301 / 501, score restant et moyenne). */
+.final-score > span:first-child {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.final-score > span + span {
+  min-width: 4.5ch;
+  text-align: right;
+}
+
 .final-score.winner {
   font-weight: bold;
 }

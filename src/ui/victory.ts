@@ -1,17 +1,37 @@
 import { drawTargets, type GameNumbers } from '../cricket/numbers';
-import type { GameState, Variant } from '../cricket/types';
+import type { GameState } from '../cricket/types';
 import { fr } from '../i18n/fr';
 import { keepScreenOn, releaseScreen } from '../platform';
-import { clearGame, loadRandomOrder, saveGame } from '../storage';
+import { clearGame, loadRandomOrder, saveGame, saveX01Game } from '../storage';
+import type { X01State } from '../x01/types';
 import { launchConfetti } from './confetti';
 import { animateDraw, drawList, drawOrder, revealOrder } from './draw';
 import type { VictoryContext } from './game';
 import { icon } from './icons';
 import { navigate } from './router';
+import { formatAverage, type X01VictoryContext } from './x01-game';
+
+/** Ce que la fenêtre de victoire commune reçoit de chaque jeu. */
+interface VictoryPanel {
+  /** Écran de partie, sur lequel la victoire s'affiche en surimpression. */
+  screen: HTMLElement;
+  /** Noms des joueurs, dans l'ordre de jeu. */
+  players: string[];
+  /** Indice du gagnant dans `players`. */
+  winner: number;
+  /** Titre de la liste des joueurs (« Scores finaux », « Scores restants »). */
+  listTitle: string;
+  /** Valeurs affichées après le nom de chaque joueur (une liste par joueur, dans l'ordre de `players`). */
+  values: string[][];
+  /** Retire la saisie gagnante (« Corriger »). */
+  undo: () => void;
+  /** Sauvegarde la partie relancée par « Rejouer », les joueurs dans l'ordre `players`. */
+  saveReplay: (players: string[]) => void;
+}
 
 /**
- * Écran de victoire, en surimpression de l'écran de partie : nom du gagnant,
- * scores finaux et trois choix.
+ * Écran de victoire du Cricket, en surimpression de l'écran de partie : nom du
+ * gagnant, scores finaux et trois choix.
  *
  * - « Corriger » retire la marque gagnante et referme l'écran : la partie
  *   reprend (l'écran de partie ne prévient pas de nouveau après une correction)
@@ -41,7 +61,66 @@ export function showVictory(
   { screen, players, numbers, variant, undo }: VictoryContext,
   live = false,
 ): void {
-  if (state.winner === null || screen.querySelector('#victory')) return;
+  if (state.winner === null) return;
+  showPanel(
+    {
+      screen,
+      players,
+      winner: state.winner,
+      listTitle: fr.finalScores,
+      values: state.players.map((p) => [String(p.score)]),
+      undo,
+      saveReplay: (next) => saveGame({ players: next, log: [], numbers: nextNumbers(numbers), variant }),
+    },
+    live,
+  );
+}
+
+/**
+ * Écran de victoire d'une partie X01 (301, 501…) : même fenêtre que celle du
+ * Cricket ({@link showVictory}), avec pour chaque joueur son score restant et
+ * sa moyenne par volée ({@link formatAverage}).
+ *
+ * - « Corriger » retire la saisie gagnante (volée ou fléchette) sans reposer
+ *   « Fini sur un double ? » ; elle peut être rétablie depuis l'écran de
+ *   partie (« Rétablir » rouvre alors cet écran).
+ * - « Rejouer » relance avec les mêmes joueurs et les mêmes réglages (départ,
+ *   entrée et sortie double, saisie), dans le même ordre ou, avec « Ordre
+ *   aléatoire », dans un ordre tiré au sort comme au Cricket.
+ * - « Nouvelle partie », verrou d'écran, sauvegarde et confettis : comme au
+ *   Cricket.
+ */
+export function showX01Victory(
+  state: X01State,
+  { screen, players, settings, undo }: X01VictoryContext,
+  live = false,
+): void {
+  if (state.winner === null) return;
+  showPanel(
+    {
+      screen,
+      players,
+      winner: state.winner,
+      listTitle: fr.finalScoresX01,
+      values: state.players.map((p) => [String(p.remaining), formatAverage(p)]),
+      undo,
+      saveReplay: (next) => saveX01Game({ players: next, settings, log: [] }),
+    },
+    live,
+  );
+}
+
+/**
+ * Affiche la fenêtre de victoire commune aux jeux (titre, gagnant, liste des
+ * joueurs, Corriger / Rejouer / Nouvelle partie, confettis si `live`) et
+ * relâche le verrou d'écran. Sans effet si une fenêtre de victoire est déjà
+ * affichée sur l'écran.
+ */
+function showPanel(
+  { screen, players, winner, listTitle, values, undo, saveReplay }: VictoryPanel,
+  live: boolean,
+): void {
+  if (screen.querySelector('#victory')) return;
   releaseScreen();
 
   const overlay = document.createElement('div');
@@ -57,22 +136,25 @@ export function showVictory(
   const title = document.createElement('h2');
   title.id = 'victory-title';
   title.textContent = fr.victory;
-  const winner = document.createElement('p');
-  winner.className = 'winner-name';
-  winner.textContent = players[state.winner];
+  const winnerName = document.createElement('p');
+  winnerName.className = 'winner-name';
+  winnerName.textContent = players[winner];
 
   const scoresTitle = document.createElement('h3');
-  scoresTitle.textContent = fr.finalScores;
+  scoresTitle.textContent = listTitle;
   const scores = document.createElement('ul');
   scores.className = 'final-scores';
-  state.players.forEach((p, player) => {
+  players.forEach((playerName, player) => {
     const item = document.createElement('li');
-    item.className = player === state.winner ? 'final-score winner' : 'final-score';
+    item.className = player === winner ? 'final-score winner' : 'final-score';
     const name = document.createElement('span');
-    name.textContent = players[player];
-    const score = document.createElement('span');
-    score.textContent = String(p.score);
-    item.append(name, score);
+    name.textContent = playerName;
+    item.append(name);
+    for (const value of values[player]) {
+      const cell = document.createElement('span');
+      cell.textContent = value;
+      item.append(cell);
+    }
     scores.append(item);
   });
 
@@ -86,7 +168,7 @@ export function showVictory(
   correct.prepend(icon('undo'));
   actions.append(
     correct,
-    actionButton(fr.replay, 'replay', 'button replay', () => void replay(panel, players, numbers, variant)),
+    actionButton(fr.replay, 'replay', 'button replay', () => void replay(panel, players, saveReplay)),
     actionButton(fr.newGame, 'new-game', 'button', () => {
       releaseScreen();
       clearGame();
@@ -94,7 +176,7 @@ export function showVictory(
     }),
   );
 
-  panel.append(title, winner, scoresTitle, scores, actions);
+  panel.append(title, winnerName, scoresTitle, scores, actions);
   overlay.append(panel);
   screen.append(overlay);
   if (live) launchConfetti(overlay);
@@ -113,13 +195,13 @@ export function nextNumbers(numbers: GameNumbers, random: () => number = Math.ra
 /**
  * « Rejouer » : nouvelle partie avec les mêmes joueurs, dans le même ordre ou,
  * avec l'ordre aléatoire (et au moins 2 joueurs), dans un ordre tiré au sort
- * après l'animation. Rien n'est lancé si l'écran est quitté pendant le tirage.
+ * après l'animation ; elle est sauvegardée par `saveReplay` puis affichée.
+ * Rien n'est lancé si l'écran est quitté pendant le tirage.
  */
 async function replay(
   panel: HTMLElement,
   players: string[],
-  numbers: GameNumbers,
-  variant: Variant,
+  saveReplay: (players: string[]) => void,
 ): Promise<void> {
   let next = players;
   if (loadRandomOrder() && players.length > 1) {
@@ -134,7 +216,7 @@ async function replay(
     if (!(await revealOrder(panel.parentElement ?? panel, next))) return;
   }
   releaseScreen();
-  saveGame({ players: next, log: [], numbers: nextNumbers(numbers), variant });
+  saveReplay(next);
   navigate('game');
 }
 
