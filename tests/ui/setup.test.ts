@@ -1,11 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CLASSIC_TARGETS, classicNumbers, isValidTargets } from '../../src/cricket/numbers';
+import { fr } from '../../src/i18n/fr';
 import {
   loadGame,
+  loadGameKind,
   loadNumbersSettings,
   loadRandomOrder,
   loadRecentPlayers,
   loadVariant,
+  loadX01Preferences,
   saveGame,
   saveVariant,
 } from '../../src/storage';
@@ -652,6 +655,121 @@ describe('variante', () => {
     expect(variantForStart('cutthroat', 1)).toBe('standard');
     expect(variantForStart('cutthroat', 2)).toBe('cutthroat');
     expect(variantForStart('standard', 4)).toBe('standard');
+  });
+});
+
+describe('jeu', () => {
+  it('Cricket par défaut : sélecteur en premier, blocs Variante et Numéros affichés', () => {
+    navigate('setup');
+    const group = app.querySelector('fieldset.game-kind')!;
+    expect(group.querySelector('legend')?.textContent).toBe(fr.gameKind);
+    expect(app.querySelector('fieldset')).toBe(group);
+    expect(
+      [...app.querySelectorAll('.game-kind-option')].map((b) => b.textContent),
+    ).toEqual([fr.gameCricket, fr.gameX01]);
+    expect(pressed('[data-kind="cricket"]')).toBe(true);
+    expect(pressed('[data-kind="x01"]')).toBe(false);
+    expect(app.querySelector('fieldset.variant')).not.toBeNull();
+    expect(app.querySelector('fieldset.numbers')).not.toBeNull();
+    expect(app.querySelector('fieldset.x01-start')).toBeNull();
+  });
+
+  it('301 / 501 : réglages X01 à la place, choix mémorisé', () => {
+    navigate('setup');
+    button('[data-kind="x01"]').click();
+    expect(loadGameKind()).toBe('x01');
+    expect(pressed('[data-kind="x01"]')).toBe(true);
+    expect(app.querySelector('fieldset.variant')).toBeNull();
+    expect(app.querySelector('fieldset.numbers')).toBeNull();
+    expect(app.querySelector('fieldset.x01-start legend')?.textContent).toBe(fr.x01Start);
+    expect(
+      [...app.querySelectorAll('.x01-preset')].map((b) => b.textContent),
+    ).toEqual(['301', '501', '701', fr.x01Custom]);
+    expect(pressed('[data-preset="501"]')).toBe(true);
+    expect(app.querySelector('input.x01-custom')).toBeNull();
+    expect(app.querySelector<HTMLInputElement>('input.double-out')!.checked).toBe(true);
+    expect(app.querySelector<HTMLInputElement>('input.double-in')!.checked).toBe(false);
+    expect(app.querySelector('fieldset.x01-input legend')?.textContent).toBe(fr.x01Input);
+    expect(
+      [...app.querySelectorAll('.x01-input-option')].map((b) => b.textContent),
+    ).toEqual([fr.inputVolley, fr.inputDart]);
+    expect(pressed('[data-input="volley"]')).toBe(true);
+
+    navigate('home');
+    navigate('setup');
+    expect(pressed('[data-kind="x01"]')).toBe(true);
+  });
+
+  it('lance une partie X01 avec les réglages choisis', () => {
+    navigate('setup');
+    button('[data-kind="x01"]').click();
+    button('[data-preset="301"]').click();
+    const doubleIn = app.querySelector<HTMLInputElement>('input.double-in')!;
+    doubleIn.checked = true;
+    doubleIn.dispatchEvent(new Event('change', { bubbles: true }));
+    button('[data-input="dart"]').click();
+    expect(loadX01Preferences()).toEqual({
+      preset: 301,
+      custom: '',
+      doubleIn: true,
+      doubleOut: true,
+      input: 'dart',
+    });
+    ['Léa', 'Tom'].forEach((name, i) => type(nameInputs()[i], name));
+    button('.start-game').click();
+    const saved = loadGame();
+    expect(saved.status).toBe('ok');
+    expect(saved.status === 'ok' && saved.game).toMatchObject({
+      game: 'x01',
+      players: ['Léa', 'Tom'],
+      settings: { start: 301, doubleIn: true, doubleOut: true, input: 'dart' },
+      log: [],
+    });
+    expect(currentScreen()).toBe('game');
+    expect(loadRecentPlayers()).toEqual(['Léa', 'Tom']);
+  });
+
+  it('départ libre : Commencer désactivé hors 2..9999, aide affichée', () => {
+    navigate('setup');
+    button('[data-kind="x01"]').click();
+    type(nameInputs()[0], 'Léa');
+    button('[data-preset="custom"]').click();
+    const custom = () => app.querySelector<HTMLInputElement>('input.x01-custom')!;
+    expect(custom()).not.toBeNull();
+    expect(custom().getAttribute('inputmode')).toBe('numeric');
+    // Un nom manquant est signalé en priorité.
+    expect(button('.start-game').disabled).toBe(true);
+    expect(startHint().textContent).toBe(fr.nameRequired);
+    type(nameInputs()[1], 'Tom');
+    expect(button('.start-game').disabled).toBe(true);
+    expect(startHint().hidden).toBe(false);
+    expect(startHint().textContent).toBe(fr.startScoreRequired);
+
+    const field = custom();
+    type(field, '1');
+    expect(button('.start-game').disabled).toBe(true);
+    type(field, '10000');
+    expect(button('.start-game').disabled).toBe(true);
+    type(field, '1001');
+    // La saisie ne redessine pas l'écran : le champ reste le même élément.
+    expect(custom()).toBe(field);
+    expect(button('.start-game').disabled).toBe(false);
+    expect(startHint().hidden).toBe(true);
+    expect(loadX01Preferences().custom).toBe('1001');
+
+    button('.start-game').click();
+    const saved = loadGame();
+    expect(saved.status === 'ok' && saved.game.game === 'x01' && saved.game.settings.start).toBe(1001);
+  });
+
+  it('changer de jeu garde les noms saisis', () => {
+    navigate('setup');
+    type(nameInputs()[0], 'Léa');
+    button('[data-kind="x01"]').click();
+    expect(nameInputs()[0].value).toBe('Léa');
+    button('[data-kind="cricket"]').click();
+    expect(loadGameKind()).toBe('cricket');
+    expect(nameInputs()[0].value).toBe('Léa');
   });
 });
 

@@ -371,7 +371,8 @@ export function saveGameKind(kind: GameKind): void {
   writeItem(GAME_KIND_KEY, JSON.stringify(kind));
 }
 
-const X01_PRESETS: readonly X01Preferences['preset'][] = [301, 501, 701, 'custom'];
+/** Départs proposés à la préparation, dans l'ordre d'affichage. */
+export const X01_PRESETS: readonly X01Preferences['preset'][] = [301, 501, 701, 'custom'];
 
 function isX01Preset(value: unknown): value is X01Preferences['preset'] {
   return X01_PRESETS.includes(value as X01Preferences['preset']);

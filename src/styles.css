@@ -166,7 +166,8 @@ input {
   user-select: none;
 }
 
-.player-name {
+.player-name,
+.x01-custom {
   flex: 1;
   min-width: 0;
   min-height: 48px;
@@ -236,10 +237,14 @@ input {
 
 /*
  * Choix des numéros (évolution V1.4) : sélecteur à 3 choix, puis puces ou case
- * « Bull ». Le choix de la variante (évolution V1.5) reprend le même sélecteur.
+ * « Bull ». Le choix de la variante (évolution V1.5), puis le choix du jeu et
+ * les réglages 301 / 501 (évolution V1.6) reprennent le même sélecteur.
  */
 .numbers,
-.variant {
+.variant,
+.game-kind,
+.x01-start,
+.x01-input {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -249,25 +254,37 @@ input {
 }
 
 .numbers legend,
-.variant legend {
+.variant legend,
+.game-kind legend,
+.x01-start legend,
+.x01-input legend {
   margin-bottom: 8px;
   padding: 0;
 }
 
 .numbers-modes,
-.variant-options {
+.variant-options,
+.game-kind-options,
+.x01-presets,
+.x01-input-options {
   display: flex;
   gap: 8px;
 }
 
 .numbers-mode,
-.variant-option {
+.variant-option,
+.game-kind-option,
+.x01-preset,
+.x01-input-option {
   flex: 1;
   padding: 0 4px;
 }
 
 .numbers-mode[aria-pressed='true'],
 .variant-option[aria-pressed='true'],
+.game-kind-option[aria-pressed='true'],
+.x01-preset[aria-pressed='true'],
+.x01-input-option[aria-pressed='true'],
 .target-chip[aria-pressed='true'] {
   background: var(--mark);
   border-color: var(--mark);

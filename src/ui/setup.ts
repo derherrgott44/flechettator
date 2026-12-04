@@ -11,17 +11,27 @@ import { BULL, type Target, type Variant } from '../cricket/types';
 import { fr } from '../i18n/fr';
 import {
   forgetPlayer,
+  loadGameKind,
   loadNumbersSettings,
   loadRandomOrder,
   loadRecentPlayers,
   loadVariant,
+  loadX01Preferences,
   rememberPlayers,
   saveGame,
+  saveGameKind,
   saveNumbersSettings,
   saveRandomOrder,
   saveVariant,
+  saveX01Game,
+  saveX01Preferences,
+  startFromPreferences,
+  X01_PRESETS,
+  type GameKind,
   type NumbersSettings,
+  type X01Preferences,
 } from '../storage';
+import { X01_INPUTS, type X01Input, type X01Settings } from '../x01/types';
 import { boardPreview } from './board';
 import { openDialog } from './dialog';
 import { animateDraw, drawList, drawOrder, revealOrder } from './draw';
@@ -52,6 +62,32 @@ export function startGame(
   saveGame({ players: names, log: [], numbers, variant });
   navigate('game');
 }
+
+/**
+ * Lance une partie 301 / 501 (X01) avec les réglages `settings`, à partir des
+ * noms tels que saisis (nettoyés par {@link normalizeNames}) et les mémorise
+ * parmi les joueurs récents. Mêmes contrôles que {@link startGame} : ne fait
+ * rien si un nom est vide ou porté par deux joueurs.
+ */
+export function startX01Game(players: string[], settings: X01Settings): void {
+  const names = normalizeNames(players);
+  if (names.some((name) => name === '') || duplicateIndices(names).size > 0) return;
+  rememberPlayers(names);
+  saveX01Game({ players: names, settings, log: [] });
+  navigate('game');
+}
+
+/** Libellés du sélecteur « Jeu », dans l'ordre d'affichage. */
+const GAME_KIND_LABELS: Record<GameKind, string> = {
+  cricket: fr.gameCricket,
+  x01: fr.gameX01,
+};
+
+/** Libellés du sélecteur « Saisie ». */
+const X01_INPUT_LABELS: Record<X01Input, string> = {
+  volley: fr.inputVolley,
+  dart: fr.inputDart,
+};
 
 /** Libellés du sélecteur « Variante », dans l'ordre d'affichage. */
 const VARIANT_LABELS: Record<Variant, string> = {
@@ -93,22 +129,40 @@ export function numbersForStart(
 /**
  * Ce qui empêche de lancer la partie, à afficher sous « Commencer », par
  * priorité : un nom manquant (un nom fait d'espaces ne compte pas), un nom en
- * double, puis une sélection « Au choix » qui n'a pas 7 cases ; `null` si tout
+ * double, puis, selon le jeu, une sélection « Au choix » qui n'a pas 7 cases
+ * (Cricket) ou un départ libre vide ou hors de 2 à 9999 (X01) ; `null` si tout
  * est valide.
  */
-function startProblem(players: string[], numbers: NumbersSettings): string | null {
+function startProblem(
+  players: string[],
+  kind: GameKind,
+  numbers: NumbersSettings,
+  x01: X01Preferences,
+): string | null {
   if (players.some((name) => name.trim() === '')) return fr.nameRequired;
   if (duplicateIndices(players).size > 0) return fr.duplicateName;
+  if (kind === 'x01') return startFromPreferences(x01) === null ? fr.startScoreRequired : null;
   if (numbers.mode === 'custom' && numbers.custom.length !== TARGET_COUNT) return fr.numbersRequired;
   return null;
 }
 
 /**
- * Écran de préparation : nombre de joueurs (1 à 4), un champ par joueur,
- * puces des joueurs récents (appui long pour en supprimer un),
+ * Écran de préparation : choix du jeu (Cricket ou 301 / 501 ; évolution
+ * V1.6), nombre de joueurs (1 à 4), un champ par joueur, puces des joueurs
+ * récents (appui long pour en supprimer un),
  * réordonnancement (glisser-déposer, ↑/↓), case « Ordre aléatoire », choix
  * de la variante (Standard, Cut Throat ; évolution V1.5), choix des numéros
- * (Classique, Au choix, Aléatoire ; évolution V1.4) et lancement de la partie.
+ * (Classique, Au choix, Aléatoire ; évolution V1.4) ou, en 301 / 501, les
+ * réglages X01, et lancement de la partie.
+ *
+ * Le jeu est mémorisé à chaque changement ; les joueurs (nombre, noms, ordre,
+ * « Ordre aléatoire ») sont communs aux deux jeux et restent en place quand on
+ * en change. En Cricket s'affichent les blocs « Variante » et « Numéros » ; en
+ * 301 / 501, à leur place, « Départ » (301, 501, 701 ou Autre, avec alors un
+ * champ numérique), les cases « Entrée double » et « Sortie double » et
+ * « Saisie » (par volée ou par fléchette), tous mémorisés à chaque changement.
+ * Avec « Autre », « Commencer » reste désactivé tant que le départ n'est pas un
+ * entier de 2 à 9999 ; la frappe dans ce champ ne redessine pas l'écran.
  *
  * « Commencer » reste désactivé tant qu'un joueur n'a pas de nom ou que deux
  * joueurs ont le même nom (champs concernés signalés, puce d'un joueur récent
@@ -139,10 +193,13 @@ export function render(root: HTMLElement): void {
   let randomOrder = loadRandomOrder();
   let numbers = loadNumbersSettings();
   let variant = loadVariant();
+  let gameKind = loadGameKind();
+  let x01 = loadX01Preferences();
   /**
    * Éléments mis à jour à chaque saisie sans redessiner l'écran (le champ en
    * cours de saisie garderait sinon mal le focus) : « Commencer » et son aide,
-   * champs des noms, puces des joueurs récents.
+   * champs des noms, puces des joueurs récents. Sert aussi à la saisie du
+   * départ libre en 301 / 501.
    */
   let start: HTMLButtonElement | null = null;
   let startHint: HTMLElement | null = null;
@@ -151,7 +208,7 @@ export function render(root: HTMLElement): void {
 
   const updateValidity = (): void => {
     const players = names.slice(0, count);
-    const problem = startProblem(players, numbers);
+    const problem = startProblem(players, gameKind, numbers, x01);
     if (start) start.disabled = problem !== null;
     if (startHint) {
       startHint.hidden = problem === null;
@@ -175,7 +232,8 @@ export function render(root: HTMLElement): void {
   /**
    * « Commencer » : lance la partie dans l'ordre affiché, ou, avec la case
    * « Ordre aléatoire » (et au moins 2 joueurs), après le tirage animé. Si
-   * l'écran est quitté pendant le tirage, aucune partie n'est lancée.
+   * l'écran est quitté pendant le tirage, aucune partie n'est lancée. Le jeu
+   * lancé (Cricket ou 301 / 501) est celui choisi dans le sélecteur « Jeu ».
    */
   const begin = async (
     screen: HTMLElement,
@@ -183,9 +241,9 @@ export function render(root: HTMLElement): void {
     button: HTMLButtonElement,
   ): Promise<void> => {
     const players = names.slice(0, count);
-    if (startProblem(players, numbers) !== null) return;
+    if (startProblem(players, gameKind, numbers, x01) !== null) return;
     if (!randomOrder || count < 2) {
-      startGame(players, numbersForStart(numbers), variantForStart(variant, count));
+      launch(players);
       return;
     }
     const order = drawOrder(count);
@@ -199,7 +257,23 @@ export function render(root: HTMLElement): void {
     const drawn = order.map((i) => players[i]);
     // Le panneau va dans `root`, hors de l'écran inerte, pour rester touchable.
     if (!(await revealOrder(root, normalizeNames(drawn)))) return;
-    startGame(drawn, numbersForStart(numbers), variantForStart(variant, count));
+    launch(drawn);
+  };
+
+  /**
+   * Lance la partie du jeu choisi avec `players` dans cet ordre. À n'appeler
+   * qu'une fois les réglages validés ({@link startProblem}) : le départ X01
+   * est alors forcément défini.
+   */
+  const launch = (players: string[]): void => {
+    if (gameKind === 'x01') {
+      const { doubleIn, doubleOut, input } = x01;
+      const start = startFromPreferences(x01);
+      if (start === null) return;
+      startX01Game(players, { start, doubleIn, doubleOut, input });
+      return;
+    }
+    startGame(players, numbersForStart(numbers), variantForStart(variant, count));
   };
 
   /**
@@ -232,6 +306,119 @@ export function render(root: HTMLElement): void {
     numbers = next;
     saveNumbersSettings(numbers);
     draw();
+  };
+
+  /**
+   * Bloc « Jeu » : sélecteur Cricket / 301 / 501, mémorisé à chaque
+   * changement. Les joueurs saisis ne bougent pas.
+   */
+  const gameKindBlock = (): HTMLFieldSetElement => {
+    const group = document.createElement('fieldset');
+    group.className = 'game-kind';
+    const legend = document.createElement('legend');
+    legend.textContent = fr.gameKind;
+    const options = document.createElement('div');
+    options.className = 'game-kind-options';
+    for (const kind of Object.keys(GAME_KIND_LABELS) as GameKind[]) {
+      const el = button(GAME_KIND_LABELS[kind], 'button game-kind-option');
+      el.dataset.kind = kind;
+      el.setAttribute('aria-pressed', String(kind === gameKind));
+      el.addEventListener('click', () => {
+        gameKind = kind;
+        saveGameKind(gameKind);
+        draw();
+      });
+      options.append(el);
+    }
+    group.append(legend, options);
+    return group;
+  };
+
+  /** Mémorise les réglages X01 modifiés puis redessine l'écran. */
+  const changeX01 = (next: X01Preferences): void => {
+    x01 = next;
+    saveX01Preferences(x01);
+    draw();
+  };
+
+  /** Case à cocher d'un réglage X01 (entrée ou sortie double). */
+  const x01Checkbox = (
+    className: string,
+    label: string,
+    checked: boolean,
+    onChange: (checked: boolean) => void,
+  ): HTMLLabelElement => {
+    const el = document.createElement('label');
+    el.className = 'checkbox';
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.className = className;
+    box.checked = checked;
+    box.addEventListener('change', () => onChange(box.checked));
+    el.append(box, label);
+    return el;
+  };
+
+  /**
+   * Réglages 301 / 501, à la place des blocs « Variante » et « Numéros » :
+   * « Départ » (301 / 501 / 701 / Autre, avec le champ du départ libre en
+   * « Autre »), cases « Entrée double » et « Sortie double », puis « Saisie »
+   * (par volée / par fléchette). Chaque changement est mémorisé.
+   */
+  const x01Block = (): HTMLElement[] => {
+    const startGroup = document.createElement('fieldset');
+    startGroup.className = 'x01-start';
+    const startLegend = document.createElement('legend');
+    startLegend.textContent = fr.x01Start;
+    const presets = document.createElement('div');
+    presets.className = 'x01-presets';
+    for (const preset of X01_PRESETS) {
+      const el = button(preset === 'custom' ? fr.x01Custom : String(preset), 'button x01-preset');
+      el.dataset.preset = String(preset);
+      el.setAttribute('aria-pressed', String(preset === x01.preset));
+      el.addEventListener('click', () => changeX01({ ...x01, preset }));
+      presets.append(el);
+    }
+    startGroup.append(startLegend, presets);
+    if (x01.preset === 'custom') {
+      const custom = document.createElement('input');
+      custom.className = 'x01-custom';
+      custom.type = 'text';
+      custom.inputMode = 'numeric';
+      custom.value = x01.custom;
+      custom.setAttribute('aria-label', fr.x01Start);
+      // Pas de redessin pendant la frappe, pour garder le focus (comme les noms).
+      custom.addEventListener('input', () => {
+        x01 = { ...x01, custom: custom.value };
+        saveX01Preferences(x01);
+        updateValidity();
+      });
+      startGroup.append(custom);
+    }
+
+    const doubleIn = x01Checkbox('double-in', fr.doubleIn, x01.doubleIn, (checked) =>
+      changeX01({ ...x01, doubleIn: checked }),
+    );
+    const doubleOut = x01Checkbox('double-out', fr.doubleOut, x01.doubleOut, (checked) =>
+      changeX01({ ...x01, doubleOut: checked }),
+    );
+
+    const inputGroup = document.createElement('fieldset');
+    inputGroup.className = 'x01-input';
+    const inputLegend = document.createElement('legend');
+    inputLegend.textContent = fr.x01Input;
+    const inputOptions = document.createElement('div');
+    inputOptions.className = 'x01-input-options';
+    for (const input of X01_INPUTS) {
+      const el = button(X01_INPUT_LABELS[input], 'button x01-input-option');
+      el.dataset.input = input;
+      el.setAttribute('aria-pressed', String(input === x01.input));
+      el.addEventListener('click', () => changeX01({ ...x01, input }));
+      inputOptions.append(el);
+    }
+    inputGroup.append(inputLegend, inputOptions);
+
+    return [startGroup, doubleIn, doubleOut, inputGroup];
   };
 
   /**
@@ -334,7 +521,7 @@ export function render(root: HTMLElement): void {
     const title = document.createElement('h1');
     title.textContent = fr.setupTitle;
     header.append(back, title);
-    screen.append(header);
+    screen.append(header, gameKindBlock());
 
     const countGroup = document.createElement('fieldset');
     countGroup.className = 'player-count';
@@ -399,7 +586,8 @@ export function render(root: HTMLElement): void {
       screen.append(title, chips, hint);
     }
 
-    screen.append(variantBlock(), numbersBlock());
+    if (gameKind === 'x01') screen.append(...x01Block());
+    else screen.append(variantBlock(), numbersBlock());
 
     const startButton = button(fr.start, 'button start-game');
     startButton.addEventListener('click', () => void begin(screen, list, startButton));
