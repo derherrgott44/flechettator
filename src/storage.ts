@@ -10,32 +10,67 @@ import {
   type NumbersMode,
 } from './cricket/numbers';
 import { VARIANTS, type Mark, type Target, type Variant } from './cricket/types';
+import { MAX_START, MIN_START } from './x01/engine';
+import { X01_INPUTS, type X01Entry, type X01Input, type X01Settings } from './x01/types';
 
 /**
  * Version du format de sauvegarde ; à incrémenter à chaque changement incompatible.
  * v2 (évolution V1.4) : ajout des numéros de la partie (`numbers`).
  * v3 (évolution V1.5) : ajout de la variante de la partie (`variant`).
+ * v4 (évolution 301 / 501) : ajout du jeu de la partie (`game`), Cricket ou X01.
  */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 const GAME_KEY = 'flechettator.game';
 const RECENT_PLAYERS_KEY = 'flechettator.recentPlayers';
 const RANDOM_ORDER_KEY = 'flechettator.randomOrder';
 const NUMBERS_KEY = 'flechettator.numbers';
 const VARIANT_KEY = 'flechettator.variant';
+const GAME_KIND_KEY = 'flechettator.gameKind';
+const X01_KEY = 'flechettator.x01';
 const MAX_RECENT_PLAYERS = 10;
 const MAX_PLAYERS = 4;
 
+/** Jeu d'une partie : Cricket ou X01 (301, 501, 701 ou départ libre). */
+export type GameKind = 'cricket' | 'x01';
+
 /**
- * Partie en cours telle que stockée : noms des joueurs, journal des marques,
+ * Partie de Cricket telle que stockée : noms des joueurs, journal des marques,
  * numéros joués et variante (Standard ou Cut Throat).
  */
-export interface SavedGame {
+export interface SavedCricket {
   v: number;
+  game: 'cricket';
   players: string[];
   log: Mark[];
   numbers: GameNumbers;
   variant: Variant;
+}
+
+/** Partie X01 telle que stockée : noms des joueurs, réglages et journal de la partie. */
+export interface SavedX01 {
+  v: number;
+  game: 'x01';
+  players: string[];
+  settings: X01Settings;
+  log: X01Entry[];
+}
+
+/** Partie en cours telle que stockée ; `game` indique le jeu. */
+export type SavedGame = SavedCricket | SavedX01;
+
+/**
+ * Réglages X01 de la préparation, mémorisés sur l'appareil : départ proposé
+ * (301, 501, 701 ou libre), saisie brute du départ libre (gardée telle quelle,
+ * même invalide, pour être réaffichée), entrée et sortie doubles, mode de
+ * saisie.
+ */
+export interface X01Preferences {
+  preset: 301 | 501 | 701 | 'custom';
+  custom: string;
+  doubleIn: boolean;
+  doubleOut: boolean;
+  input: X01Input;
 }
 
 /**
@@ -116,6 +151,30 @@ function isVariant(value: unknown): value is Variant {
   return VARIANTS.includes(value as Variant);
 }
 
+function isX01Input(value: unknown): value is X01Input {
+  return X01_INPUTS.includes(value as X01Input);
+}
+
+/** Score de départ X01 valide : entier de `MIN_START` à `MAX_START`. */
+function isStart(value: unknown): value is number {
+  return Number.isInteger(value) && (value as number) >= MIN_START && (value as number) <= MAX_START;
+}
+
+/** Réglages d'une partie X01 relus du stockage, ou `null` s'ils sont invalides. */
+function readX01Settings(value: unknown): X01Settings | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const { start, doubleIn, doubleOut, input } = value as Record<string, unknown>;
+  if (!isStart(start) || typeof doubleIn !== 'boolean' || typeof doubleOut !== 'boolean' || !isX01Input(input)) {
+    return null;
+  }
+  return { start, doubleIn, doubleOut, input };
+}
+
+/** Garde les entrées du journal qui sont des objets (`null`, nombres… écartés). */
+function objectEntries<T>(log: unknown[]): T[] {
+  return log.filter((entry): entry is T => typeof entry === 'object' && entry !== null);
+}
+
 /** Numéros d'une partie relus du stockage, ou `null` s'ils sont invalides. */
 function readGameNumbers(value: unknown): GameNumbers | null {
   if (typeof value !== 'object' || value === null) return null;
@@ -127,16 +186,29 @@ function readGameNumbers(value: unknown): GameNumbers | null {
 }
 
 /**
- * Enregistre la partie en cours en y ajoutant la version du schéma.
- * `variant` absent → Standard.
+ * Enregistre la partie de Cricket en cours en y ajoutant la version du schéma
+ * et le jeu. `variant` absent → Standard.
  */
-export function saveGame(game: Omit<SavedGame, 'v' | 'variant'> & { variant?: Variant }): void {
-  const saved: SavedGame = {
+export function saveGame(game: Omit<SavedCricket, 'v' | 'game' | 'variant'> & { variant?: Variant }): void {
+  const saved: SavedCricket = {
     v: SCHEMA_VERSION,
+    game: 'cricket',
     players: game.players,
     log: game.log,
     numbers: game.numbers,
     variant: game.variant ?? 'standard',
+  };
+  writeItem(GAME_KEY, JSON.stringify(saved));
+}
+
+/** Enregistre la partie X01 en cours en y ajoutant la version du schéma et le jeu. */
+export function saveX01Game(game: Omit<SavedX01, 'v' | 'game'>): void {
+  const saved: SavedX01 = {
+    v: SCHEMA_VERSION,
+    game: 'x01',
+    players: game.players,
+    settings: game.settings,
+    log: game.log,
   };
   writeItem(GAME_KEY, JSON.stringify(saved));
 }
@@ -146,39 +218,57 @@ export function saveGame(game: Omit<SavedGame, 'v' | 'variant'> & { variant?: Va
  *
  * - rien de stocké, JSON illisible ou structure invalide (`players` qui n'est pas
  *   un tableau de 1 à 4 chaînes, `log` qui n'est pas un tableau) → `none` ;
+ * - versions 1 à 3 (avant l'évolution 301 / 501, sans jeu) → partie de
+ *   Cricket, renvoyée au format courant ;
  * - version 1 (avant l'évolution V1.4, sans numéros) → partie Classique en
  *   Standard, renvoyée au format courant, pour ne pas perdre une partie en
  *   cours à la mise à jour ;
  * - version 2 (avant l'évolution V1.5, sans variante) → partie Standard,
  *   renvoyée au format courant ;
- * - version 2 ou 3 dont les numéros sont invalides, ou version 3 dont la
- *   variante est inconnue → `none` (sauvegarde conservée) ;
+ * - Cricket en version 2 à 4 dont les numéros sont invalides, ou en version 3
+ *   ou 4 dont la variante est inconnue → `none` (sauvegarde conservée) ;
  * - partie à 1 joueur → toujours Standard, même si `cutthroat` est stocké
  *   (le Cut Throat n'a pas de sens sans adversaire) ;
+ * - version 4 en X01 dont les réglages sont invalides (départ qui n'est pas un
+ *   entier de 2 à 9999, entrée ou sortie double non booléenne, mode de saisie
+ *   inconnu), ou version 4 d'un jeu inconnu → `none` (sauvegarde conservée) ;
  * - autre version → `incompatible`, et la sauvegarde est effacée (l'appel
  *   suivant renvoie donc `none`).
  *
  * Les entrées du journal qui ne sont pas des objets (`null`, nombres…) sont
- * écartées ; le contenu des autres n'est pas validé : le moteur ignore déjà les
- * marques invalides en le rejouant.
+ * écartées ; le contenu des autres n'est pas validé : le moteur (Cricket ou
+ * X01) ignore déjà les entrées invalides en le rejouant.
  */
 export function loadGame(): LoadResult {
   const data = readJson(GAME_KEY);
   if (typeof data !== 'object' || data === null || Array.isArray(data)) return { status: 'none' };
-  const { v, players, log } = data as Record<string, unknown>;
-  if (v !== 1 && v !== 2 && v !== SCHEMA_VERSION) {
+  const record = data as Record<string, unknown>;
+  const { v, players, log } = record;
+  if (v !== 1 && v !== 2 && v !== 3 && v !== SCHEMA_VERSION) {
     clearGame();
     return { status: 'incompatible' };
   }
   if (!isStringArray(players) || !Array.isArray(log)) return { status: 'none' };
   if (players.length < 1 || players.length > MAX_PLAYERS) return { status: 'none' };
-  const numbers = v === 1 ? classicNumbers() : readGameNumbers((data as Record<string, unknown>).numbers);
+  const game = v === SCHEMA_VERSION ? record.game : 'cricket';
+  if (game === 'x01') {
+    const settings = readX01Settings(record.settings);
+    if (!settings) return { status: 'none' };
+    return {
+      status: 'ok',
+      game: { v: SCHEMA_VERSION, game: 'x01', players, settings, log: objectEntries<X01Entry>(log) },
+    };
+  }
+  if (game !== 'cricket') return { status: 'none' };
+  const numbers = v === 1 ? classicNumbers() : readGameNumbers(record.numbers);
   if (!numbers) return { status: 'none' };
-  const stored = v === SCHEMA_VERSION ? (data as Record<string, unknown>).variant : 'standard';
+  const stored = v === 1 || v === 2 ? 'standard' : record.variant;
   if (!isVariant(stored)) return { status: 'none' };
   const variant: Variant = players.length === 1 ? 'standard' : stored;
-  const marks = log.filter((entry): entry is Mark => typeof entry === 'object' && entry !== null);
-  return { status: 'ok', game: { v: SCHEMA_VERSION, players, log: marks, numbers, variant } };
+  return {
+    status: 'ok',
+    game: { v: SCHEMA_VERSION, game: 'cricket', players, log: objectEntries<Mark>(log), numbers, variant },
+  };
 }
 
 export function clearGame(): void {
@@ -269,4 +359,57 @@ export function loadVariant(): Variant {
 /** Mémorise le réglage « Variante » de la préparation (à chaque changement). */
 export function saveVariant(variant: Variant): void {
   writeItem(VARIANT_KEY, JSON.stringify(variant));
+}
+
+/** Jeu choisi à la préparation ; absent ou invalide → Cricket. */
+export function loadGameKind(): GameKind {
+  return readJson(GAME_KIND_KEY) === 'x01' ? 'x01' : 'cricket';
+}
+
+/** Mémorise le jeu choisi à la préparation (à chaque changement). */
+export function saveGameKind(kind: GameKind): void {
+  writeItem(GAME_KIND_KEY, JSON.stringify(kind));
+}
+
+const X01_PRESETS: readonly X01Preferences['preset'][] = [301, 501, 701, 'custom'];
+
+function isX01Preset(value: unknown): value is X01Preferences['preset'] {
+  return X01_PRESETS.includes(value as X01Preferences['preset']);
+}
+
+/**
+ * Réglages X01 de la préparation. Absents ou illisibles → 501, départ libre
+ * vide, entrée simple, sortie double, saisie par volée. Valeurs corrompues
+ * nettoyées champ par champ : départ proposé inconnu → 501 ; départ libre qui
+ * n'est pas une chaîne → vide ; entrée ou sortie double non booléenne → valeur
+ * par défaut ; mode de saisie inconnu → par volée.
+ */
+export function loadX01Preferences(): X01Preferences {
+  const data = readJson(X01_KEY);
+  const { preset, custom, doubleIn, doubleOut, input } =
+    typeof data === 'object' && data !== null ? (data as Record<string, unknown>) : {};
+  return {
+    preset: isX01Preset(preset) ? preset : 501,
+    custom: typeof custom === 'string' ? custom : '',
+    doubleIn: typeof doubleIn === 'boolean' ? doubleIn : false,
+    doubleOut: typeof doubleOut === 'boolean' ? doubleOut : true,
+    input: isX01Input(input) ? input : 'volley',
+  };
+}
+
+/** Mémorise les réglages X01 de la préparation (à chaque changement). */
+export function saveX01Preferences(preferences: X01Preferences): void {
+  writeItem(X01_KEY, JSON.stringify(preferences));
+}
+
+/**
+ * Score de départ choisi : le départ proposé, ou le départ libre s'il ne
+ * contient que des chiffres et vaut un entier de 2 à 9999. Sinon `null`
+ * (départ libre vide, décimal, hors bornes…) : la partie ne peut pas commencer.
+ */
+export function startFromPreferences(preferences: X01Preferences): number | null {
+  if (preferences.preset !== 'custom') return preferences.preset;
+  if (!/^[0-9]+$/.test(preferences.custom)) return null;
+  const start = Number(preferences.custom);
+  return isStart(start) ? start : null;
 }

@@ -72,8 +72,8 @@ export function onVictory(cb: VictoryCallback | null): void {
  *
  * L'état est toujours recalculé depuis le journal sauvegardé. La grille est
  * construite une seule fois puis mise à jour sur place à chaque marque pour
- * que la marque s'affiche sans délai. Sans partie sauvegardée valide, retour
- * à l'accueil.
+ * que la marque s'affiche sans délai. Sans partie de Cricket sauvegardée valide,
+ * retour à l'accueil.
  *
  * Les marques corrigées sont empilées pour « Rétablir » (évolution V1.2). Cette
  * pile vit seulement le temps de l'écran : elle n'est pas sauvegardée, donc
@@ -86,7 +86,7 @@ export function onVictory(cb: VictoryCallback | null): void {
  */
 export function render(root: HTMLElement): void {
   const saved = loadGame();
-  if (saved.status !== 'ok') {
+  if (saved.status !== 'ok' || saved.game.game !== 'cricket') {
     navigate('home');
     return;
   }

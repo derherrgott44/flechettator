@@ -1,8 +1,17 @@
+import { loadGame } from '../storage';
 import { render as renderGame } from './game';
 import { render as renderHome } from './home';
 import { render as renderSetup } from './setup';
+import { render as renderX01 } from './x01-game';
 
 export type Screen = 'home' | 'setup' | 'game';
+
+/** Ouvre l'écran X01 si la partie sauvegardée est une partie X01, sinon l'écran Cricket. */
+function renderAnyGame(root: HTMLElement): void {
+  const saved = loadGame();
+  if (saved.status === 'ok' && saved.game.game === 'x01') renderX01(root);
+  else renderGame(root);
+}
 
 /**
  * Rendu de chaque écran. Les appels passent par des fonctions fléchées pour
@@ -11,7 +20,7 @@ export type Screen = 'home' | 'setup' | 'game';
 const screens: Record<Screen, (root: HTMLElement) => void> = {
   home: (root) => renderHome(root),
   setup: (root) => renderSetup(root),
-  game: (root) => renderGame(root),
+  game: (root) => renderAnyGame(root),
 };
 
 let current: Screen = 'home';

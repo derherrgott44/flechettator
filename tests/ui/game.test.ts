@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CLASSIC_TARGETS, classicNumbers } from '../../src/cricket/numbers';
 import type { GameState, Mark } from '../../src/cricket/types';
-import { loadGame, saveGame, saveNumbersSettings } from '../../src/storage';
+import { loadGame, saveGame, saveNumbersSettings, saveX01Game } from '../../src/storage';
 import { fr } from '../../src/i18n/fr';
 import { onVictory, symbolFor } from '../../src/ui/game';
 import { currentScreen, navigate } from '../../src/ui/router';
@@ -50,6 +50,14 @@ describe('symbolFor', () => {
 });
 
 describe('écran de partie', () => {
+  it("l'écran game ouvre X01 pour une sauvegarde X01", () => {
+    const X = { start: 501, doubleIn: false, doubleOut: true, input: 'volley' as const };
+    saveX01Game({ players: ['Léa', 'Tom'], settings: X, log: [] });
+    navigate('game');
+    expect(app.querySelector('.x01')).not.toBeNull();
+    expect(app.querySelector('table.board')).toBeNull();
+  });
+
   it('affiche une colonne par joueur et une ligne par numéro', () => {
     startTwoPlayers();
     expect(app.querySelectorAll('button[data-player][data-target]')).toHaveLength(14);
@@ -481,7 +489,7 @@ describe('variante Cut Throat (évolution V1.5)', () => {
     tap(0, 20, 4);
     expect(shownScores()).toEqual(['0', '20', '0']);
     const saved = loadGame();
-    expect(saved.status === 'ok' && saved.game.variant).toBe('cutthroat');
+    expect(saved.status === 'ok' && saved.game.game === 'cricket' && saved.game.variant).toBe('cutthroat');
   });
 });
 
@@ -516,7 +524,7 @@ describe('numéros de la partie', () => {
     tap(0, 3, 5);
     expect(app.querySelector('td.score[data-player="0"]')!.textContent).toBe('6');
     const saved = loadGame();
-    expect(saved.status === 'ok' && saved.game.numbers).toEqual(custom);
+    expect(saved.status === 'ok' && saved.game.game === 'cricket' && saved.game.numbers).toEqual(custom);
   });
 });
 

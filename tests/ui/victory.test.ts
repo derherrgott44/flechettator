@@ -65,7 +65,7 @@ function win(): void {
 
 function savedGame() {
   const saved = loadGame();
-  if (saved.status !== 'ok') throw new Error('aucune partie sauvegardée');
+  if (saved.status !== 'ok' || saved.game.game !== 'cricket') throw new Error('aucune partie sauvegardée');
   return saved.game;
 }
 
@@ -183,7 +183,7 @@ describe('écran de victoire', () => {
     await flush();
     expect(releases).toHaveLength(3);
     expect(releases[2]).not.toHaveBeenCalled();
-    expect(savedGame()).toEqual({ v: 3, players: ['Léa', 'Tom'], log: [], numbers: classicNumbers(), variant: 'standard' });
+    expect(savedGame()).toEqual({ v: 4, game: 'cricket', players: ['Léa', 'Tom'], log: [], numbers: classicNumbers(), variant: 'standard' });
     expect(currentScreen()).toBe('game');
     expect(app.querySelector('#victory')).toBeNull();
     expect(app.querySelectorAll('button.cell')).toHaveLength(14);
@@ -212,7 +212,7 @@ describe('écran de victoire', () => {
       await vi.runAllTimersAsync();
       expect(currentScreen()).toBe('game');
       expect(app.querySelector('#victory')).toBeNull();
-      expect(savedGame()).toEqual({ v: 3, players: ['Tom', 'Léa'], log: [], numbers: classicNumbers(), variant: 'standard' });
+      expect(savedGame()).toEqual({ v: 4, game: 'cricket', players: ['Tom', 'Léa'], log: [], numbers: classicNumbers(), variant: 'standard' });
     } finally {
       vi.useRealTimers();
       vi.restoreAllMocks();
@@ -226,7 +226,7 @@ describe('écran de victoire', () => {
     saveGame({ players: ['Léa', 'Tom'], log, numbers: custom });
     navigate('game');
     click('#replay');
-    expect(savedGame()).toEqual({ v: 3, players: ['Léa', 'Tom'], log: [], numbers: custom, variant: 'standard' });
+    expect(savedGame()).toEqual({ v: 4, game: 'cricket', players: ['Léa', 'Tom'], log: [], numbers: custom, variant: 'standard' });
   });
 
   it('reprise et Rejouer gardent la variante de la partie (évolution V1.5)', () => {
@@ -244,7 +244,8 @@ describe('écran de victoire', () => {
     expect(app.querySelector('#victory')).not.toBeNull();
     click('#replay');
     expect(savedGame()).toEqual({
-      v: 3,
+      v: 4,
+      game: 'cricket',
       players: ['Léa', 'Tom'],
       log: [],
       numbers: classicNumbers(),

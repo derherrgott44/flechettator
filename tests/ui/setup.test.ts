@@ -60,7 +60,7 @@ describe('écran de préparation', () => {
     button('.start-game').click();
     expect(loadGame()).toEqual({
       status: 'ok',
-      game: { v: 3, players: ['Tom', 'Léa', 'Max'], log: [], numbers: classicNumbers(), variant: 'standard' },
+      game: { v: 4, game: 'cricket', players: ['Tom', 'Léa', 'Max'], log: [], numbers: classicNumbers(), variant: 'standard' },
     });
     expect(currentScreen()).toBe('game');
     expect(loadRecentPlayers()).toEqual(['Tom', 'Léa', 'Max', 'Zoé']);
@@ -320,7 +320,7 @@ describe('ordre aléatoire', () => {
     threePlayers();
     button('.start-game').click();
     expect(currentScreen()).toBe('game');
-    expect(loadGame()).toEqual({ status: 'ok', game: { v: 3, players: ['Léa', 'Tom', 'Max'], log: [], numbers: classicNumbers(), variant: 'standard' } });
+    expect(loadGame()).toEqual({ status: 'ok', game: { v: 4, game: 'cricket', players: ['Léa', 'Tom', 'Max'], log: [], numbers: classicNumbers(), variant: 'standard' } });
   });
 
   it('cochée : tire l’ordre au sort avec une animation, puis démarre la partie', async () => {
@@ -362,7 +362,7 @@ describe('ordre aléatoire', () => {
     await vi.advanceTimersByTimeAsync(100);
     expect(currentScreen()).toBe('game');
     expect(app.querySelector('.order-reveal')).toBeNull();
-    expect(loadGame()).toEqual({ status: 'ok', game: { v: 3, players: ['Tom', 'Max', 'Léa'], log: [], numbers: classicNumbers(), variant: 'standard' } });
+    expect(loadGame()).toEqual({ status: 'ok', game: { v: 4, game: 'cricket', players: ['Tom', 'Max', 'Léa'], log: [], numbers: classicNumbers(), variant: 'standard' } });
   });
 
   it('un toucher sur l’ordre affiché lance la partie sans attendre', async () => {
@@ -411,14 +411,14 @@ describe('ordre aléatoire', () => {
     expect(app.querySelector('.order-reveal')).not.toBeNull();
     await vi.advanceTimersByTimeAsync(3000);
     expect(currentScreen()).toBe('game');
-    expect(loadGame()).toEqual({ status: 'ok', game: { v: 3, players: ['Tom', 'Max', 'Léa'], log: [], numbers: classicNumbers(), variant: 'standard' } });
+    expect(loadGame()).toEqual({ status: 'ok', game: { v: 4, game: 'cricket', players: ['Tom', 'Max', 'Léa'], log: [], numbers: classicNumbers(), variant: 'standard' } });
   });
 });
 
 /** Numéros de la partie lancée (échoue si aucune partie n'est sauvegardée). */
 function startedNumbers() {
   const saved = loadGame();
-  if (saved.status !== 'ok') throw new Error('aucune partie lancée');
+  if (saved.status !== 'ok' || saved.game.game !== 'cricket') throw new Error('aucune partie lancée');
   return saved.game.numbers;
 }
 
@@ -622,7 +622,7 @@ describe('variante', () => {
     ['Léa', 'Tom'].forEach((name, i) => type(nameInputs()[i], name));
     button('.start-game').click();
     const saved = loadGame();
-    expect(saved.status === 'ok' && saved.game.variant).toBe('cutthroat');
+    expect(saved.status === 'ok' && saved.game.game === 'cricket' && saved.game.variant).toBe('cutthroat');
   });
 
   it('solo : Cut Throat désactivé, réglage conservé', () => {
@@ -644,7 +644,7 @@ describe('variante', () => {
     type(nameInputs()[0], 'Léa');
     button('.start-game').click();
     const saved = loadGame();
-    expect(saved.status === 'ok' && saved.game.variant).toBe('standard');
+    expect(saved.status === 'ok' && saved.game.game === 'cricket' && saved.game.variant).toBe('standard');
     expect(loadVariant()).toBe('cutthroat');
   });
 
