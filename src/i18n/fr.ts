@@ -40,7 +40,6 @@ export const fr = {
   average: 'moy.',
   double: 'Double',
   triple: 'Triple',
-  miss: 'Raté',
   endVolley: 'Fin de volée',
   startScoreRequired: 'Saisissez un score de départ entre 2 et 9999',
   variant: 'Variante',

@@ -752,7 +752,7 @@ input {
   gap: 4px;
 }
 
-/* Numéros 1 à 20 sur 5 colonnes ; « Fin de volée » occupe les deux dernières. */
+/* Numéros 1 à 20 sur 5 colonnes ; sur la dernière ligne, 25, 50 puis « Fin de volée » sur trois colonnes. */
 .dart-keys {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
@@ -773,7 +773,7 @@ input {
 }
 
 .end-volley {
-  grid-column: span 2;
+  grid-column: span 3;
   white-space: nowrap;
 }
 

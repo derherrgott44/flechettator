@@ -314,8 +314,8 @@ describe('écran de partie X01, saisie par fléchette', () => {
     expect(app.querySelector('.volley-pad')).toBeNull();
     expect(app.querySelector('button.key')).toBeNull();
     const segments = [...app.querySelectorAll<HTMLButtonElement>('button.segment')].map((b) => b.dataset.segment);
-    expect(segments).toEqual([...Array.from({ length: 20 }, (_, i) => String(i + 1)), '25', '50', '0']);
-    expect(segment('0').textContent).toBe(fr.miss);
+    // Pas de touche « Raté » : « Fin de volée » complète la volée par des ratés.
+    expect(segments).toEqual([...Array.from({ length: 20 }, (_, i) => String(i + 1)), '25', '50']);
     expect(modifier(2).textContent).toBe(fr.double);
     expect(modifier(3).textContent).toBe(fr.triple);
     expect(app.querySelector('button.end-volley')?.textContent).toBe(fr.endVolley);
@@ -443,7 +443,7 @@ describe('écran de partie X01, saisie par fléchette', () => {
     expect(remaining()[0]).toBe('0');
     expect(app.querySelector<HTMLButtonElement>('button.end-volley')!.disabled).toBe(true);
     const segments = [...app.querySelectorAll<HTMLButtonElement>('button.segment')];
-    expect(segments).toHaveLength(23);
+    expect(segments).toHaveLength(22);
     expect(segments.every((b) => b.disabled)).toBe(true);
     expect(modifier(2).disabled).toBe(true);
     expect(modifier(3).disabled).toBe(true);
