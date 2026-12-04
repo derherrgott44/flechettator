@@ -220,6 +220,13 @@ input {
   user-select: none;
 }
 
+/* « Entrée double » et « Sortie double » côte à côte, chacune sur une moitié de ligne. */
+.x01-doubles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
 .checkbox input {
   width: 24px;
   height: 24px;
@@ -675,15 +682,26 @@ input {
   display: none;
 }
 
-/* Total de la volée, centré dans la place laissée par la touche « Fléchettes » à droite. */
+/*
+ * Total de la volée sur deux colonnes, touche « Fléchettes » dans la 3e : même
+ * grille que les touches en dessous, donc même largeur que le 3.
+ */
 .volley-head {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
   align-items: center;
   gap: 6px;
 }
 
+/* Dans la largeur d'une touche du pavé : marges internes réduites pour que « Fléchettes » tienne. */
+.volley-head .mode-switch {
+  min-width: 0;
+  padding: 0 2px;
+  font-size: 0.9rem;
+}
+
 .volley-line {
-  flex: 1;
+  grid-column: span 2;
   min-width: 0;
   margin: 0;
   font-size: 1.1rem;

@@ -89,6 +89,16 @@ function mockVibrate() {
 }
 
 describe('écran de partie X01', () => {
+  it('pavé par volée : chiffres en ordre croissant, « Fléchettes » dans la grille au-dessus du 3', () => {
+    start(V);
+    const keys = [...app.querySelectorAll<HTMLButtonElement>('.volley-keys button.key')].map((b) => b.dataset.key);
+    expect(keys).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', 'back', '0']);
+    // La ligne du total et la touche « Fléchettes » partagent la grille des touches (3 colonnes) :
+    // la touche occupe la 3e colonne, comme le 3 juste en dessous.
+    const head = app.querySelector('.volley-pad .volley-head')!;
+    expect(head.lastElementChild?.matches('button.mode-switch[data-input="dart"]')).toBe(true);
+  });
+
   it('affiche les scores, le joueur actif et les règles actives', () => {
     start(V);
     expect(app.querySelector('section.screen.x01')).not.toBeNull();

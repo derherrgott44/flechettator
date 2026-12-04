@@ -15,8 +15,11 @@ const BUST_VISIBLE_MS = 1000;
 const BUST_VIBRATION_MS = 200;
 /** Nombre maximal de chiffres du total d'une volée (180 au plus). */
 const VOLLEY_DIGITS = 3;
-/** Touches du pavé de saisie par volée, ligne par ligne ; « Valider » complète la dernière. */
-const VOLLEY_KEYS = ['7', '8', '9', '4', '5', '6', '1', '2', '3', 'back', '0'];
+/**
+ * Touches du pavé de saisie par volée, ligne par ligne, chiffres en ordre
+ * croissant (1 2 3 en haut, décision PO) ; « Valider » complète la dernière.
+ */
+const VOLLEY_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'back', '0'];
 /** Nombre de fléchettes d'une volée. */
 const DARTS_PER_VOLLEY = 3;
 /** Modificateurs de la saisie par fléchette (double, triple), dans l'ordre d'affichage. */

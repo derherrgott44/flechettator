@@ -356,7 +356,7 @@ export function render(root: HTMLElement): void {
   /**
    * Réglages 301 / 501, à la place des blocs « Variante » et « Numéros » :
    * « Départ » (301 / 501 / 701 / Autre, avec le champ du départ libre en
-   * « Autre »), cases « Entrée double » et « Sortie double ». Chaque
+   * « Autre »), cases « Entrée double » et « Sortie double » côte à côte. Chaque
    * changement est mémorisé. Le mode de saisie se choisit sur l'écran de
    * partie.
    */
@@ -398,7 +398,12 @@ export function render(root: HTMLElement): void {
       changeX01({ ...x01, doubleOut: checked }),
     );
 
-    return [startGroup, doubleIn, doubleOut];
+    // Entrée et sortie double côte à côte, sur une ligne (décision PO).
+    const doubles = document.createElement('div');
+    doubles.className = 'x01-doubles';
+    doubles.append(doubleIn, doubleOut);
+
+    return [startGroup, doubles];
   };
 
   /**

@@ -698,6 +698,16 @@ describe('jeu', () => {
     expect(pressed('[data-kind="x01"]')).toBe(true);
   });
 
+  it('entrée double et sortie double côte à côte, sur une même ligne', () => {
+    navigate('setup');
+    button('[data-kind="x01"]').click();
+    const doubleIn = app.querySelector('input.double-in')!.closest('label')!;
+    const doubleOut = app.querySelector('input.double-out')!.closest('label')!;
+    expect(doubleIn.parentElement?.classList.contains('x01-doubles')).toBe(true);
+    expect(doubleOut.parentElement).toBe(doubleIn.parentElement);
+    expect(doubleIn.nextElementSibling).toBe(doubleOut);
+  });
+
   it('lance une partie X01 avec les réglages choisis', () => {
     navigate('setup');
     button('[data-kind="x01"]').click();
