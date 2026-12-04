@@ -1,0 +1,66 @@
+/** Mode de saisie : total de la volée, ou fléchette par fléchette. */
+export type X01Input = 'volley' | 'dart';
+
+/** Modes de saisie proposés, dans l'ordre d'affichage. */
+export const X01_INPUTS: readonly X01Input[] = ['volley', 'dart'];
+
+/** Réglages d'une partie X01 (301, 501, 701 ou départ libre). */
+export interface X01Settings {
+  /** Score de départ de chaque joueur. */
+  start: number;
+  doubleIn: boolean;
+  doubleOut: boolean;
+  input: X01Input;
+}
+
+/**
+ * Entrée du journal en saisie par fléchette. `segment` vaut 0 (raté), 1 à 20
+ * ou 25 (bull) ; le bull central est `{ segment: 25, multiplier: 2 }`.
+ */
+export interface Dart {
+  kind: 'dart';
+  segment: number;
+  multiplier: 1 | 2 | 3;
+}
+
+/** Entrée du journal en saisie par fléchette : fin de volée, complétée par des ratés. */
+export interface EndVolley {
+  kind: 'end';
+}
+
+/**
+ * Entrée du journal en saisie par volée : total de la volée et, pour une volée
+ * qui atteint zéro en sortie double, la réponse à « Fini sur un double ? ».
+ */
+export interface Volley {
+  kind: 'volley';
+  total: number;
+  doubleFinish?: boolean;
+}
+
+/** Entrée du journal d'une partie X01 ; le joueur se déduit de l'ordre de jeu. */
+export type X01Entry = Dart | EndVolley | Volley;
+
+/** État d'un joueur. */
+export interface X01PlayerState {
+  /** Score restant, volée en cours comprise. */
+  remaining: number;
+  /** Faux tant que le joueur n'a pas touché de double en entrée double. */
+  opened: boolean;
+  /** Points retenus sur les volées terminées (un bust compte 0). */
+  points: number;
+  /** Nombre de volées terminées, bust et volée gagnante compris. */
+  volleys: number;
+}
+
+/** État de la partie, recalculé à partir du journal. */
+export interface X01State {
+  players: X01PlayerState[];
+  /** Index du joueur actif. */
+  current: number;
+  /** Fléchettes de la volée en cours du joueur `current`. */
+  darts: Dart[];
+  winner: number | null;
+  /** La dernière entrée rejouée a provoqué un bust. */
+  lastBust: boolean;
+}
