@@ -400,6 +400,24 @@ describe('victoire 301 / 501', () => {
     expect(app.querySelector('li.x01-player.active')?.getAttribute('data-player')).toBe('0');
   });
 
+  it('saisie par fléchette : victoire affichée, Corriger retire la seule fléchette gagnante', () => {
+    saveX01Game({ players: ['Léa', 'Tom'], settings: { start: 60, doubleIn: false, doubleOut: true, input: 'dart' }, log: [] });
+    navigate('game');
+    click('button.segment[data-segment="20"]');
+    click('button.modifier[data-multiplier="2"]');
+    click('button.segment[data-segment="20"]');
+    const overlay = app.querySelector('#victory');
+    expect(overlay).not.toBeNull();
+    expect(overlay!.querySelector('.winner-name')?.textContent).toBe('Léa');
+    click('#victory-undo');
+    expect(app.querySelector('#victory')).toBeNull();
+    expect(savedX01().log).toEqual([{ kind: 'dart', segment: 20, multiplier: 1 }]);
+    expect(app.querySelector('li.x01-player.active')?.getAttribute('data-player')).toBe('0');
+    expect(app.querySelector('li.x01-player[data-player="0"] .x01-darts')?.textContent).toBe('20 · – · –');
+    expect(app.querySelector('li.x01-player[data-player="0"] .x01-projected')?.textContent).toBe('40');
+    expect(app.querySelector<HTMLButtonElement>('button.segment[data-segment="20"]')!.disabled).toBe(false);
+  });
+
   it('Rejouer garde les réglages et les joueurs', () => {
     winX01();
     click('#replay');

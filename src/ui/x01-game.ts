@@ -80,12 +80,15 @@ function dartOf(segment: string, multiplier: 1 | 2 | 3): Dart {
 /**
  * Journal arrêté juste avant la volée en cours, dont les `darts` dernières
  * fléchettes valides sont celles de la volée (les entrées que le moteur ignore
- * n'en font pas partie et sont sautées).
+ * n'en font pas partie et sont sautées). Invariant : `darts` (les fléchettes
+ * de la volée calculées par le moteur depuis ce journal) ne dépasse jamais le
+ * nombre de fléchettes valides du journal ; la borne sur l'index 0 n'est
+ * qu'une garde.
  */
 function logBeforeVolley(log: readonly X01Entry[], darts: number): readonly X01Entry[] {
   let end = log.length;
   let left = darts;
-  while (left > 0) {
+  while (left > 0 && end > 0) {
     end -= 1;
     const entry = log[end];
     if (entry.kind === 'dart' && isValidDart(entry)) left -= 1;

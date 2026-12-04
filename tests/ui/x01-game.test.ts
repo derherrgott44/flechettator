@@ -405,6 +405,53 @@ describe('écran de partie X01, saisie par fléchette', () => {
     expect(remaining()[0]).toBe('0');
   });
 
+  it('bust sur la 1re fléchette : score de début de volée, « Bust ! », main au suivant', () => {
+    start({ ...D, start: 40 });
+    modifier(3).click();
+    segment('20').click();
+    expect(savedLog()).toEqual([{ kind: 'dart', segment: 20, multiplier: 3 }]);
+    expect(remaining()).toEqual(['40', '40']);
+    expect(row(0).querySelector<HTMLElement>('.x01-bust')!.hidden).toBe(false);
+    expect(row(1).classList.contains('active')).toBe(true);
+    expect(row(0).classList.contains('active')).toBe(false);
+    expect(darts(1)).toBe('– · – · –');
+    expect(row(1).querySelector('.x01-projected')?.textContent).toBe('40');
+    expect(row(0).querySelector('.x01-darts')).toBeNull();
+  });
+
+  it('bust sur la 2e fléchette : score de début de volée, « Bust ! », main au suivant', () => {
+    start({ ...D, start: 40 });
+    segment('5').click();
+    expect(row(0).querySelector('.x01-projected')?.textContent).toBe('35');
+    modifier(3).click();
+    segment('20').click();
+    expect(savedLog()).toEqual([
+      { kind: 'dart', segment: 5, multiplier: 1 },
+      { kind: 'dart', segment: 20, multiplier: 3 },
+    ]);
+    expect(remaining()).toEqual(['40', '40']);
+    expect(row(0).querySelector<HTMLElement>('.x01-bust')!.hidden).toBe(false);
+    expect(row(1).classList.contains('active')).toBe(true);
+    expect(darts(1)).toBe('– · – · –');
+    expect(row(1).querySelector('.x01-projected')?.textContent).toBe('40');
+  });
+
+  it('après la victoire, « Fin de volée » et les touches sont désactivées', () => {
+    start({ ...D, start: 40 });
+    modifier(2).click();
+    segment('20').click();
+    expect(remaining()[0]).toBe('0');
+    expect(app.querySelector<HTMLButtonElement>('button.end-volley')!.disabled).toBe(true);
+    const segments = [...app.querySelectorAll<HTMLButtonElement>('button.segment')];
+    expect(segments).toHaveLength(23);
+    expect(segments.every((b) => b.disabled)).toBe(true);
+    expect(modifier(2).disabled).toBe(true);
+    expect(modifier(3).disabled).toBe(true);
+    segment('20').click();
+    app.querySelector<HTMLButtonElement>('button.end-volley')!.click();
+    expect(savedLog()).toEqual([{ kind: 'dart', segment: 20, multiplier: 2 }]);
+  });
+
   it('entrée double : les fléchettes avant le premier double ne comptent pas', () => {
     start({ ...D, doubleIn: true });
     segment('20').click();

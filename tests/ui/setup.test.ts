@@ -762,6 +762,32 @@ describe('jeu', () => {
     expect(saved.status === 'ok' && saved.game.game === 'x01' && saved.game.settings.start).toBe(1001);
   });
 
+  it('avec l’ordre aléatoire : lance la partie X01 après le tirage', async () => {
+    vi.useFakeTimers();
+    try {
+      twoPlayers();
+      button('[data-kind="x01"]').click();
+      check(randomOrderBox(), true);
+      // random() = 0 : Fisher-Yates sur 2 joueurs → [1, 0] → Tom, Léa.
+      vi.spyOn(Math, 'random').mockReturnValue(0);
+      button('.start-game').click();
+      expect(button('.start-game').textContent).toBe('Tirage au sort…');
+      expect(loadGame()).toEqual({ status: 'none' });
+      await vi.runAllTimersAsync();
+      expect(currentScreen()).toBe('game');
+      const saved = loadGame();
+      expect(saved.status === 'ok' && saved.game).toMatchObject({
+        game: 'x01',
+        players: ['Tom', 'Léa'],
+        settings: { start: 501, doubleIn: false, doubleOut: true, input: 'volley' },
+        log: [],
+      });
+    } finally {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    }
+  });
+
   it('changer de jeu garde les noms saisis', () => {
     navigate('setup');
     type(nameInputs()[0], 'Léa');

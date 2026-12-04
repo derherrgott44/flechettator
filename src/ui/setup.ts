@@ -268,9 +268,9 @@ export function render(root: HTMLElement): void {
   const launch = (players: string[]): void => {
     if (gameKind === 'x01') {
       const { doubleIn, doubleOut, input } = x01;
-      const start = startFromPreferences(x01);
-      if (start === null) return;
-      startX01Game(players, { start, doubleIn, doubleOut, input });
+      const startScore = startFromPreferences(x01);
+      if (startScore === null) return;
+      startX01Game(players, { start: startScore, doubleIn, doubleOut, input });
       return;
     }
     startGame(players, numbersForStart(numbers), variantForStart(variant, count));
