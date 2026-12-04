@@ -60,10 +60,11 @@ export interface SavedX01 {
 export type SavedGame = SavedCricket | SavedX01;
 
 /**
- * Réglages X01 de la préparation, mémorisés sur l'appareil : départ proposé
- * (301, 501, 701 ou libre), saisie brute du départ libre (gardée telle quelle,
- * même invalide, pour être réaffichée), entrée et sortie doubles, mode de
- * saisie.
+ * Réglages X01 mémorisés sur l'appareil : départ proposé (301, 501, 701 ou
+ * libre), saisie brute du départ libre (gardée telle quelle, même invalide,
+ * pour être réaffichée), entrée et sortie doubles, choisis à la préparation ;
+ * et dernier mode de saisie utilisé (`input`), choisi sur l'écran de partie,
+ * qui fixe le pavé affiché à l'ouverture d'une partie.
  */
 export interface X01Preferences {
   preset: 301 | 501 | 701 | 'custom';
@@ -160,14 +161,16 @@ function isStart(value: unknown): value is number {
   return Number.isInteger(value) && (value as number) >= MIN_START && (value as number) <= MAX_START;
 }
 
-/** Réglages d'une partie X01 relus du stockage, ou `null` s'ils sont invalides. */
+/**
+ * Réglages d'une partie X01 relus du stockage, ou `null` s'ils sont invalides.
+ * Un champ `input` (mode de saisie, enregistré par les premières versions du
+ * format v4) est ignoré : le mode de saisie n'est plus un réglage de partie.
+ */
 function readX01Settings(value: unknown): X01Settings | null {
   if (typeof value !== 'object' || value === null) return null;
-  const { start, doubleIn, doubleOut, input } = value as Record<string, unknown>;
-  if (!isStart(start) || typeof doubleIn !== 'boolean' || typeof doubleOut !== 'boolean' || !isX01Input(input)) {
-    return null;
-  }
-  return { start, doubleIn, doubleOut, input };
+  const { start, doubleIn, doubleOut } = value as Record<string, unknown>;
+  if (!isStart(start) || typeof doubleIn !== 'boolean' || typeof doubleOut !== 'boolean') return null;
+  return { start, doubleIn, doubleOut };
 }
 
 /** Garde les entrées du journal qui sont des objets (`null`, nombres… écartés). */
@@ -201,13 +204,18 @@ export function saveGame(game: Omit<SavedCricket, 'v' | 'game' | 'variant'> & { 
   writeItem(GAME_KEY, JSON.stringify(saved));
 }
 
-/** Enregistre la partie X01 en cours en y ajoutant la version du schéma et le jeu. */
+/**
+ * Enregistre la partie X01 en cours en y ajoutant la version du schéma et le
+ * jeu. Seuls les réglages de partie sont enregistrés (départ, entrée et sortie
+ * double) : le mode de saisie n'en fait pas partie.
+ */
 export function saveX01Game(game: Omit<SavedX01, 'v' | 'game'>): void {
+  const { start, doubleIn, doubleOut } = game.settings;
   const saved: SavedX01 = {
     v: SCHEMA_VERSION,
     game: 'x01',
     players: game.players,
-    settings: game.settings,
+    settings: { start, doubleIn, doubleOut },
     log: game.log,
   };
   writeItem(GAME_KEY, JSON.stringify(saved));
@@ -230,8 +238,9 @@ export function saveX01Game(game: Omit<SavedX01, 'v' | 'game'>): void {
  * - partie à 1 joueur → toujours Standard, même si `cutthroat` est stocké
  *   (le Cut Throat n'a pas de sens sans adversaire) ;
  * - version 4 en X01 dont les réglages sont invalides (départ qui n'est pas un
- *   entier de 2 à 9999, entrée ou sortie double non booléenne, mode de saisie
- *   inconnu), ou version 4 d'un jeu inconnu → `none` (sauvegarde conservée) ;
+ *   entier de 2 à 9999, entrée ou sortie double non booléenne), ou version 4
+ *   d'un jeu inconnu → `none` (sauvegarde conservée) ; un mode de saisie
+ *   (`settings.input`) encore présent est ignoré ;
  * - autre version → `incompatible`, et la sauvegarde est effacée (l'appel
  *   suivant renvoie donc `none`).
  *

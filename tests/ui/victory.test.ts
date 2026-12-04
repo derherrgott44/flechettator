@@ -1,8 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type GameNumbers, classicNumbers, isValidTargets } from '../../src/cricket/numbers';
 import type { Mark, Target } from '../../src/cricket/types';
+import { fr } from '../../src/i18n/fr';
 import { releaseScreen } from '../../src/platform';
-import { loadGame, saveGame, saveNumbersSettings, saveRandomOrder, saveVariant, saveX01Game } from '../../src/storage';
+import {
+  loadGame,
+  loadX01Preferences,
+  saveGame,
+  saveNumbersSettings,
+  saveRandomOrder,
+  saveVariant,
+  saveX01Game,
+  saveX01Preferences,
+} from '../../src/storage';
 import { onVictory } from '../../src/ui/game';
 import { currentScreen, navigate } from '../../src/ui/router';
 import { nextNumbers, showVictory, showX01Victory } from '../../src/ui/victory';
@@ -134,6 +144,9 @@ describe('écran de victoire', () => {
     expect(overlay!.querySelector('.winner-name')?.textContent).toBe('Léa');
     expect(overlay!.textContent).toContain('Tom');
     expect(overlay!.querySelectorAll('.final-score')).toHaveLength(2);
+    // Pas d'en-tête de colonnes au Cricket (une seule valeur, titrée « Scores finaux »).
+    expect(overlay!.querySelector('.final-score-head')).toBeNull();
+    expect(overlay!.querySelectorAll('ul.final-scores > li')).toHaveLength(2);
   });
 
   it('« Corriger » retire la dernière marque, ferme l’écran et rend la grille jouable', () => {
@@ -352,7 +365,7 @@ describe('nextNumbers', () => {
 });
 
 describe('victoire 301 / 501', () => {
-  const SETTINGS: X01Settings = { start: 60, doubleIn: false, doubleOut: false, input: 'volley' };
+  const SETTINGS: X01Settings = { start: 60, doubleIn: false, doubleOut: false };
 
   beforeEach(() => {
     fakeCanvas();
@@ -391,6 +404,18 @@ describe('victoire 301 / 501', () => {
     expect(overlay!.querySelector('li.final-score.winner')?.firstElementChild?.textContent).toBe('Léa');
   });
 
+  it('en-tête « Reste » / « Moy. » au-dessus des lignes, aligné sur leurs colonnes', () => {
+    winX01();
+    const list = app.querySelector('#victory ul.final-scores')!;
+    const head = list.firstElementChild!;
+    expect(head.matches('li.final-score-head')).toBe(true);
+    expect(head.classList.contains('final-score')).toBe(false);
+    expect([...head.children].map((el) => el.textContent)).toEqual(['', fr.remainingShort, fr.averageShort]);
+    expect(fr.remainingShort).toBe('Reste');
+    expect(fr.averageShort).toBe('Moy.');
+    expect(list.querySelectorAll('li.final-score')).toHaveLength(2);
+  });
+
   it('Corriger retire la volée gagnante sans reposer de question', () => {
     winX01();
     click('#victory-undo');
@@ -401,7 +426,8 @@ describe('victoire 301 / 501', () => {
   });
 
   it('saisie par fléchette : victoire affichée, Corriger retire la seule fléchette gagnante', () => {
-    saveX01Game({ players: ['Léa', 'Tom'], settings: { start: 60, doubleIn: false, doubleOut: true, input: 'dart' }, log: [] });
+    saveX01Preferences({ ...loadX01Preferences(), input: 'dart' });
+    saveX01Game({ players: ['Léa', 'Tom'], settings: { start: 60, doubleIn: false, doubleOut: true }, log: [] });
     navigate('game');
     click('button.segment[data-segment="20"]');
     click('button.modifier[data-multiplier="2"]');

@@ -31,7 +31,7 @@ import {
   type NumbersSettings,
   type X01Preferences,
 } from '../storage';
-import { X01_INPUTS, type X01Input, type X01Settings } from '../x01/types';
+import type { X01Settings } from '../x01/types';
 import { boardPreview } from './board';
 import { openDialog } from './dialog';
 import { animateDraw, drawList, drawOrder, revealOrder } from './draw';
@@ -81,12 +81,6 @@ export function startX01Game(players: string[], settings: X01Settings): void {
 const GAME_KIND_LABELS: Record<GameKind, string> = {
   cricket: fr.gameCricket,
   x01: fr.gameX01,
-};
-
-/** Libellés du sélecteur « Saisie ». */
-const X01_INPUT_LABELS: Record<X01Input, string> = {
-  volley: fr.inputVolley,
-  dart: fr.inputDart,
 };
 
 /** Libellés du sélecteur « Variante », dans l'ordre d'affichage. */
@@ -159,8 +153,8 @@ function startProblem(
  * « Ordre aléatoire ») sont communs aux deux jeux et restent en place quand on
  * en change. En Cricket s'affichent les blocs « Variante » et « Numéros » ; en
  * 301 / 501, à leur place, « Départ » (301, 501, 701 ou Autre, avec alors un
- * champ numérique), les cases « Entrée double » et « Sortie double » et
- * « Saisie » (par volée ou par fléchette), tous mémorisés à chaque changement.
+ * champ numérique) et les cases « Entrée double » et « Sortie double », tous
+ * mémorisés à chaque changement (le mode de saisie se choisit en partie).
  * Avec « Autre », « Commencer » reste désactivé tant que le départ n'est pas un
  * entier de 2 à 9999 ; la frappe dans ce champ ne redessine pas l'écran.
  *
@@ -267,10 +261,10 @@ export function render(root: HTMLElement): void {
    */
   const launch = (players: string[]): void => {
     if (gameKind === 'x01') {
-      const { doubleIn, doubleOut, input } = x01;
+      const { doubleIn, doubleOut } = x01;
       const startScore = startFromPreferences(x01);
       if (startScore === null) return;
-      startX01Game(players, { start: startScore, doubleIn, doubleOut, input });
+      startX01Game(players, { start: startScore, doubleIn, doubleOut });
       return;
     }
     startGame(players, numbersForStart(numbers), variantForStart(variant, count));
@@ -362,8 +356,9 @@ export function render(root: HTMLElement): void {
   /**
    * Réglages 301 / 501, à la place des blocs « Variante » et « Numéros » :
    * « Départ » (301 / 501 / 701 / Autre, avec le champ du départ libre en
-   * « Autre »), cases « Entrée double » et « Sortie double », puis « Saisie »
-   * (par volée / par fléchette). Chaque changement est mémorisé.
+   * « Autre »), cases « Entrée double » et « Sortie double ». Chaque
+   * changement est mémorisé. Le mode de saisie se choisit sur l'écran de
+   * partie.
    */
   const x01Block = (): HTMLElement[] => {
     const startGroup = document.createElement('fieldset');
@@ -403,22 +398,7 @@ export function render(root: HTMLElement): void {
       changeX01({ ...x01, doubleOut: checked }),
     );
 
-    const inputGroup = document.createElement('fieldset');
-    inputGroup.className = 'x01-input';
-    const inputLegend = document.createElement('legend');
-    inputLegend.textContent = fr.x01Input;
-    const inputOptions = document.createElement('div');
-    inputOptions.className = 'x01-input-options';
-    for (const input of X01_INPUTS) {
-      const el = button(X01_INPUT_LABELS[input], 'button x01-input-option');
-      el.dataset.input = input;
-      el.setAttribute('aria-pressed', String(input === x01.input));
-      el.addEventListener('click', () => changeX01({ ...x01, input }));
-      inputOptions.append(el);
-    }
-    inputGroup.append(inputLegend, inputOptions);
-
-    return [startGroup, doubleIn, doubleOut, inputGroup];
+    return [startGroup, doubleIn, doubleOut];
   };
 
   /**

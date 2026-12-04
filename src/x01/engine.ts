@@ -60,7 +60,8 @@ export function dartLabel(d: Dart): string {
 
 /**
  * Saisie par volée : indique s'il faut demander « Fini sur un double ? » avant
- * d'enregistrer `total` pour le joueur actif.
+ * d'enregistrer `total` pour le joueur actif (quel que soit le mode de saisie
+ * des volées précédentes).
  *
  * Vrai en sortie double quand `total` amène pile à zéro. En entrée double, un
  * joueur pas encore ouvert l'est d'abord par un total > 0 (voir
@@ -92,7 +93,9 @@ function isBust(after: number, settings: X01Settings, onDouble: boolean): boolea
  * et se termine après 3 fléchettes, une entrée « fin de volée », un bust ou la
  * victoire ; elle compte alors une volée de plus au joueur, ajoute les points
  * retenus (0 en cas de bust) et passe la main au suivant, sauf victoire. Une
- * entrée par volée termine toujours la volée.
+ * entrée par volée termine toujours la volée. Le mode de saisie se changeant
+ * entre deux volées, le journal peut mêler les deux modes : chaque volée est
+ * saisie soit par son total, soit fléchette par fléchette.
  *
  * Règles :
  * - entrée double : tant que le joueur n'est pas ouvert, ses fléchettes ne
@@ -104,9 +107,10 @@ function isBust(after: number, settings: X01Settings, onDouble: boolean): boolea
  * - le premier joueur à zéro gagne ; la partie s'arrête.
  *
  * Sont ignorées (le journal vient du stockage local) : les fléchettes
- * invalides, les entrées d'un autre mode que `settings.input` (`Volley` en
- * saisie par fléchette, `Dart`/`EndVolley` en saisie par volée), les `Volley`
- * dont le total est impossible et toute entrée après la victoire.
+ * invalides, les `Volley` dont le total est impossible, les `Volley` reçues
+ * alors que la volée en cours a déjà des fléchettes (l'écran ne le permet
+ * pas : une volée commencée fléchette par fléchette se termine ainsi) et
+ * toute entrée après la victoire.
  * `doubleFinish` n'a d'effet que si la volée amène pile à zéro en sortie double.
  *
  * `lastBust` indique si la dernière entrée acceptée a provoqué un bust.
@@ -147,7 +151,7 @@ export function computeX01(playerCount: number, settings: X01Settings, log: read
     if (state.winner !== null) break;
     const me = state.players[state.current];
 
-    if (settings.input === 'dart' && entry.kind === 'dart') {
+    if (entry.kind === 'dart') {
       if (!isValidDart(entry)) continue;
       state.lastBust = false;
       state.darts.push(entry);
@@ -166,10 +170,10 @@ export function computeX01(playerCount: number, settings: X01Settings, log: read
         }
       }
       if (state.darts.length === 3) endVolley(false);
-    } else if (settings.input === 'dart' && entry.kind === 'end') {
+    } else if (entry.kind === 'end') {
       endVolley(false);
-    } else if (settings.input === 'volley' && entry.kind === 'volley') {
-      if (!isPossibleVolley(entry.total)) continue;
+    } else if (entry.kind === 'volley') {
+      if (state.darts.length > 0 || !isPossibleVolley(entry.total)) continue;
       if (!me.opened && entry.total > 0) me.opened = true;
       if (me.opened) {
         const after = me.remaining - entry.total;

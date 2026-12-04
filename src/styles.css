@@ -243,8 +243,7 @@ input {
 .numbers,
 .variant,
 .game-kind,
-.x01-start,
-.x01-input {
+.x01-start {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -256,8 +255,7 @@ input {
 .numbers legend,
 .variant legend,
 .game-kind legend,
-.x01-start legend,
-.x01-input legend {
+.x01-start legend {
   margin-bottom: 8px;
   padding: 0;
 }
@@ -265,8 +263,7 @@ input {
 .numbers-modes,
 .variant-options,
 .game-kind-options,
-.x01-presets,
-.x01-input-options {
+.x01-presets {
   display: flex;
   gap: 8px;
 }
@@ -274,8 +271,7 @@ input {
 .numbers-mode,
 .variant-option,
 .game-kind-option,
-.x01-preset,
-.x01-input-option {
+.x01-preset {
   flex: 1;
   padding: 0 4px;
 }
@@ -284,7 +280,7 @@ input {
 .variant-option[aria-pressed='true'],
 .game-kind-option[aria-pressed='true'],
 .x01-preset[aria-pressed='true'],
-.x01-input-option[aria-pressed='true'],
+.x01-mode[aria-pressed='true'],
 .modifier[aria-pressed='true'],
 .target-chip[aria-pressed='true'] {
   background: var(--mark);
@@ -560,13 +556,53 @@ input {
   padding-block: 8px;
 }
 
-/* Options actives (entrée / sortie double) : une ligne discrète, comme les aides. */
+/*
+ * Ligne du haut : options actives (entrée / sortie double) à gauche, discrètes
+ * comme les aides (en 0.75rem pour tenir à côté du sélecteur à 360 px), et
+ * sélecteur de saisie compact à droite. La ligne garde la hauteur d'une ligne
+ * de texte (16 px) pour que le pavé tienne sans défilement : les touches du
+ * sélecteur, secondaires, font 24 px de haut et débordent de 4 px en haut et
+ * en bas ; leur zone tactile est portée à 32 px (::after), sans empiéter sur
+ * le tableau.
+ */
+.x01-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .x01-rules {
+  flex: 1;
+  min-width: 0;
   margin: 0;
-  font-size: 0.85rem;
+  overflow: hidden;
+  font-size: 0.75rem;
   opacity: 0.6;
-  text-align: center;
+  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.x01-modes {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+
+.x01-mode {
+  position: relative;
+  min-height: 24px;
+  margin-block: -4px;
+  padding: 0 6px;
+  font-size: 0.85rem;
+  line-height: 1;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.x01-mode::after {
+  position: absolute;
+  inset: -4px 0;
+  content: '';
 }
 
 .x01-board {
@@ -672,6 +708,12 @@ input {
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+/* Un seul des deux pavés est affiché, selon le mode de saisie. */
+.volley-pad[hidden],
+.dart-pad[hidden] {
+  display: none;
 }
 
 .volley-line {
@@ -858,7 +900,8 @@ input {
   list-style: none;
 }
 
-.final-score {
+.final-score,
+.final-score-head {
   display: flex;
   justify-content: space-between;
   gap: 12px;
@@ -888,6 +931,27 @@ input {
 
 .final-score.winner {
   font-weight: bold;
+}
+
+/*
+ * En-tête « Reste » / « Moy. » (301 / 501), petit et discret comme les aides :
+ * mêmes colonnes que les lignes (nom extensible, valeurs de 3.6em à 1.15rem).
+ */
+.final-score-head {
+  padding-block: 0;
+  font-size: 0.75rem;
+  opacity: 0.6;
+}
+
+.final-score-head > span:first-child {
+  flex: 1;
+}
+
+.final-score-head > span + span {
+  flex: none;
+  width: calc(3.6 * 1.15rem);
+  text-align: right;
+  white-space: nowrap;
 }
 
 /* Joueurs en étiquettes pendant le tirage au sort (préparation et « Rejouer »). */

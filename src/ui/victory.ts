@@ -23,6 +23,11 @@ interface VictoryPanel {
   listTitle: string;
   /** Valeurs affichées après le nom de chaque joueur (une liste par joueur, dans l'ordre de `players`). */
   values: string[][];
+  /**
+   * Étiquettes des colonnes de valeurs, affichées sur une ligne d'en-tête
+   * au-dessus des joueurs ; sans en-tête si absent.
+   */
+  headers?: string[];
   /** Retire la saisie gagnante (« Corriger »). */
   undo: () => void;
   /** Sauvegarde la partie relancée par « Rejouer », les joueurs dans l'ordre `players`. */
@@ -79,13 +84,14 @@ export function showVictory(
 /**
  * Écran de victoire d'une partie X01 (301, 501…) : même fenêtre que celle du
  * Cricket ({@link showVictory}), avec pour chaque joueur son score restant et
- * sa moyenne par volée ({@link formatAverage}).
+ * sa moyenne par volée ({@link formatAverage}), sous un en-tête de colonnes
+ * « Reste » / « Moy. ».
  *
  * - « Corriger » retire la saisie gagnante (volée ou fléchette) sans reposer
  *   « Fini sur un double ? » ; elle peut être rétablie depuis l'écran de
  *   partie (« Rétablir » rouvre alors cet écran).
  * - « Rejouer » relance avec les mêmes joueurs et les mêmes réglages (départ,
- *   entrée et sortie double, saisie), dans le même ordre ou, avec « Ordre
+ *   entrée et sortie double), dans le même ordre ou, avec « Ordre
  *   aléatoire », dans un ordre tiré au sort comme au Cricket.
  * - « Nouvelle partie », verrou d'écran, sauvegarde et confettis : comme au
  *   Cricket.
@@ -103,6 +109,7 @@ export function showX01Victory(
       winner: state.winner,
       listTitle: fr.finalScoresX01,
       values: state.players.map((p) => [String(p.remaining), formatAverage(p)]),
+      headers: [fr.remainingShort, fr.averageShort],
       undo,
       saveReplay: (next) => saveX01Game({ players: next, settings, log: [] }),
     },
@@ -117,7 +124,7 @@ export function showX01Victory(
  * affichée sur l'écran.
  */
 function showPanel(
-  { screen, players, winner, listTitle, values, undo, saveReplay }: VictoryPanel,
+  { screen, players, winner, listTitle, values, headers, undo, saveReplay }: VictoryPanel,
   live: boolean,
 ): void {
   if (screen.querySelector('#victory')) return;
@@ -144,6 +151,17 @@ function showPanel(
   scoresTitle.textContent = listTitle;
   const scores = document.createElement('ul');
   scores.className = 'final-scores';
+  if (headers) {
+    // Même structure que les lignes des joueurs (nom vide), pour aligner les étiquettes sur les colonnes.
+    const head = document.createElement('li');
+    head.className = 'final-score-head';
+    for (const label of ['', ...headers]) {
+      const cell = document.createElement('span');
+      cell.textContent = label;
+      head.append(cell);
+    }
+    scores.append(head);
+  }
   players.forEach((playerName, player) => {
     const item = document.createElement('li');
     item.className = player === winner ? 'final-score winner' : 'final-score';

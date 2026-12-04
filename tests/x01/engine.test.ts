@@ -20,7 +20,7 @@ function v(total: number, doubleFinish?: boolean): Volley {
   return doubleFinish === undefined ? { kind: 'volley', total } : { kind: 'volley', total, doubleFinish };
 }
 
-const S: X01Settings = { start: 501, doubleIn: false, doubleOut: true, input: 'dart' };
+const S: X01Settings = { start: 501, doubleIn: false, doubleOut: true };
 
 describe('fléchettes et volées', () => {
   it('valeurs, doubles et libellés', () => {
@@ -91,7 +91,7 @@ describe('computeX01', () => {
   });
 
   it('par volée : bust, double demandé, victoire', () => {
-    const V = { ...S, input: 'volley' as const, start: 100 };
+    const V = { ...S, start: 100 };
     expect(computeX01(2, V, [v(101)]).players[0].remaining).toBe(100);
     expect(computeX01(2, V, [v(99)]).players[0].remaining).toBe(100);
     expect(computeX01(2, V, [v(100, false)]).winner).toBeNull();
@@ -100,13 +100,13 @@ describe('computeX01', () => {
   });
 
   it('par volée : entrée double ouverte par un total > 0', () => {
-    const V = { ...S, input: 'volley' as const, doubleIn: true };
+    const V = { ...S, doubleIn: true };
     expect(computeX01(2, V, [v(0)]).players[0].opened).toBe(false);
     expect(computeX01(2, V, [v(60)]).players[0]).toMatchObject({ opened: true, remaining: 441 });
   });
 
   it('needsDoubleConfirm', () => {
-    const V = { ...S, input: 'volley' as const, start: 100 };
+    const V = { ...S, start: 100 };
     const s = computeX01(2, V, []);
     expect(needsDoubleConfirm(s, V, 100)).toBe(true);
     expect(needsDoubleConfirm(s, V, 60)).toBe(false);
@@ -114,15 +114,37 @@ describe('computeX01', () => {
   });
 
   it('moyenne : un bust compte une volée à 0 point', () => {
-    const V = { ...S, input: 'volley' as const, start: 100 };
+    const V = { ...S, start: 100 };
     const s = computeX01(1, V, [v(60), v(60)]);
     expect(s.players[0]).toMatchObject({ remaining: 40, points: 60, volleys: 2 });
   });
 
-  it('entrées ignorées : invalides, d’un autre mode, après la victoire', () => {
-    const s = computeX01(2, { ...S, start: 50 }, [d(25, 3), { kind: 'volley', total: 20 }, d(25, 2), d(20)]);
+  it('entrées ignorées : invalides, après la victoire', () => {
+    const s = computeX01(2, { ...S, start: 50 }, [d(25, 3), v(181), v(179), d(25, 2), d(20), v(20)]);
     expect(s.winner).toBe(0);
     expect(s.players[0].remaining).toBe(0);
     expect(s.players[1].remaining).toBe(50);
+  });
+
+  it('journal mixte : volée, puis fléchettes, puis volée', () => {
+    const log: X01Entry[] = [v(60), v(45), d(20, 3), d(20), { kind: 'end' }, v(100), v(26)];
+    const s = computeX01(2, S, log);
+    expect(s.players[0]).toMatchObject({ remaining: 335, points: 166, volleys: 3 });
+    expect(s.players[1]).toMatchObject({ remaining: 356, points: 145, volleys: 2 });
+    expect(s.current).toBe(1);
+    expect(s.darts).toEqual([]);
+    // Une volée finie fléchette par fléchette passe la main comme une volée par total.
+    expect(computeX01(2, S, [d(20), d(20), d(20), v(60)]).players.map((p) => p.remaining)).toEqual([441, 441]);
+  });
+
+  it('une volée par total est ignorée tant que la volée en cours a des fléchettes', () => {
+    const s = computeX01(2, S, [d(20), v(100), d(5)]);
+    expect(s.current).toBe(0);
+    expect(s.darts).toEqual([d(20), d(5)]);
+    expect(s.players[0].remaining).toBe(476);
+    expect(s.players[1].remaining).toBe(501);
+    expect(computeX01(2, S, [d(20), v(100), { kind: 'end' }, v(100)]).players.map((p) => p.remaining)).toEqual([
+      481, 401,
+    ]);
   });
 });

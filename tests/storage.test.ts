@@ -23,7 +23,7 @@ import {
 } from '../src/storage';
 
 const numbers = classicNumbers();
-const X = { start: 501, doubleIn: false, doubleOut: true, input: 'volley' as const };
+const X = { start: 501, doubleIn: false, doubleOut: true };
 
 beforeEach(() => {
   localStorage.clear();
@@ -281,6 +281,22 @@ describe('partie X01 et réglages (format v4)', () => {
       status: 'ok',
       game: { v: 4, game: 'x01', players: ['Léa', 'Tom'], settings: X, log: [{ kind: 'volley', total: 60 }] },
     });
+  });
+
+  it('n’enregistre pas le mode de saisie dans les réglages de la partie', () => {
+    saveX01Game({ players: ['Léa'], settings: X, log: [] });
+    expect(JSON.parse(localStorage.getItem('flechettator.game')!).settings).toEqual(X);
+  });
+
+  it('v4 X01 portant encore settings.input : lisible, champ ignoré', () => {
+    for (const input of ['dart', 'volley', 'x']) {
+      localStorage.setItem(
+        'flechettator.game',
+        JSON.stringify({ v: 4, game: 'x01', players: ['A'], settings: { ...X, input }, log: [] }),
+      );
+      const saved = loadGame();
+      expect(saved).toEqual({ status: 'ok', game: { v: 4, game: 'x01', players: ['A'], settings: X, log: [] } });
+    }
   });
 
   it('v3 relue comme Cricket', () => {

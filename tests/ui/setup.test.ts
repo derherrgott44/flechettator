@@ -689,11 +689,9 @@ describe('jeu', () => {
     expect(app.querySelector('input.x01-custom')).toBeNull();
     expect(app.querySelector<HTMLInputElement>('input.double-out')!.checked).toBe(true);
     expect(app.querySelector<HTMLInputElement>('input.double-in')!.checked).toBe(false);
-    expect(app.querySelector('fieldset.x01-input legend')?.textContent).toBe(fr.x01Input);
-    expect(
-      [...app.querySelectorAll('.x01-input-option')].map((b) => b.textContent),
-    ).toEqual([fr.inputVolley, fr.inputDart]);
-    expect(pressed('[data-input="volley"]')).toBe(true);
+    // Le mode de saisie se choisit sur l'écran de partie (décision PO).
+    expect(app.querySelector('fieldset.x01-input')).toBeNull();
+    expect(app.querySelector('[data-input]')).toBeNull();
 
     navigate('home');
     navigate('setup');
@@ -707,13 +705,12 @@ describe('jeu', () => {
     const doubleIn = app.querySelector<HTMLInputElement>('input.double-in')!;
     doubleIn.checked = true;
     doubleIn.dispatchEvent(new Event('change', { bubbles: true }));
-    button('[data-input="dart"]').click();
     expect(loadX01Preferences()).toEqual({
       preset: 301,
       custom: '',
       doubleIn: true,
       doubleOut: true,
-      input: 'dart',
+      input: 'volley',
     });
     ['Léa', 'Tom'].forEach((name, i) => type(nameInputs()[i], name));
     button('.start-game').click();
@@ -722,8 +719,13 @@ describe('jeu', () => {
     expect(saved.status === 'ok' && saved.game).toMatchObject({
       game: 'x01',
       players: ['Léa', 'Tom'],
-      settings: { start: 301, doubleIn: true, doubleOut: true, input: 'dart' },
       log: [],
+    });
+    // Réglages de la partie sans mode de saisie.
+    expect(saved.status === 'ok' && saved.game.game === 'x01' && saved.game.settings).toEqual({
+      start: 301,
+      doubleIn: true,
+      doubleOut: true,
     });
     expect(currentScreen()).toBe('game');
     expect(loadRecentPlayers()).toEqual(['Léa', 'Tom']);
@@ -779,7 +781,7 @@ describe('jeu', () => {
       expect(saved.status === 'ok' && saved.game).toMatchObject({
         game: 'x01',
         players: ['Tom', 'Léa'],
-        settings: { start: 501, doubleIn: false, doubleOut: true, input: 'volley' },
+        settings: { start: 501, doubleIn: false, doubleOut: true },
         log: [],
       });
     } finally {

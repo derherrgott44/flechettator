@@ -61,7 +61,7 @@ Le modèle de référence est une application existante (capture fournie par le 
 - Bouton **Installer l'application** quand Chrome le permet (événement `beforeinstallprompt`), masqué une fois installée.
 
 ### 5.2 Préparation
-- *Évolution V1.6* : sélecteur **« Jeu »** en haut de l'écran (« Cricket » / « 301 / 501 », même construction que « Variante » et « Numéros », Cricket par défaut, mémorisé sur l'appareil). Les joueurs (nombre, noms, joueurs récents, ordre, « Ordre aléatoire ») sont communs aux deux jeux. Avec « 301 / 501 », les blocs « Variante » et « Numéros » sont remplacés par les réglages **Départ** (301 / 501 / 701 / Autre de 2 à 9999, 501 par défaut), **Entrée double** (décochée), **Sortie double** (cochée) et **Saisie** (« Par volée » / « Par fléchette »), tous mémorisés sur l'appareil (voir `2026-12-04-x01-design.md` § 4).
+- *Évolution V1.6* : sélecteur **« Jeu »** en haut de l'écran (« Cricket » / « 301 / 501 », même construction que « Variante » et « Numéros », Cricket par défaut, mémorisé sur l'appareil). Les joueurs (nombre, noms, joueurs récents, ordre, « Ordre aléatoire ») sont communs aux deux jeux. Avec « 301 / 501 », les blocs « Variante » et « Numéros » sont remplacés par les réglages **Départ** (301 / 501 / 701 / Autre de 2 à 9999, 501 par défaut), **Entrée double** (décochée), **Sortie double** (cochée), tous mémorisés sur l'appareil ; le mode de saisie se choisit sur l'écran de partie *(décision PO, après essai)* (voir `2026-12-04-x01-design.md` § 4).
 - Choix du nombre de joueurs : 1 à 4.
 - Un champ prénom par joueur, 15 caractères max ; vide → nom par défaut `J1`, `J2`…
   - *Évolution V1.3* : plus de nom par défaut, chaque joueur doit avoir un nom. « Commencer » reste désactivé tant qu'un champ affiché est vide (ou ne contient que des espaces), avec l'aide discrète « Saisissez le nom de chaque joueur » sous le bouton.
@@ -91,7 +91,7 @@ Score    40      0      0     25
 [↶ CORRIGER] [↷ RÉTABLIR] [QUITTER]
 ```
 
-- *Évolution V1.6* : une partie 301 / 501 s'affiche sur un écran propre (voir `2026-12-04-x01-design.md` § 5) : une ligne par joueur avec son score restant en très grand et sa moyenne par volée, joueur actif mis en évidence (▶), « Bust ! » signalé sur la ligne du joueur ; saisie par volée (pavé numérique, « Fini sur un double ? » quand la volée amène à zéro en sortie double) ou fléchette par fléchette (Double / Triple, 1 à 20, 25, 50, Fin de volée ; pas de touche « Raté », les ratés passent par « Fin de volée »). Corriger / Rétablir / Quitter, écran maintenu allumé et sauvegarde après chaque saisie comme au Cricket ; à 4 joueurs, le tableau et le pavé tiennent sans défilement sur 360 × 640 px.
+- *Évolution V1.6* : une partie 301 / 501 s'affiche sur un écran propre (voir `2026-12-04-x01-design.md` § 5) : une ligne par joueur avec son score restant en très grand et sa moyenne par volée, joueur actif mis en évidence (▶), « Bust ! » signalé sur la ligne du joueur ; saisie par volée (pavé numérique, « Fini sur un double ? » quand la volée amène à zéro en sortie double) ou fléchette par fléchette (Double / Triple, 1 à 20, 25, 50, Fin de volée ; pas de touche « Raté », les ratés passent par « Fin de volée »), au choix sur la ligne du haut (« Volée » | « Fléchettes »), à tout moment entre deux volées, le dernier mode utilisé étant mémorisé sur l'appareil *(décision PO, après essai)*. Corriger / Rétablir / Quitter, écran maintenu allumé et sauvegarde après chaque saisie comme au Cricket ; à 4 joueurs, le tableau et le pavé tiennent sans défilement sur 360 × 640 px.
 - Grille : numéros à gauche (20 en haut → 15, puis B), une colonne par joueur, scores en haut.
   - *Évolution V1.4* : la grille affiche les 7 cases de la partie, du plus grand numéro au plus petit, Bull en bas. Une partie reprise garde ses propres numéros.
   - *Évolution V1.5* : en Cut Throat, une ligne discrète « Cut Throat · le plus bas gagne » au-dessus de la grille (rien en Standard), et les scores modifiés par une marque, « Corriger » ou « Rétablir » clignotent comme les cases. Une partie reprise garde sa propre variante (voir `2026-12-03-cricket-cut-throat-design.md`).
@@ -123,9 +123,9 @@ Score    40      0      0     25
 - **Rejouer avec les mêmes joueurs**.
   - *Évolution V1.4* : sur les mêmes numéros que la partie terminée (Classique, Au choix) ; en Aléatoire, nouveau tirage avec la même règle pour le Bull.
   - *Évolution V1.5* : dans la même variante (Standard ou Cut Throat) que la partie terminée (voir `2026-12-03-cricket-cut-throat-design.md`).
-  - *Évolution V1.6* : en 301 / 501, avec les mêmes réglages (départ, entrée et sortie double, saisie) ; nouveau tirage de l'ordre si « Ordre aléatoire » est coché, comme au Cricket (voir `2026-12-04-x01-design.md` § 6).
+  - *Évolution V1.6* : en 301 / 501, avec les mêmes réglages (départ, entrée et sortie double) ; nouveau tirage de l'ordre si « Ordre aléatoire » est coché, comme au Cricket (voir `2026-12-04-x01-design.md` § 6).
 - **Nouvelle partie** (retour à la préparation).
-- *Évolution V1.6* : en 301 / 501, même fenêtre, avec sous « Scores restants » le score restant et la moyenne par volée de chaque joueur ; « Corriger » retire la saisie gagnante sans reposer « Fini sur un double ? » (voir `2026-12-04-x01-design.md` § 6).
+- *Évolution V1.6* : en 301 / 501, même fenêtre, avec sous « Scores restants » le score restant et la moyenne par volée de chaque joueur, sous un en-tête « Reste » / « Moy. » *(décision PO, après essai)* ; « Corriger » retire la saisie gagnante sans reposer « Fini sur un double ? » (voir `2026-12-04-x01-design.md` § 6).
 - Une partie terminée n'est pas conservée (pas d'historique).
 
 ## 6. Persistance
@@ -135,10 +135,10 @@ Score    40      0      0     25
 - **Version du format** : les données stockées portent un numéro de version. Une partie sauvegardée dans un format incompatible après une mise à jour est abandonnée avec un message, sans migration en V1 *(choix assistant)*.
 - *Évolution V1.4* : la partie sauvegardée contient aussi ses numéros (mode, Bull inclus ou non, 7 cases) ; format v2. Une partie v1 en cours est reprise en Classique au lieu d'être abandonnée.
 - *Évolution V1.5* : la partie sauvegardée contient aussi sa variante ; format v3. Une partie v1 ou v2 en cours est reprise en Standard. Le réglage « Variante » de la préparation est mémorisé sur l'appareil (voir `2026-12-03-cricket-cut-throat-design.md`).
-- *Évolution V1.6* : la partie sauvegardée porte son jeu (`cricket` / `x01`) ; pour 301 / 501, ses réglages (départ, entrée double, sortie double, saisie) et son journal (une entrée par volée ou par fléchette, plus « fin de volée ») ; format v4. Une seule partie en cours, tous jeux confondus ; une sauvegarde v1, v2 ou v3 est reprise comme une partie de Cricket (voir `2026-12-04-x01-design.md` § 7).
+- *Évolution V1.6* : la partie sauvegardée porte son jeu (`cricket` / `x01`) ; pour 301 / 501, ses réglages (départ, entrée double, sortie double) et son journal (une entrée par volée ou par fléchette, plus « fin de volée », les deux pouvant se mêler) ; format v4. Une seule partie en cours, tous jeux confondus ; une sauvegarde v1, v2 ou v3 est reprise comme une partie de Cricket (voir `2026-12-04-x01-design.md` § 7).
 - **Joueurs récents** : liste de prénoms.
 - **Réglage « Numéros »** *(évolution V1.4)* : mode, sélection « Au choix » et case « Inclure le Bull ».
-- **Réglages « Jeu » et 301 / 501** *(évolution V1.6)* : jeu choisi, départ (et valeur libre), entrée double, sortie double, saisie ; valeurs invalides ou absentes → Cricket ; 501, entrée simple, sortie double, saisie par volée.
+- **Réglages « Jeu » et 301 / 501** *(évolution V1.6)* : jeu choisi, départ (et valeur libre), entrée double, sortie double, dernier mode de saisie utilisé en partie ; valeurs invalides ou absentes → Cricket ; 501, entrée simple, sortie double, saisie par volée.
 - Rien d'autre n'est stocké.
 
 ## 6 bis. Mises à jour de l'application

@@ -1,4 +1,8 @@
-/** Mode de saisie : total de la volée, ou fléchette par fléchette. */
+/**
+ * Mode de saisie de l'écran de partie : total de la volée, ou fléchette par
+ * fléchette. Ce n'est pas un réglage de la partie : il se change entre deux
+ * volées et une même partie peut mêler les deux (voir `computeX01`).
+ */
 export type X01Input = 'volley' | 'dart';
 
 /** Modes de saisie proposés, dans l'ordre d'affichage. */
@@ -10,7 +14,6 @@ export interface X01Settings {
   start: number;
   doubleIn: boolean;
   doubleOut: boolean;
-  input: X01Input;
 }
 
 /**

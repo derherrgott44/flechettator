@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fr } from '../../src/i18n/fr';
-import { loadGame, saveX01Game } from '../../src/storage';
-import type { X01Settings, X01State } from '../../src/x01/types';
+import { loadGame, loadX01Preferences, saveX01Game, saveX01Preferences } from '../../src/storage';
+import type { X01Input, X01Settings, X01State } from '../../src/x01/types';
 import { formatAverage, onX01Victory, type X01VictoryContext } from '../../src/ui/x01-game';
 import { navigate } from '../../src/ui/router';
 
 let app: HTMLElement;
 
-const V: X01Settings = { start: 501, doubleIn: false, doubleOut: true, input: 'volley' };
+const V: X01Settings = { start: 501, doubleIn: false, doubleOut: true };
 
 beforeEach(() => {
   localStorage.clear();
@@ -21,8 +21,12 @@ afterEach(() => {
   delete (navigator as { vibrate?: unknown }).vibrate;
 });
 
-/** Sauvegarde une partie X01 Léa / Tom avec `settings` puis affiche l'écran de partie. */
-function start(settings: X01Settings): void {
+/**
+ * Sauvegarde une partie X01 Léa / Tom avec `settings`, mémorise `input` comme
+ * dernier mode de saisie utilisé puis affiche l'écran de partie.
+ */
+function start(settings: X01Settings, input: X01Input = 'volley'): void {
+  saveX01Preferences({ ...loadX01Preferences(), input });
   saveX01Game({ players: ['Léa', 'Tom'], settings, log: [] });
   navigate('game');
 }
@@ -97,7 +101,8 @@ describe('écran de partie X01', () => {
     expect(row(0).querySelector('.x01-average')?.textContent).toBe('–');
     expect(app.querySelector('p.x01-rules')?.textContent).toBe('Sortie double');
     start({ ...V, doubleOut: false });
-    expect(app.querySelector('p.x01-rules')).toBeNull();
+    // La ligne du haut reste (elle porte le sélecteur de saisie), sans texte.
+    expect(app.querySelector('p.x01-rules')?.textContent).toBe('');
     start({ ...V, doubleIn: true });
     expect(app.querySelector('p.x01-rules')?.textContent).toBe('Entrée double · Sortie double');
   });
@@ -285,14 +290,14 @@ describe('écran de partie X01', () => {
   });
 
   it('en saisie par fléchette, le tableau et les boutons s’affichent', () => {
-    start({ ...V, input: 'dart' });
+    start(V, 'dart');
     expect(remaining()).toEqual(['501', '501']);
     expect(app.querySelector('#undo')).not.toBeNull();
     expect(app.querySelector('p.x01-rules')?.textContent).toBe('Sortie double');
   });
 });
 
-const D: X01Settings = { ...V, input: 'dart' };
+const D: X01Settings = V;
 
 function segment(s: string): HTMLButtonElement {
   const el = app.querySelector<HTMLButtonElement>(`button.segment[data-segment="${s}"]`);
@@ -310,9 +315,9 @@ function darts(player: number): string | null | undefined {
 
 describe('écran de partie X01, saisie par fléchette', () => {
   it('affiche le pavé de segments à la place du pavé numérique', () => {
-    start(D);
-    expect(app.querySelector('.volley-pad')).toBeNull();
-    expect(app.querySelector('button.key')).toBeNull();
+    start(D, 'dart');
+    expect(app.querySelector<HTMLElement>('.volley-pad')!.hidden).toBe(true);
+    expect(app.querySelector<HTMLElement>('.dart-pad')!.hidden).toBe(false);
     const segments = [...app.querySelectorAll<HTMLButtonElement>('button.segment')].map((b) => b.dataset.segment);
     // Pas de touche « Raté » : « Fin de volée » complète la volée par des ratés.
     expect(segments).toEqual([...Array.from({ length: 20 }, (_, i) => String(i + 1)), '25', '50']);
@@ -327,7 +332,7 @@ describe('écran de partie X01, saisie par fléchette', () => {
 
   it('modificateur Triple puis 20 enregistre un T20 et se désactive', () => {
     const vibrate = mockVibrate();
-    start(D);
+    start(D, 'dart');
     modifier(3).click();
     expect(modifier(3).getAttribute('aria-pressed')).toBe('true');
     expect(modifier(2).getAttribute('aria-pressed')).toBe('false');
@@ -343,7 +348,7 @@ describe('écran de partie X01, saisie par fléchette', () => {
   });
 
   it('retoucher le modificateur l’annule ; 25 et 50 l’ignorent', () => {
-    start(D);
+    start(D, 'dart');
     modifier(2).click();
     expect(modifier(2).getAttribute('aria-pressed')).toBe('true');
     modifier(2).click();
@@ -363,7 +368,7 @@ describe('écran de partie X01, saisie par fléchette', () => {
   });
 
   it('après 3 fléchettes la main passe', () => {
-    start(D);
+    start(D, 'dart');
     segment('20').click();
     segment('20').click();
     segment('20').click();
@@ -375,7 +380,7 @@ describe('écran de partie X01, saisie par fléchette', () => {
   });
 
   it('Fin de volée complète par des ratés', () => {
-    start(D);
+    start(D, 'dart');
     segment('20').click();
     app.querySelector<HTMLButtonElement>('button.end-volley')!.click();
     expect(savedLog()).toEqual([{ kind: 'dart', segment: 20, multiplier: 1 }, { kind: 'end' }]);
@@ -386,7 +391,7 @@ describe('écran de partie X01, saisie par fléchette', () => {
   it('sortie double : finir sur D20 gagne, sur 20 simple est un bust', () => {
     const vibrate = mockVibrate();
     const spy = vi.fn();
-    start({ ...D, start: 40 });
+    start({ ...D, start: 40 }, 'dart');
     onX01Victory(spy);
     segment('20').click();
     segment('20').click();
@@ -406,7 +411,7 @@ describe('écran de partie X01, saisie par fléchette', () => {
   });
 
   it('bust sur la 1re fléchette : score de début de volée, « Bust ! », main au suivant', () => {
-    start({ ...D, start: 40 });
+    start({ ...D, start: 40 }, 'dart');
     modifier(3).click();
     segment('20').click();
     expect(savedLog()).toEqual([{ kind: 'dart', segment: 20, multiplier: 3 }]);
@@ -420,7 +425,7 @@ describe('écran de partie X01, saisie par fléchette', () => {
   });
 
   it('bust sur la 2e fléchette : score de début de volée, « Bust ! », main au suivant', () => {
-    start({ ...D, start: 40 });
+    start({ ...D, start: 40 }, 'dart');
     segment('5').click();
     expect(row(0).querySelector('.x01-projected')?.textContent).toBe('35');
     modifier(3).click();
@@ -437,7 +442,7 @@ describe('écran de partie X01, saisie par fléchette', () => {
   });
 
   it('après la victoire, « Fin de volée » et les touches sont désactivées', () => {
-    start({ ...D, start: 40 });
+    start({ ...D, start: 40 }, 'dart');
     modifier(2).click();
     segment('20').click();
     expect(remaining()[0]).toBe('0');
@@ -453,7 +458,7 @@ describe('écran de partie X01, saisie par fléchette', () => {
   });
 
   it('entrée double : les fléchettes avant le premier double ne comptent pas', () => {
-    start({ ...D, doubleIn: true });
+    start({ ...D, doubleIn: true }, 'dart');
     segment('20').click();
     expect(row(0).querySelector('.x01-projected')?.textContent).toBe('501');
     modifier(2).click();
@@ -464,7 +469,7 @@ describe('écran de partie X01, saisie par fléchette', () => {
   });
 
   it('Corriger retire une fléchette à la fois', () => {
-    start(D);
+    start(D, 'dart');
     modifier(3).click();
     segment('20').click();
     modifier(3).click();
@@ -477,7 +482,7 @@ describe('écran de partie X01, saisie par fléchette', () => {
   });
 
   it('Corriger et Rétablir désactivent le modificateur', () => {
-    start(D);
+    start(D, 'dart');
     segment('20').click();
     modifier(3).click();
     click('undo');
@@ -489,7 +494,7 @@ describe('écran de partie X01, saisie par fléchette', () => {
   });
 
   it('Corriger après un changement de main rend la main au joueur précédent', () => {
-    start(D);
+    start(D, 'dart');
     segment('20').click();
     segment('20').click();
     segment('20').click();
@@ -498,6 +503,148 @@ describe('écran de partie X01, saisie par fléchette', () => {
     expect(darts(0)).toBe('20 · 20 · –');
     expect(row(0).querySelector('.x01-projected')?.textContent).toBe('461');
     expect(remaining()).toEqual(['501', '501']);
+  });
+});
+
+function modeButton(input: X01Input): HTMLButtonElement {
+  const el = app.querySelector<HTMLButtonElement>(`button.x01-mode[data-input="${input}"]`);
+  if (!el) throw new Error(`sélecteur introuvable : ${input}`);
+  return el;
+}
+
+/** Mode de saisie affiché : pressé sur le sélecteur et pavé visible correspondant. */
+function shownMode(): X01Input {
+  const volleyShown = !app.querySelector<HTMLElement>('.volley-pad')!.hidden;
+  const dartShown = !app.querySelector<HTMLElement>('.dart-pad')!.hidden;
+  expect(volleyShown).not.toBe(dartShown);
+  const pressed = volleyShown ? 'volley' : 'dart';
+  expect(modeButton(pressed).getAttribute('aria-pressed')).toBe('true');
+  expect(modeButton(pressed === 'volley' ? 'dart' : 'volley').getAttribute('aria-pressed')).toBe('false');
+  return pressed;
+}
+
+describe('écran de partie X01, sélecteur de saisie', () => {
+  it('sur la ligne du haut, à droite des règles, mode initial = dernier mode utilisé', () => {
+    start(V);
+    const top = app.querySelector('.x01-top')!;
+    expect(top.firstElementChild?.matches('p.x01-rules')).toBe(true);
+    expect([...top.querySelectorAll('button.x01-mode')].map((b) => b.textContent)).toEqual([
+      fr.inputVolleyShort,
+      fr.inputDartShort,
+    ]);
+    expect(fr.inputVolleyShort).toBe('Volée');
+    expect(fr.inputDartShort).toBe('Fléchettes');
+    expect(app.querySelector('section.x01')?.firstElementChild).toBe(top);
+    expect(shownMode()).toBe('volley');
+    start(V, 'dart');
+    expect(shownMode()).toBe('dart');
+    expect(darts(0)).toBe('– · – · –');
+  });
+
+  it('bascule : pavé changé, préférence mise à jour, journal et Rétablir inchangés', () => {
+    start(V);
+    type('60');
+    click('undo');
+    press('45');
+    modeButton('dart').click();
+    expect(shownMode()).toBe('dart');
+    expect(loadX01Preferences().input).toBe('dart');
+    expect(savedLog()).toEqual([]);
+    expect(app.querySelector<HTMLButtonElement>('#redo')!.disabled).toBe(false);
+    expect(darts(0)).toBe('– · – · –');
+    modifier(3).click();
+    modeButton('volley').click();
+    expect(shownMode()).toBe('volley');
+    expect(loadX01Preferences().input).toBe('volley');
+    // Le total en cours de frappe est vidé, le modificateur remis à simple.
+    expect(app.querySelector('output.volley-display')?.textContent).toBe('');
+    expect(modifier(3).getAttribute('aria-pressed')).toBe('false');
+    expect(row(0).querySelector('.x01-darts')).toBeNull();
+    expect(row(0).querySelector('.x01-projected')).toBeNull();
+    click('redo');
+    expect(savedLog()).toEqual([{ kind: 'volley', total: 60 }]);
+    // Retoucher le mode affiché ne change rien.
+    modeButton('volley').click();
+    expect(shownMode()).toBe('volley');
+  });
+
+  it('désactivé dès la 1re fléchette, réactivé à la fin de la volée ou si on la corrige', () => {
+    start(V, 'dart');
+    const modes = () => [modeButton('volley').disabled, modeButton('dart').disabled];
+    expect(modes()).toEqual([false, false]);
+    segment('20').click();
+    expect(modes()).toEqual([true, true]);
+    modeButton('volley').click();
+    expect(shownMode()).toBe('dart');
+    click('undo');
+    expect(modes()).toEqual([false, false]);
+    segment('20').click();
+    segment('20').click();
+    app.querySelector<HTMLButtonElement>('button.end-volley')!.click();
+    expect(modes()).toEqual([false, false]);
+  });
+
+  it('partie mixte jusqu’à la victoire, sélecteur désactivé ensuite', () => {
+    const spy = vi.fn();
+    start({ ...V, start: 100 });
+    onX01Victory(spy);
+    type('60');
+    modeButton('dart').click();
+    segment('20').click();
+    app.querySelector<HTMLButtonElement>('button.end-volley')!.click();
+    expect(remaining()).toEqual(['40', '80']);
+    modeButton('volley').click();
+    type('0');
+    type('20');
+    modeButton('dart').click();
+    modifier(2).click();
+    segment('20').click();
+    expect(savedLog()).toEqual([
+      { kind: 'volley', total: 60 },
+      { kind: 'dart', segment: 20, multiplier: 1 },
+      { kind: 'end' },
+      { kind: 'volley', total: 0 },
+      { kind: 'volley', total: 20 },
+      { kind: 'dart', segment: 20, multiplier: 2 },
+    ]);
+    expect(remaining()).toEqual(['0', '60']);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy.mock.calls[0][0].winner).toBe(0);
+    expect(modeButton('volley').disabled).toBe(true);
+    expect(modeButton('dart').disabled).toBe(true);
+  });
+
+  it('Corriger une volée par total en mode fléchettes : état recalculé, sélecteur utilisable', () => {
+    start(V);
+    type('60');
+    modeButton('dart').click();
+    click('undo');
+    expect(shownMode()).toBe('dart');
+    expect(row(0).classList.contains('active')).toBe(true);
+    expect(darts(0)).toBe('– · – · –');
+    expect(row(0).querySelector('.x01-projected')?.textContent).toBe('501');
+    expect(modeButton('volley').disabled).toBe(false);
+  });
+
+  it('Corriger qui rouvre une volée commencée par fléchette repasse en mode fléchettes', () => {
+    start(V, 'dart');
+    segment('20').click();
+    segment('20').click();
+    segment('20').click();
+    modeButton('volley').click();
+    click('undo');
+    expect(shownMode()).toBe('dart');
+    expect(loadX01Preferences().input).toBe('dart');
+    expect(darts(0)).toBe('20 · 20 · –');
+    expect(modeButton('volley').disabled).toBe(true);
+  });
+
+  it('reprise d’une volée commencée par fléchette : pavé des fléchettes même si le dernier mode était la volée', () => {
+    saveX01Preferences({ ...loadX01Preferences(), input: 'volley' });
+    saveX01Game({ players: ['Léa', 'Tom'], settings: V, log: [{ kind: 'dart', segment: 20, multiplier: 1 }] });
+    navigate('game');
+    expect(shownMode()).toBe('dart');
+    expect(darts(0)).toBe('20 · – · –');
   });
 });
 
