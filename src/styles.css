@@ -1033,7 +1033,9 @@ input {
 }
 
 /*
- * Message de fin de volée en 301 / 501, en plein écran par-dessus la partie.
+ * Message de fin de volée en 301 / 501, en plein écran par-dessus la partie :
+ * score et bande du bord gauche à la couleur du joueur (`--color`). La bande
+ * est une ombre intérieure, qui ne décale pas le texte.
  * Les tailles du nom et du score sont ajustées par fitText. `touch-action` :
  * un doigt qui glisse sur le message ne fait pas défiler l'écran dessous.
  */
@@ -1045,16 +1047,13 @@ input {
   align-items: center;
   justify-content: center;
   gap: 16px;
-  padding: 16px;
+  padding: 16px 20px;
   background: var(--bg);
+  box-shadow: inset 12px 0 0 var(--color);
   text-align: center;
   white-space: nowrap;
   touch-action: none;
   user-select: none;
-}
-
-.volley-message.max {
-  background: var(--mark);
 }
 
 /*
@@ -1067,7 +1066,12 @@ input {
   overflow: hidden;
 }
 
+.volley-message-name {
+  font-weight: bold;
+}
+
 .volley-message-score {
+  color: var(--color);
   font-weight: bold;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
@@ -1116,6 +1120,32 @@ input {
 .dialog-message {
   margin: 0;
   opacity: 0.85;
+}
+
+/* Fenêtre du code de la télé : saisie en grands chiffres et état de la liaison. */
+.tv-code {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tv-code-input {
+  width: 100%;
+  min-height: 56px;
+  border: 1px solid #4a4d55;
+  border-radius: 8px;
+  background: #1f2025;
+  font-size: 1.75rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.2em;
+  text-align: center;
+}
+
+/* Hauteur de deux lignes réservée : la fenêtre ne bouge pas quand le message change. */
+.tv-code-status {
+  min-height: 2.8em;
+  margin: 0;
+  line-height: 1.4;
 }
 
 .dialog-action.primary {

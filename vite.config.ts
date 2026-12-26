@@ -9,12 +9,34 @@ export default defineConfig(({ command }) => ({
   define: {
     __APP_VERSION__: JSON.stringify(appVersion() + (command === 'serve' ? '-dev' : '')),
   },
+  build: {
+    rolldownOptions: {
+      input: { index: 'index.html', tv: 'tv/index.html' },
+      output: {
+        // Préfixes « tv- » et « peer- » : fichiers propres à la télé, hors du précache
+        // et comptés à part (scripts/check-size.mjs). La page télé donne « tv-* » à
+        // son script et à ses styles.
+        assetFileNames: ({ names }) => {
+          if (names.includes('awake.mp4')) return 'assets/tv-[name]-[hash][extname]';
+          // PeerJS, livré tel quel et chargé à la demande par src/tv/transport.ts.
+          if (names.includes('peerjs.min.js')) return 'assets/peer-[hash][extname]';
+          return 'assets/[name]-[hash][extname]';
+        },
+      },
+    },
+  },
   plugins: [
     VitePWA({
       // Mise à jour à la demande : l'application décide quand recharger (src/pwa.ts).
       registerType: 'prompt',
       // Logo de l'accueil, à précacher pour l'affichage hors ligne.
       includeAssets: ['icons/logo.svg'],
+      workbox: {
+        // La télé n'est pas téléchargée d'office ; le code partagé avec elle l'est.
+        globIgnores: ['tv/**', 'assets/tv-*', 'assets/peer-*'],
+        // Sur un appareil où l'application est installée, /tv/ reste la page télé.
+        navigateFallbackDenylist: [/^\/flechettator\/tv(?:[/?]|$)/],
+      },
       manifest: {
         name: 'Le Fléchettator',
         // Nom sous l'icône : Android coupe au-delà d'environ 12 caractères.

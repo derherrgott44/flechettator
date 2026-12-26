@@ -16,13 +16,13 @@ const SECTOR_OUTER = 122;
 const NUMBER_RADIUS = 141;
 
 /** Point à `radius` du centre, à `deg` degrés (0 = haut, sens horaire), arrondi au centième. */
-function point(radius: number, deg: number): [number, number] {
+export function point(radius: number, deg: number): [number, number] {
   const rad = ((deg - 90) * Math.PI) / 180;
   const round = (v: number): number => Math.round(v * 100) / 100;
   return [round(radius * Math.cos(rad)), round(radius * Math.sin(rad))];
 }
 
-function svgElement<K extends keyof SVGElementTagNameMap>(
+export function svgElement<K extends keyof SVGElementTagNameMap>(
   name: K,
   attributes: Record<string, string | number>,
 ): SVGElementTagNameMap[K] {

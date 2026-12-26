@@ -15,6 +15,8 @@ export interface DialogAction {
 export interface DialogOptions {
   title: string;
   message?: string;
+  /** Contenu libre, placé entre le message et les boutons. */
+  content?: HTMLElement;
   /** Boutons, empilés en pleine largeur dans l'ordre donné. */
   actions: DialogAction[];
 }
@@ -34,7 +36,7 @@ let dialogCount = 0;
  *   referme pas.
  * - La fonction de fermeture peut être appelée plusieurs fois sans effet.
  */
-export function openDialog({ title, message, actions }: DialogOptions): () => void {
+export function openDialog({ title, message, content, actions }: DialogOptions): () => void {
   const trigger = document.activeElement;
   const titleId = `dialog-title-${++dialogCount}`;
 
@@ -58,6 +60,7 @@ export function openDialog({ title, message, actions }: DialogOptions): () => vo
     text.textContent = message;
     panel.append(text);
   }
+  if (content) panel.append(content);
 
   const buttons = document.createElement('div');
   buttons.className = 'actions';

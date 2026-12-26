@@ -9,6 +9,8 @@ import {
   loadNumbersSettings,
   loadRandomOrder,
   loadRecentPlayers,
+  loadTvCode,
+  loadTvHostCode,
   loadVariant,
   loadX01Preferences,
   rememberPlayers,
@@ -16,6 +18,8 @@ import {
   saveRandomOrder,
   saveGame,
   saveGameKind,
+  saveTvCode,
+  saveTvHostCode,
   saveVariant,
   saveX01Game,
   saveX01Preferences,
@@ -337,4 +341,15 @@ describe('partie X01 et réglages (format v4)', () => {
     saveGameKind('x01');
     expect(loadGameKind()).toBe('x01');
   });
+});
+
+it('codes de la télé : mémorisés à part, oubli, valeur illisible', () => {
+  expect([loadTvCode(), loadTvHostCode()]).toEqual([null, null]);
+  saveTvCode('482915');
+  saveTvHostCode('111222');
+  expect([loadTvCode(), loadTvHostCode()]).toEqual(['482915', '111222']);
+  saveTvCode(null);
+  expect([loadTvCode(), loadTvHostCode()]).toEqual([null, '111222']);
+  localStorage.setItem('flechettator.tvCode', '482915');
+  expect(loadTvCode()).toBeNull();
 });

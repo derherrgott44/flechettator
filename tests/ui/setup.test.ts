@@ -12,6 +12,8 @@ import {
   saveGame,
   saveVariant,
 } from '../../src/storage';
+import type { DrawMessage } from '../../src/tv/protocol';
+import { onPublish } from '../../src/tv/publish';
 import { currentScreen, navigate } from '../../src/ui/router';
 import { variantForStart } from '../../src/ui/setup';
 
@@ -415,6 +417,81 @@ describe('ordre aléatoire', () => {
     await vi.advanceTimersByTimeAsync(3000);
     expect(currentScreen()).toBe('game');
     expect(loadGame()).toEqual({ status: 'ok', game: { v: 4, game: 'cricket', players: ['Tom', 'Max', 'Léa'], log: [], numbers: classicNumbers(), variant: 'standard' } });
+  });
+});
+
+describe('tirage au sort annoncé à l’écran relié', () => {
+  /** Tirages et états envoyés, dans l'ordre. */
+  let sent: (DrawMessage | 'état')[];
+  const names = { players: ['Léa', 'Tom', 'Max'], order: [1, 2, 0] };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    // random() = 0 : Fisher-Yates donne [1, 2, 0] → Tom, Max, Léa.
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    sent = [];
+    threePlayers();
+    onPublish((message) => sent.push(message.t === 'draw' ? message : 'état'));
+  });
+
+  afterEach(() => {
+    onPublish(null);
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('mélange au début, ordre à l’annonce, puis la partie', async () => {
+    type(nameInputs()[0], ' Léa ');
+    check(randomOrderBox(), true);
+    button('.start-game').click();
+    expect(sent).toEqual([{ t: 'draw', ...names, phase: 'shuffle' }]);
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(sent).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(app.querySelector('.order-reveal')).not.toBeNull();
+    expect(sent.slice(1)).toEqual([{ t: 'draw', ...names, phase: 'reveal' }]);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(currentScreen()).toBe('game');
+    expect(sent.slice(2)).toEqual(['état']);
+  });
+
+  it('animations réduites sur le téléphone : l’annonce seulement', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce') }));
+    check(randomOrderBox(), true);
+    button('.start-game').click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sent).toEqual([{ t: 'draw', ...names, phase: 'reveal' }]);
+  });
+
+  it('écran quitté pendant le mélange : pas d’annonce', async () => {
+    check(randomOrderBox(), true);
+    button('.start-game').click();
+    navigate('home');
+    await vi.runAllTimersAsync();
+    expect(sent.slice(1)).toEqual(['état']);
+  });
+
+  it('sans ordre aléatoire, ou à 1 joueur : aucun tirage', () => {
+    button('.start-game').click();
+    expect(sent).toEqual(['état']);
+    navigate('setup');
+    check(randomOrderBox(), true);
+    button('[data-count="1"]').click();
+    type(nameInputs()[0], 'Léa');
+    sent = [];
+    button('.start-game').click();
+    expect(sent).toEqual(['état']);
+  });
+
+  it('envoi impossible : le tirage du téléphone continue', async () => {
+    onPublish(() => {
+      throw new Error('liaison fermée');
+    });
+    check(randomOrderBox(), true);
+    button('.start-game').click();
+    await vi.advanceTimersByTimeAsync(5600);
+    expect(currentScreen()).toBe('game');
   });
 });
 

@@ -3,11 +3,13 @@ import type { GameState } from '../cricket/types';
 import { fr } from '../i18n/fr';
 import { keepScreenOn, releaseScreen } from '../platform';
 import { clearGame, loadRandomOrder, saveGame, saveX01Game } from '../storage';
+import { publishDraw } from '../tv/publish';
 import type { X01State } from '../x01/types';
 import { launchConfetti } from './confetti';
 import { animateDraw, drawList, drawOrder, revealOrder } from './draw';
 import type { VictoryContext } from './game';
 import { icon } from './icons';
+import { normalizeNames } from './players';
 import { navigate } from './router';
 import { formatAverage, type X01VictoryContext } from './x01-game';
 
@@ -213,7 +215,7 @@ export function nextNumbers(numbers: GameNumbers, random: () => number = Math.ra
 /**
  * « Rejouer » : nouvelle partie avec les mêmes joueurs, dans le même ordre ou,
  * avec l'ordre aléatoire (et au moins 2 joueurs), dans un ordre tiré au sort
- * après l'animation ; elle est sauvegardée par `saveReplay` puis affichée.
+ * après l'animation, montrée en même temps sur l'écran relié ; elle est sauvegardée par `saveReplay` puis affichée.
  * Rien n'est lancé si l'écran est quitté pendant le tirage.
  */
 async function replay(
@@ -228,8 +230,11 @@ async function replay(
     const list = drawList(players);
     panel.replaceChildren(title, list);
     const order = drawOrder(players.length);
+    const names = normalizeNames(players);
+    publishDraw({ players: names, order, phase: 'shuffle' });
     await animateDraw(list, order);
     if (!list.isConnected) return;
+    publishDraw({ players: names, order, phase: 'reveal' });
     next = order.map((i) => players[i]);
     if (!(await revealOrder(panel.parentElement ?? panel, next))) return;
   }

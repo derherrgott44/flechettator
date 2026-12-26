@@ -1,6 +1,7 @@
 import { fr } from '../i18n/fr';
 import { keepScreenOn, vibrate } from '../platform';
 import { loadGame, loadX01Preferences, saveX01Game, saveX01Preferences } from '../storage';
+import { publishGame } from '../tv/publish';
 import { computeX01, dartLabel, isPossibleVolley, isValidDart, needsDoubleConfirm } from '../x01/engine';
 import { finishLabel, suggestFinishes } from '../x01/finish';
 import type { Dart, X01Entry, X01Input, X01PlayerState, X01Settings, X01State } from '../x01/types';
@@ -8,6 +9,7 @@ import { openDialog } from './dialog';
 import { fitText } from './fit';
 import { confirmQuit, flash } from './game';
 import { icon } from './icons';
+import { PLAYER_COLORS } from './player-colors';
 import { navigate } from './router';
 import { showVolleyMessage } from './volley-message';
 
@@ -126,11 +128,11 @@ function rulesText(settings: X01Settings): string {
  * Bust ») ; rien avant sa première volée, donc jamais en solo.
  *
  * Fin de volée : le score de la volée (ou « Bust ! », avec une vibration plus
- * longue) s'affiche 2 secondes en plein écran, dans les deux modes de saisie
- * (voir `showVolleyMessage`) ; un toucher le ferme plus tôt sans rien saisir.
- * Pas de message pour la volée gagnante, ni après « Corriger », ni à la
- * reprise d'une partie ; « Rétablir » l'affiche si la saisie remise termine
- * une volée.
+ * longue) s'affiche 2 secondes en plein écran, à la couleur du joueur, dans
+ * les deux modes de saisie (voir `showVolleyMessage`) ; un toucher le ferme
+ * plus tôt sans rien saisir. Pas de message pour la volée gagnante, ni après
+ * « Corriger », ni à la reprise d'une partie ; « Rétablir » l'affiche si la
+ * saisie remise termine une volée.
  *
  * Mode de saisie (décision PO, après essai) : ce n'est pas un réglage de la
  * partie. Le pavé affiché à l'ouverture est celui du dernier mode utilisé sur
@@ -453,6 +455,7 @@ export function render(root: HTMLElement): void {
     log.push(entry);
     multiplier = 1;
     saveX01Game({ players, settings, log });
+    publishGame(true);
     const state = compute();
     update(state);
     updateHistoryButtons();
@@ -465,7 +468,12 @@ export function render(root: HTMLElement): void {
     }
     const { volleys, lastVolley, remaining } = state.players[player];
     if (lastVolley && volleys > before.players[player].volleys) {
-      closeMessage = showVolleyMessage(screen, volleyStatus, { name: players[player], ...lastVolley, remaining });
+      closeMessage = showVolleyMessage(screen, volleyStatus, {
+        name: players[player],
+        ...lastVolley,
+        remaining,
+        color: PLAYER_COLORS[player],
+      });
     }
   };
 
@@ -528,6 +536,7 @@ export function render(root: HTMLElement): void {
     redoStack.push(log.pop()!);
     multiplier = 1;
     saveX01Game({ players, settings, log });
+    publishGame(false);
     const state = compute();
     closeMessage();
     update(state);

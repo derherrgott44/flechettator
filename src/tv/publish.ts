@@ -1,0 +1,68 @@
+import { loadGame } from '../storage';
+import { currentScreen, onNavigate } from '../ui/router';
+import { TV_PROTOCOL, type DrawMessage, type StateMessage } from './protocol';
+
+type Recipient = (message: StateMessage | DrawMessage) => void;
+
+let recipient: Recipient | null = null;
+/** Les changements d'écran sont déjà suivis (`onNavigate` ne permet pas de se désabonner). */
+let followsScreens = false;
+
+/**
+ * Enregistre le destinataire des états et des tirages ; null pour le retirer. Il reçoit la
+ * partie à chaque saisie, correction ou changement d'écran, mais pas l'état du
+ * moment : voir {@link currentState}.
+ *
+ * L'abonnement aux changements d'écran se fait ici, au premier destinataire, et
+ * non au chargement du module : le routeur et les écrans, qui importent ce
+ * module, s'importent en cercle.
+ */
+export function onPublish(send: Recipient | null): void {
+  recipient = send;
+  if (!send || followsScreens) return;
+  followsScreens = true;
+  onNavigate(() => publishGame(false));
+}
+
+/**
+ * Envoie la partie sauvegardée si l'écran de partie est affiché, sinon null.
+ * À appeler après la sauvegarde. `live` : une saisie vient d'être faite (faux
+ * pour une correction ou un changement d'écran).
+ *
+ * Sans destinataire, ne fait rien et ne lit pas la sauvegarde. Une erreur du
+ * destinataire est ignorée : la télé ne doit jamais gêner la saisie.
+ */
+export function publishGame(live: boolean): void {
+  if (recipient) deliver(currentState(live));
+}
+
+/**
+ * Annonce le tirage à la télé ; sans destinataire, ne fait rien ; ne lève
+ * jamais. À appeler au début du mélange (`shuffle`) puis à l'annonce de l'ordre
+ * (`reveal`), avec des noms nettoyés (`normalizeNames`).
+ *
+ * Quand ce téléphone réduit les animations, il ne mélange rien : `shuffle`
+ * n'est alors pas envoyé.
+ */
+export function publishDraw(message: Omit<DrawMessage, 't'>): void {
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  if (message.phase === 'shuffle' && reduced) return;
+  deliver({ t: 'draw', ...message });
+}
+
+function deliver(message: StateMessage | DrawMessage): void {
+  try {
+    recipient?.(message);
+  } catch {
+    // Liaison perdue : l'état complet sera renvoyé à la reconnexion.
+  }
+}
+
+/**
+ * État à envoyer à la télé, relu de la sauvegarde. `game` est null hors de
+ * l'écran de partie, même si une partie est à reprendre.
+ */
+export function currentState(live: boolean): StateMessage {
+  const saved = currentScreen() === 'game' ? loadGame() : null;
+  return { t: 'state', v: TV_PROTOCOL, game: saved?.status === 'ok' ? saved.game : null, live };
+}

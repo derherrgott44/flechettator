@@ -40,7 +40,7 @@
 | Situation | Message |
 |---|---|
 | Volée normale | Léa, **100**, reste 401 |
-| 180 | Léa, **180 !** sur fond rouge, reste 321 |
+| 180 | Léa, **180 !**, reste 321 |
 | Volée à zéro | Léa, **0**, reste 401 |
 | Bust | Léa, **Bust !**, reste 81 (score du début de volée) |
 | Victoire | aucun message : la fenêtre de victoire s'ouvre, comme aujourd'hui |
@@ -61,7 +61,8 @@
 
 ## 5. Présentation
 
-- Fond opaque sombre de l'application ; rouge pour 180. Pas d'animation.
+- Fond opaque sombre de l'application. Pas d'animation.
+  - *Évolution V1.9* : le score, « 180 ! » et « Bust ! » sont à la couleur du joueur, avec une bande de cette couleur sur le côté, comme sur l'écran télé (`2026-12-26-ecran-tele-design.md` § 4.2). « 180 ! » n'a plus de fond rouge *(décision PO : un fond vif fatigue les yeux)*.
 - Le nom tient sur une ligne, jusqu'à 15 caractères ; le nombre occupe la plus grande place possible sans être coupé, à 360 px de large.
 - Le message est annoncé par les lecteurs d'écran et ne prend pas le focus *(choix assistant)*.
 

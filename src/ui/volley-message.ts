@@ -17,9 +17,10 @@ const SCORE_HEIGHT_RATIO = 0.4;
 
 /**
  * Affiche en plein écran le score de la volée qui vient de se terminer : nom
- * du joueur, points retenus (« 180 ! » sur fond rouge, « Bust ! ») et score
- * restant. Le message est ajouté à `parent` et ne prend pas le focus. Renvoie sa
- * fermeture, appelable plusieurs fois.
+ * du joueur, points retenus (« 180 ! », « Bust ! ») et score restant. Les points
+ * et la bande du bord gauche sont à la couleur `color` du joueur. Le message est
+ * ajouté à `parent` et ne prend pas le focus. Renvoie sa fermeture, appelable
+ * plusieurs fois.
  *
  * Il est annoncé aux lecteurs d'écran par `status`, zone `role="status"` déjà
  * présente dans l'écran (une zone insérée déjà remplie n'est souvent pas lue),
@@ -35,13 +36,13 @@ const SCORE_HEIGHT_RATIO = 0.4;
 export function showVolleyMessage(
   parent: HTMLElement,
   status: HTMLElement,
-  message: { name: string; points: number; bust: boolean; remaining: number },
+  message: { name: string; points: number; bust: boolean; remaining: number; color: string },
 ): () => void {
   const overlay = document.createElement('div');
   overlay.className = 'volley-message';
   overlay.setAttribute('aria-hidden', 'true');
+  overlay.style.setProperty('--color', message.color);
   const max = !message.bust && message.points === MAX_VOLLEY;
-  overlay.classList.toggle('max', max);
 
   const line = (part: string, text: string): HTMLElement => {
     const el = document.createElement('div');

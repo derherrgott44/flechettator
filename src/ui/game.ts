@@ -4,6 +4,7 @@ import { BULL, type GameState, type Mark, type Target, type Variant } from '../c
 import { fr } from '../i18n/fr';
 import { keepScreenOn, releaseScreen, vibrate } from '../platform';
 import { clearGame, loadGame, saveGame } from '../storage';
+import { publishGame } from '../tv/publish';
 import { openDialog } from './dialog';
 import { fitText } from './fit';
 import { icon } from './icons';
@@ -212,6 +213,7 @@ export function render(root: HTMLElement): void {
     const before = computeState(players.length, log, targets, variant);
     log.push(entry);
     saveGame({ players, log, numbers, variant });
+    publishGame(true);
     const state = computeState(players.length, log, targets, variant);
     update(state);
     updateHistoryButtons();
@@ -245,6 +247,7 @@ export function render(root: HTMLElement): void {
     const removed = log.pop()!;
     redoStack.push(removed);
     saveGame({ players, log, numbers, variant });
+    publishGame(false);
     const after = computeState(players.length, log, targets, variant);
     update(after);
     updateHistoryButtons();

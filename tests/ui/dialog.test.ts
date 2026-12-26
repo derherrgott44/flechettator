@@ -85,6 +85,15 @@ describe('fenêtre de confirmation', () => {
     expect(overlay()).toBeNull();
   });
 
+  it('place le contenu libre entre le message et les boutons', () => {
+    const content = document.createElement('input');
+    openDialog({ title: 'Code', message: 'Explication', content, actions: [{ label: 'Oui', onSelect: vi.fn() }] });
+    const panel = overlay()!.querySelector('.dialog-panel')!;
+    expect(content.parentElement).toBe(panel);
+    expect(content.previousElementSibling?.className).toBe('dialog-message');
+    expect(content.nextElementSibling?.className).toBe('actions');
+  });
+
   it('ignore un clic sur le fond qui n’a pas commencé sur le fond (fin d’appui long)', () => {
     openSample();
     overlay()!.click();

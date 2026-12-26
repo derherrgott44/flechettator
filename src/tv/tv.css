@@ -1,0 +1,870 @@
+/* Écran télé : dessiné pour 960 × 540 px, mis à l'échelle par `--scale` (src/tv/screens.ts). */
+:root {
+  --bg: #2b2d33;
+  --fg: #f4f4f4;
+  --ink: #15161a;
+  --aim: #ffd23f;
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html {
+  /* Teinte de la vidéo anti-veille, au cas où elle ne serait pas lue. */
+  background: #24262b;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+  color: var(--fg);
+  font-family: Roboto, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+p {
+  margin: 0;
+}
+
+/* Vidéo muette anti-veille : un fond uni, derrière tout le reste. */
+.tv-awake {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.tv-stage {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 960px;
+  height: 540px;
+  padding: 16px 26px 24px;
+  transform: translate(-50%, -50%) scale(var(--scale));
+}
+
+/* Mis en page pour être mesuré, jamais dessiné. */
+.tv-hidden {
+  visibility: hidden;
+}
+
+.tv-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 16px;
+  height: 54px;
+  white-space: nowrap;
+}
+
+.tv-game {
+  font-size: 46px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.tv-tag {
+  padding: 4px 16px;
+  border-radius: 20px;
+  background: #3d4049;
+  color: var(--fg);
+  font-size: 25px;
+}
+
+.tv-banner {
+  margin-left: auto;
+  padding: 5px 14px;
+  border: 2px solid #fff;
+  border-radius: 8px;
+  background: #c8182e;
+  color: #fff;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.tv-logo {
+  height: 46px;
+  margin-left: auto;
+  border-radius: 50%;
+}
+
+.tv-banner:not([hidden]) + .tv-logo {
+  margin-left: 0;
+}
+
+/*
+ * Lignes des joueurs. Les noms sont réduits jusqu'à tenir (`fitText`), au demi-pixel
+ * près : pas de « … », qui couperait alors un nom entier.
+ */
+.tv-player {
+  flex: 1 1 0;
+  min-height: 0;
+  border-left: 12px solid var(--color);
+  border-radius: 12px;
+  background: #363942;
+}
+
+.tv-name {
+  overflow: hidden;
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.tv-score {
+  font-size: 76px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+/*
+ * 301 / 501. Scores et cible ont chacun leur calque : ils changent pendant les effets, et
+ * le reste de l'écran n'a alors pas à être redessiné.
+ */
+.tv-x01 .tv-score,
+.tv-x01 .tv-target {
+  will-change: transform;
+}
+
+.tv-x01 {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) 370px;
+  gap: 24px;
+  min-height: 0;
+}
+
+.tv-players {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+
+.tv-players .tv-player {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 20px;
+}
+
+.tv-players .tv-player.current {
+  flex-grow: 1.35;
+  background: var(--color);
+  color: var(--ink);
+}
+
+.tv-who {
+  flex: 1;
+  min-width: 0;
+}
+
+.tv-info {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  font-size: 21px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.current .tv-name {
+  font-size: 42px;
+}
+
+.current .tv-score {
+  font-size: 108px;
+}
+
+.tv-score.long {
+  font-size: 66px;
+}
+
+.current .tv-score.long {
+  font-size: 82px;
+}
+
+.count-3 .tv-score:not(.long) {
+  font-size: 88px;
+}
+
+.count-3 .current .tv-score:not(.long) {
+  font-size: 122px;
+}
+
+.count-1 .tv-name,
+.count-2 .tv-name {
+  font-size: 42px;
+}
+
+.count-1 .tv-info,
+.count-2 .tv-info {
+  flex-direction: column;
+  font-size: 25px;
+}
+
+.count-1 .tv-score:not(.long),
+.count-2 .tv-score:not(.long) {
+  font-size: 112px;
+}
+
+.count-1 .current .tv-score:not(.long),
+.count-2 .current .tv-score:not(.long) {
+  font-size: 140px;
+}
+
+.count-1 .current .tv-score.long,
+.count-2 .current .tv-score.long {
+  font-size: 96px;
+}
+
+.tv-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 0;
+}
+
+.tv-finishes {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  column-gap: 18px;
+  font-size: 23px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.tv-finishes-space {
+  flex: none;
+}
+
+.tv-other-finishes {
+  display: flex;
+  gap: 18px;
+}
+
+.tv-other-finishes:empty {
+  display: none;
+}
+
+.tv-finishes > .tv-finish {
+  color: var(--aim);
+  font-size: 32px;
+  font-weight: 700;
+}
+
+/* Cible */
+.tv-target {
+  flex: 0 1 366px;
+  width: 366px;
+  min-height: 0;
+}
+
+.tv-target-back {
+  fill: #17181b;
+}
+
+.tv-target-board {
+  stroke: #8d9097;
+  stroke-width: 0.7;
+}
+
+.dimmed .tv-target-board {
+  opacity: 0.5;
+}
+
+.tv-target .black {
+  fill: #1d1e22;
+}
+
+.tv-target .cream {
+  fill: #e9dfc6;
+}
+
+.tv-target .red {
+  fill: #c8182e;
+}
+
+.tv-target .green {
+  fill: #1f8a4c;
+}
+
+.tv-target .aim,
+.tv-target .thrown,
+.tv-target .thrown-twice,
+.tv-target .thrown-thrice {
+  stroke: #fff;
+  stroke-width: 2.5;
+}
+
+.tv-target .aim {
+  fill: var(--aim);
+}
+
+.tv-target text {
+  font-weight: 700;
+  dominant-baseline: central;
+  text-anchor: middle;
+}
+
+.tv-target-number {
+  fill: #c9cbd0;
+  font-size: 19px;
+}
+
+.tv-target-number.on {
+  fill: var(--aim);
+  font-size: 24px;
+}
+
+.tv-target-badge rect {
+  fill: #17181b;
+  stroke: var(--aim);
+  stroke-width: 2;
+}
+
+.tv-target-order {
+  fill: #fff;
+  font-size: 16px;
+}
+
+/* Cricket : une grille, dont chaque case trace son trait de gauche et chaque ligne celui du haut. */
+.tv-cricket {
+  --name: 212px;
+  --points: 150px;
+  --line: 2px solid #7d828e;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  border: var(--line);
+  border-radius: 12px;
+  background: #363942;
+}
+
+.tv-cricket.count-1,
+.tv-cricket.count-2 {
+  --points: 190px;
+}
+
+.tv-numbers,
+.tv-cricket .tv-player {
+  display: grid;
+  grid-template-columns: var(--name) repeat(7, minmax(0, 1fr)) var(--points);
+}
+
+.tv-cricket .tv-player {
+  border-top: var(--line);
+  border-radius: 0;
+}
+
+.tv-numbers {
+  flex: none;
+  height: 58px;
+  /* Largeur de la bande de couleur des joueurs. */
+  padding-left: 12px;
+  background: #24262b;
+  font-size: 40px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.tv-numbers > *,
+.tv-cricket .tv-player > * {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+}
+
+.tv-numbers > * + *,
+.tv-cricket .tv-player > * + * {
+  border-left: var(--line);
+}
+
+.tv-cell {
+  padding: 0 14px;
+}
+
+.tv-cell > * {
+  flex: 1;
+  min-width: 0;
+}
+
+.tv-numbers .tv-points {
+  justify-content: flex-end;
+  padding-right: 14px;
+  font-size: 23px;
+  font-weight: 500;
+}
+
+.tv-cricket .tv-name {
+  font-size: 34px;
+}
+
+.tv-cricket .tv-score {
+  overflow: hidden;
+  text-align: right;
+}
+
+.tv-cricket.count-1 .tv-score,
+.tv-cricket.count-2 .tv-score {
+  font-size: 104px;
+}
+
+.tv-marks svg {
+  width: 56px;
+  fill: none;
+  stroke: var(--fg);
+  stroke-linecap: round;
+  stroke-width: 5;
+}
+
+.dead {
+  background: #2a2c32;
+}
+
+.tv-number.dead {
+  color: rgb(244 244 244 / 30%);
+}
+
+.tv-marks.dead > svg {
+  opacity: 0.3;
+}
+
+/*
+ * Effets de chaque saisie (src/tv/effects.ts). Seules les propriétés `transform` et
+ * `opacity` bougent, sauf le trait d'une marque : la carte graphique fait le reste.
+ */
+.tv-effects {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: 960px;
+  height: 540px;
+  pointer-events: none;
+  transform: translate(-50%, -50%) scale(var(--scale));
+}
+
+.tv-effects > * {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform, opacity;
+}
+
+/* La pointe de la fléchette est au point d'origine de l'élément. */
+.tv-dart {
+  transform-origin: 0 0;
+}
+
+.tv-dart svg {
+  position: absolute;
+  top: -16px;
+  left: 0;
+  width: 120px;
+  height: 32px;
+  overflow: visible;
+}
+
+.tv-ring {
+  border: 4px solid;
+  border-radius: 50%;
+}
+
+.tv-gain {
+  font-size: 54px;
+  font-weight: 900;
+  line-height: 1.2;
+  text-shadow: 0 0 6px #000, 0 0 3px #000;
+  transform-origin: 0 0;
+}
+
+/* Lueur d'une case, entre son fond et ses marques. */
+.tv-marks {
+  position: relative;
+  isolation: isolate;
+}
+
+.tv-flash,
+.tv-lit {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  pointer-events: none;
+  will-change: opacity;
+}
+
+.tv-flash {
+  z-index: -1;
+}
+
+/* Case encore allumée d'une colonne qui s'éteint, posée sur la case assombrie. */
+.tv-lit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  isolation: isolate;
+  background: #363942;
+  color: var(--fg);
+}
+
+.tv-number {
+  position: relative;
+}
+
+.tv-number.tv-lit {
+  position: absolute;
+  background: #24262b;
+}
+
+/* Tirage au sort de l'ordre (src/tv/draw.ts) */
+.tv-draw {
+  align-items: center;
+  justify-content: center;
+}
+
+.tv-draw h1 {
+  margin: 0 0 6px;
+  font-size: 46px;
+  font-weight: 900;
+  line-height: 54px;
+}
+
+.tv-draw-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 760px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tv-draw-row {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  height: 88px;
+  padding: 0 30px;
+  /* Contour : les lignes se croisent pendant le mélange. */
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  background: #4a4e59;
+  font-size: 52px;
+  font-weight: 800;
+  white-space: nowrap;
+  will-change: transform;
+}
+
+.tv-draw-rank {
+  flex: none;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: #fff;
+  font-size: 36px;
+  line-height: 54px;
+  text-align: center;
+}
+
+.tv-draw-rank:empty {
+  visibility: hidden;
+}
+
+.tv-draw-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  line-height: 1.2;
+}
+
+/* Ordre tiré : couleur et numéro de chaque joueur, l'un après l'autre. */
+.revealed .tv-draw-row {
+  background: var(--color);
+  color: var(--ink);
+  animation: tv-draw-row 0.45s calc(var(--position) * 0.18s) backwards;
+}
+
+.revealed .tv-draw-rank {
+  animation: tv-draw-rank 0.35s calc(var(--position) * 0.18s) cubic-bezier(0.3, 1.8, 0.5, 1) backwards;
+}
+
+@keyframes tv-draw-row {
+  from {
+    background: #4a4e59;
+    color: var(--fg);
+  }
+
+  /* Presque un saut : pas de teinte grise entre les deux. */
+  10% {
+    background: var(--color);
+    color: var(--ink);
+  }
+
+  40% {
+    transform: scale(1.06);
+  }
+}
+
+@keyframes tv-draw-rank {
+  from {
+    transform: scale(0);
+  }
+}
+
+/* Barre qui se vide pendant l'annonce (durée posée par le script). */
+.tv-draw-bar {
+  width: 760px;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #3d4049;
+}
+
+.tv-draw-bar:empty {
+  visibility: hidden;
+}
+
+.tv-draw-bar > div {
+  height: 100%;
+  background: var(--aim);
+  transform-origin: left;
+  animation: tv-draw-bar linear forwards;
+}
+
+@keyframes tv-draw-bar {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tv-draw * {
+    animation: none !important;
+  }
+}
+
+/*
+ * Message de fin de volée et victoire, en plein écran : fond sombre de la page (une
+ * couleur vive fatigue les yeux) et bande à la couleur du joueur à gauche. La bande est
+ * une ombre intérieure : elle ne décale rien et l'animation de victoire la recouvre.
+ */
+.tv-message,
+.tv-victory {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: #24262b;
+  box-shadow: inset calc(16px * var(--scale)) 0 0 var(--color);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.tv-message .tv-stage {
+  justify-content: center;
+  gap: 0;
+}
+
+.tv-message-name {
+  overflow: hidden;
+  font-size: 65px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.tv-message-points {
+  color: var(--color);
+  font-size: 280px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.tv-message-points.long {
+  font-size: 173px;
+}
+
+.tv-message-remaining {
+  font-size: 46px;
+}
+
+.tv-victory .tv-stage {
+  gap: 0;
+}
+
+.tv-victory-title {
+  margin-top: 12px;
+  font-size: 40px;
+  font-weight: 700;
+}
+
+.tv-winner {
+  flex: 1;
+  overflow: hidden;
+  color: var(--color);
+  font-size: 170px;
+  font-weight: 900;
+  line-height: 210px;
+}
+
+.tv-final-title {
+  margin-bottom: 8px;
+  font-size: 23px;
+}
+
+.tv-finals {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+
+.tv-final {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 320px;
+  padding: 10px 14px;
+  border-bottom: 10px solid var(--color);
+  border-radius: 12px;
+  background: #363942;
+}
+
+.tv-final-name {
+  overflow: hidden;
+  font-size: 28px;
+  line-height: 34px;
+}
+
+.tv-final-score {
+  font-size: 60px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+/* Bandeau de liaison : à sa place habituelle, à gauche du logo (46 px), mais devant l'animation. */
+.tv-victory-banner {
+  padding-right: 62px;
+}
+
+/* Animations de victoire (src/tv/celebrations.ts) */
+.tv-celebration,
+.tv-celebration-content,
+.tv-celebration canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.tv-celebration {
+  overflow: hidden;
+  background: var(--ink);
+  color: #fff;
+}
+
+.tv-celebration-text {
+  margin: auto 0;
+  /* Marge pour l'effet de rebond, qui agrandit le texte de 7 %. */
+  padding: 0 24px;
+  opacity: 0;
+  text-shadow: 0 2px 11px rgb(0 0 0 / 60%);
+  will-change: transform, opacity;
+}
+
+.tv-celebration-title {
+  font-size: 54px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.tv-celebration-name {
+  font-size: 173px;
+  font-weight: 900;
+  line-height: 1.05;
+}
+
+.tv-celebration-target,
+.tv-celebration-rays {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.tv-celebration-target {
+  width: 92vh;
+  height: 92vh;
+  margin: -46vh 0 0 -46vh;
+}
+
+.tv-celebration-rays {
+  width: 220vmax;
+  height: 220vmax;
+  margin: -110vmax 0 0 -110vmax;
+}
+
+.tv-celebration svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Attente d'un téléphone et messages sans partie */
+.tv-notice {
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  text-align: center;
+}
+
+.tv-notice .tv-logo {
+  height: 150px;
+  margin: 0;
+}
+
+.tv-notice-text {
+  font-size: 44px;
+  font-weight: 700;
+}
+
+.tv-code {
+  min-height: 1em;
+  font-size: 150px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  line-height: 1;
+}
+
+.tv-hint {
+  max-width: 800px;
+  font-size: 27px;
+  line-height: 1.4;
+}

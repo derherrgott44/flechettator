@@ -13,6 +13,8 @@ import {
   saveX01Game,
   saveX01Preferences,
 } from '../../src/storage';
+import type { DrawMessage } from '../../src/tv/protocol';
+import { onPublish } from '../../src/tv/publish';
 import { onVictory } from '../../src/ui/game';
 import { currentScreen, navigate } from '../../src/ui/router';
 import { nextNumbers, showVictory, showX01Victory } from '../../src/ui/victory';
@@ -229,6 +231,37 @@ describe('écran de victoire', () => {
       expect(app.querySelector('#victory')).toBeNull();
       expect(savedGame()).toEqual({ v: 4, game: 'cricket', players: ['Tom', 'Léa'], log: [], numbers: classicNumbers(), variant: 'standard' });
     } finally {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('« Rejouer » annonce le tirage à l’écran relié, seulement avec l’ordre aléatoire', async () => {
+    vi.useFakeTimers();
+    /** Phases de tirage et états envoyés, dans l'ordre. */
+    const sent: (DrawMessage | 'état')[] = [];
+    try {
+      startAlmostWon();
+      win();
+      vi.spyOn(Math, 'random').mockReturnValue(0);
+      onPublish((message) => sent.push(message.t === 'draw' ? message : 'état'));
+      const draw = { t: 'draw', players: ['Léa', 'Tom'], order: [1, 0] };
+      click('#replay');
+      expect(sent.splice(0)).toEqual(['état']);
+
+      saveRandomOrder(true);
+      startAlmostWon();
+      win();
+      sent.length = 0;
+      click('#replay');
+      expect(sent.splice(0)).toEqual([{ ...draw, phase: 'shuffle' }]);
+      await vi.advanceTimersByTimeAsync(2600);
+      expect(sent.splice(0)).toEqual([{ ...draw, phase: 'reveal' }]);
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(sent).toEqual(['état']);
+      expect(savedGame().players).toEqual(['Tom', 'Léa']);
+    } finally {
+      onPublish(null);
       vi.useRealTimers();
       vi.restoreAllMocks();
     }

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fr } from '../../src/i18n/fr';
 import { loadGame, loadX01Preferences, saveX01Game, saveX01Preferences } from '../../src/storage';
 import type { X01Input, X01Settings, X01State } from '../../src/x01/types';
+import { PLAYER_COLORS } from '../../src/ui/player-colors';
 import { formatAverage, onX01Victory, type X01VictoryContext } from '../../src/ui/x01-game';
 import { navigate } from '../../src/ui/router';
 import { VOLLEY_MESSAGE_MS } from '../../src/ui/volley-message';
@@ -926,15 +927,37 @@ describe('écran de partie X01, message de fin de volée et dernière volée', (
     start(V);
     type('180');
     expect(message()).toEqual(['Léa', '180 !', 'reste 321']);
-    expect(messages()[0].classList.contains('max')).toBe(true);
     expect(lastVolley(0)).toBe('dern. volée 180');
     start(V, 'dart');
     throwDart('20', 3);
     throwDart('20', 3);
     throwDart('20', 3);
     expect(message()).toEqual(['Léa', '180 !', 'reste 321']);
-    expect(messages()[0].classList.contains('max')).toBe(true);
     expect(lastVolley(0)).toBe('dern. volée 180');
+  });
+
+  it.each([1, 2, 3, 4])('%i joueur(s) : message à la couleur de celui qui vient de lancer', (count) => {
+    const players = ['Léa', 'Tom', 'Maximilien', 'Zoé'].slice(0, count);
+    saveX01Preferences({ ...loadX01Preferences(), input: 'volley' });
+    saveX01Game({ players, settings: V, log: [] });
+    navigate('game');
+    const shown = ['100', '180', '0', '60', '45'].map((total) => {
+      type(total);
+      return [message()![0], messages()[0].style.getPropertyValue('--color')];
+    });
+    expect(shown).toEqual(shown.map((_, i) => [players[i % count], PLAYER_COLORS[i % count]]));
+  });
+
+  it('bust, puis Corriger et Rétablir : couleur du joueur qui a lancé', () => {
+    start({ ...V, start: 81 });
+    type('60');
+    type('100');
+    expect(message()).toEqual(['Tom', 'Bust !', 'reste 81']);
+    expect(messages()[0].style.getPropertyValue('--color')).toBe(PLAYER_COLORS[1]);
+    click('undo');
+    click('redo');
+    expect(message()).toEqual(['Tom', 'Bust !', 'reste 81']);
+    expect(messages()[0].style.getPropertyValue('--color')).toBe(PLAYER_COLORS[1]);
   });
 
   it('volée à 0 par total : message « 0 » et « dern. volée 0 »', () => {

@@ -33,7 +33,9 @@ Le modèle de référence est une application existante (capture fournie par le 
 
 - **Cible** : Android 10+ avec Chrome récent (Chromium). iOS non supporté en V1.
 - **Hors ligne** : tout fonctionne sans réseau après le premier chargement en HTTPS.
+  - *Évolution V1.9* : le jeu ne dépend toujours pas du réseau ; seul l'affichage sur la télé en a besoin (voir `2026-12-26-ecran-tele-design.md`).
 - **Stockage** : uniquement local au téléphone (`localStorage` ou IndexedDB). Aucune donnée transmise.
+  - *Évolution V1.9* : si une télé est reliée, les noms et les scores lui sont envoyés directement (voir `2026-12-26-ecran-tele-design.md` § 5).
 - **Hébergement** : GitHub Pages (`https://derherrgott44.github.io/flechettator/`). ⚠ Le dépôt est actuellement privé : Pages gratuit impose de le passer en public — action à valider explicitement avec le PO au moment du premier déploiement. La V1 inclut la configuration du build pour Pages (`base: '/flechettator/'`) et le workflow GitHub Actions ; seule la mise en ligne effective attend cette validation *(choix assistant)*.
 - **Langue** : français uniquement, textes centralisés dans un seul module pour une traduction future.
 
@@ -166,6 +168,8 @@ Mesurées sur un Android d'entrée de gamme, ou Chrome DevTools en émulation (C
 | Poids total compressé (hors icônes) | < 50 Ko |
 | Lighthouse Performance / Accessibilité / Bonnes pratiques | ≥ 95 |
 | Animations | 60 i/s, sans saccade |
+
+- *Évolution V1.9* : deux budgets. L'application sans la télé reste sous 50 Ko ; ce qui ne sert qu'à la télé reste sous 40 Ko (voir `2026-12-26-ecran-tele-design.md` § 6).
 
 ## 8. Apparence
 

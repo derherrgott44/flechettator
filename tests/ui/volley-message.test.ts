@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PLAYER_COLORS } from '../../src/ui/player-colors';
 import { showVolleyMessage, VOLLEY_MESSAGE_MS } from '../../src/ui/volley-message';
 
 let parent: HTMLElement;
@@ -27,9 +28,16 @@ function text(part: string): string | null | undefined {
   return overlay()?.querySelector(`.volley-message-${part}`)?.textContent;
 }
 
-/** Affiche un message de Léa, 100 points et reste 401 sauf mention contraire. */
+/** Affiche un message de Léa, 100 points, reste 401 et couleur du 1er joueur sauf mention contraire. */
 function show(message: Partial<Parameters<typeof showVolleyMessage>[2]> = {}): () => void {
-  return showVolleyMessage(parent, status, { name: 'Léa', points: 100, bust: false, remaining: 401, ...message });
+  return showVolleyMessage(parent, status, {
+    name: 'Léa',
+    points: 100,
+    bust: false,
+    remaining: 401,
+    color: PLAYER_COLORS[0],
+    ...message,
+  });
 }
 
 function pressEscape(): void {
@@ -42,11 +50,11 @@ function pointer(type: string, target: EventTarget = overlay()!, pointerId = 1):
 
 describe('message de fin de volée', () => {
   it.each([
-    ['volée normale', { points: 100, bust: false, remaining: 401 }, '100', 'reste 401', false],
-    ['180', { points: 180, bust: false, remaining: 321 }, '180 !', 'reste 321', true],
-    ['volée à zéro', { points: 0, bust: false, remaining: 401 }, '0', 'reste 401', false],
-    ['bust', { points: 0, bust: true, remaining: 81 }, 'Bust !', 'reste 81', false],
-  ])('contenu : %s', (_, message, score, remaining, max) => {
+    ['volée normale', { points: 100, bust: false, remaining: 401 }, '100', 'reste 401'],
+    ['180', { points: 180, bust: false, remaining: 321 }, '180 !', 'reste 321'],
+    ['volée à zéro', { points: 0, bust: false, remaining: 401 }, '0', 'reste 401'],
+    ['bust', { points: 0, bust: true, remaining: 81 }, 'Bust !', 'reste 81'],
+  ])('contenu : %s', (_, message, score, remaining) => {
     show(message);
     expect(overlay()!.parentElement).toBe(parent);
     // Annoncé par la zone permanente ; le message visible n'est pas lu en double.
@@ -56,7 +64,14 @@ describe('message de fin de volée', () => {
     expect(text('name')).toBe('Léa');
     expect(text('score')).toBe(score);
     expect(text('remaining')).toBe(remaining);
-    expect(overlay()!.classList.contains('max')).toBe(max);
+    // Même présentation pour tous, « 180 ! » et « Bust ! » compris.
+    expect(overlay()!.className).toBe('volley-message');
+    expect(overlay()!.style.cssText).toBe(`--color: ${PLAYER_COLORS[0]};`);
+  });
+
+  it.each(PLAYER_COLORS.map((color) => [color]))('à la couleur reçue : %s', (color) => {
+    show({ color });
+    expect(overlay()!.style.getPropertyValue('--color')).toBe(color);
   });
 
   it('disparaît seul au bout de 2 secondes', () => {

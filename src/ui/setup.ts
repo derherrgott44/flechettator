@@ -32,6 +32,7 @@ import {
   type X01Preferences,
 } from '../storage';
 import type { X01Settings } from '../x01/types';
+import { publishDraw } from '../tv/publish';
 import { boardPreview } from './board';
 import { openDialog } from './dialog';
 import { animateDraw, drawList, drawOrder, revealOrder } from './draw';
@@ -225,7 +226,8 @@ export function render(root: HTMLElement): void {
 
   /**
    * « Commencer » : lance la partie dans l'ordre affiché, ou, avec la case
-   * « Ordre aléatoire » (et au moins 2 joueurs), après le tirage animé. Si
+   * « Ordre aléatoire » (et au moins 2 joueurs), après le tirage animé, montré
+   * en même temps sur l'écran relié ({@link publishDraw}). Si
    * l'écran est quitté pendant le tirage, aucune partie n'est lancée. Le jeu
    * lancé (Cricket ou 301 / 501) est celui choisi dans le sélecteur « Jeu ».
    */
@@ -244,10 +246,13 @@ export function render(root: HTMLElement): void {
     screen.setAttribute('inert', '');
     button.textContent = fr.drawing;
     // Les lignes de saisie (champs, poignées, flèches) cèdent la place à de simples étiquettes.
-    const labels = drawList(normalizeNames(players));
+    const labelNames = normalizeNames(players);
+    const labels = drawList(labelNames);
     list.replaceWith(labels);
+    publishDraw({ players: labelNames, order, phase: 'shuffle' });
     await animateDraw(labels, order);
     if (!labels.isConnected) return;
+    publishDraw({ players: labelNames, order, phase: 'reveal' });
     const drawn = order.map((i) => players[i]);
     // Le panneau va dans `root`, hors de l'écran inerte, pour rester touchable.
     if (!(await revealOrder(root, normalizeNames(drawn)))) return;

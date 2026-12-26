@@ -28,6 +28,9 @@ const NUMBERS_KEY = 'flechettator.numbers';
 const VARIANT_KEY = 'flechettator.variant';
 const GAME_KIND_KEY = 'flechettator.gameKind';
 const X01_KEY = 'flechettator.x01';
+const TV_CODE_KEY = 'flechettator.tvCode';
+const TV_HOST_CODE_KEY = 'flechettator.tvHostCode';
+const TV_CELEBRATION_KEY = 'flechettator.tvCelebration';
 const MAX_RECENT_PLAYERS = 10;
 const MAX_PLAYERS = 4;
 
@@ -222,6 +225,45 @@ export function saveX01Game(game: Omit<SavedX01, 'v' | 'game'>): void {
 }
 
 /**
+ * Partie au format courant ({@link SCHEMA_VERSION}), ou `null` si sa version
+ * ou sa structure est invalide. Sans effet sur la sauvegarde : sert à
+ * {@link loadGame} et aux parties reçues par la télé.
+ *
+ * Une partie de Cricket à 1 joueur est toujours rendue en Standard. Les
+ * entrées du journal qui ne sont pas des objets sont écartées.
+ */
+export function parseSavedGame(value: unknown): SavedGame | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const record = value as Record<string, unknown>;
+  const { v, game, players, log } = record;
+  if (v !== SCHEMA_VERSION || !isStringArray(players) || !Array.isArray(log)) return null;
+  if (players.length < 1 || players.length > MAX_PLAYERS) return null;
+  if (game === 'x01') {
+    const settings = readX01Settings(record.settings);
+    return settings && { v, game, players, settings, log: objectEntries<X01Entry>(log) };
+  }
+  if (game !== 'cricket') return null;
+  const numbers = readGameNumbers(record.numbers);
+  if (!numbers || !isVariant(record.variant)) return null;
+  const variant: Variant = players.length === 1 ? 'standard' : record.variant;
+  return { v, game, players, log: objectEntries<Mark>(log), numbers, variant };
+}
+
+/**
+ * Complète une sauvegarde des versions 1 à 3 pour la mettre au format courant
+ * (règles dans {@link loadGame}), sans la valider ; la version courante est
+ * renvoyée telle quelle.
+ */
+function toCurrentFormat(record: Record<string, unknown>): Record<string, unknown> {
+  const { v } = record;
+  if (v === SCHEMA_VERSION) return record;
+  const current: Record<string, unknown> = { ...record, v: SCHEMA_VERSION, game: 'cricket' };
+  if (v === 1) current.numbers = classicNumbers();
+  if (v === 1 || v === 2) current.variant = 'standard';
+  return current;
+}
+
+/**
  * Relit la partie sauvegardée.
  *
  * - rien de stocké, JSON illisible ou structure invalide (`players` qui n'est pas
@@ -252,32 +294,13 @@ export function loadGame(): LoadResult {
   const data = readJson(GAME_KEY);
   if (typeof data !== 'object' || data === null || Array.isArray(data)) return { status: 'none' };
   const record = data as Record<string, unknown>;
-  const { v, players, log } = record;
+  const { v } = record;
   if (v !== 1 && v !== 2 && v !== 3 && v !== SCHEMA_VERSION) {
     clearGame();
     return { status: 'incompatible' };
   }
-  if (!isStringArray(players) || !Array.isArray(log)) return { status: 'none' };
-  if (players.length < 1 || players.length > MAX_PLAYERS) return { status: 'none' };
-  const game = v === SCHEMA_VERSION ? record.game : 'cricket';
-  if (game === 'x01') {
-    const settings = readX01Settings(record.settings);
-    if (!settings) return { status: 'none' };
-    return {
-      status: 'ok',
-      game: { v: SCHEMA_VERSION, game: 'x01', players, settings, log: objectEntries<X01Entry>(log) },
-    };
-  }
-  if (game !== 'cricket') return { status: 'none' };
-  const numbers = v === 1 ? classicNumbers() : readGameNumbers(record.numbers);
-  if (!numbers) return { status: 'none' };
-  const stored = v === 1 || v === 2 ? 'standard' : record.variant;
-  if (!isVariant(stored)) return { status: 'none' };
-  const variant: Variant = players.length === 1 ? 'standard' : stored;
-  return {
-    status: 'ok',
-    game: { v: SCHEMA_VERSION, game: 'cricket', players, log: objectEntries<Mark>(log), numbers, variant },
-  };
+  const game = parseSavedGame(toCurrentFormat(record));
+  return game ? { status: 'ok', game } : { status: 'none' };
 }
 
 export function clearGame(): void {
@@ -422,4 +445,40 @@ export function startFromPreferences(preferences: X01Preferences): number | null
   if (!/^[0-9]+$/.test(preferences.custom)) return null;
   const start = Number(preferences.custom);
   return isStart(start) ? start : null;
+}
+
+function loadString(key: string): string | null {
+  const data = readJson(key);
+  return typeof data === 'string' ? data : null;
+}
+
+/** Code de la télé reliée à ce téléphone, non vérifié ; null si aucune n'est enregistrée. */
+export function loadTvCode(): string | null {
+  return loadString(TV_CODE_KEY);
+}
+
+/** Mémorise le code de la télé reliée à ce téléphone ; null pour l'oublier. */
+export function saveTvCode(code: string | null): void {
+  if (code === null) removeItem(TV_CODE_KEY);
+  else writeItem(TV_CODE_KEY, JSON.stringify(code));
+}
+
+/** Code que cet appareil affiche quand il sert de télé, non vérifié ; null s'il n'en a pas encore. */
+export function loadTvHostCode(): string | null {
+  return loadString(TV_HOST_CODE_KEY);
+}
+
+/** Mémorise le code que cet appareil affiche quand il sert de télé. */
+export function saveTvHostCode(code: string): void {
+  writeItem(TV_HOST_CODE_KEY, JSON.stringify(code));
+}
+
+/** Dernière animation de victoire montrée par cette télé, non vérifiée ; null si aucune. */
+export function loadTvCelebration(): string | null {
+  return loadString(TV_CELEBRATION_KEY);
+}
+
+/** Mémorise la dernière animation de victoire montrée par cette télé. */
+export function saveTvCelebration(kind: string): void {
+  writeItem(TV_CELEBRATION_KEY, JSON.stringify(kind));
 }

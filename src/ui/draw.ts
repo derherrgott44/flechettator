@@ -48,10 +48,12 @@ export function drawOrder(n: number, random: () => number = Math.random): number
  * l'animation, la promesse se résout quand même : l'appelant doit vérifier
  * `list.isConnected` avant d'agir.
  *
+ * `signal` permet d'arrêter l'animation aussitôt, minuterie comprise.
+ *
  * Résout tout de suite, sans animation, si l'utilisateur a demandé à réduire
  * les animations (`prefers-reduced-motion`).
  */
-export function animateDraw(list: HTMLElement, order: number[]): Promise<void> {
+export function animateDraw(list: HTMLElement, order: number[], signal?: AbortSignal): Promise<void> {
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
 
   const rows = [...list.children] as HTMLElement[];
@@ -60,6 +62,11 @@ export function animateDraw(list: HTMLElement, order: number[]): Promise<void> {
 
   return new Promise((resolve) => {
     let step = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    signal?.addEventListener('abort', () => {
+      clearTimeout(timer);
+      resolve();
+    });
     const next = (): void => {
       if (step === steps.length || !list.isConnected) {
         resolve();
@@ -72,7 +79,7 @@ export function animateDraw(list: HTMLElement, order: number[]): Promise<void> {
         row.style.transform = `translateY(${slots[to] - slots[from]}px)`;
       });
       step++;
-      setTimeout(next, step === steps.length ? duration + FINAL_PAUSE_MS : duration);
+      timer = setTimeout(next, step === steps.length ? duration + FINAL_PAUSE_MS : duration);
     };
     next();
   });
