@@ -42,6 +42,12 @@ export const fr = {
   double: 'Double',
   triple: 'Triple',
   endVolley: 'Fin de volée',
+  /** Fléchette d'un finish en toutes lettres ; le double 25 est le bull central. */
+  finishDart: (segment: number, multiplier: 1 | 2 | 3) => {
+    if (segment === 25) return multiplier === 2 ? 'bull' : '25';
+    return `${['', 'double ', 'triple '][multiplier - 1]}${segment}`;
+  },
+  finishes: (routes: string[]) => `Finish possibles : ${routes.join(' ; ')}`,
   startScoreRequired: 'Saisissez un score de départ entre 2 et 9999',
   variant: 'Variante',
   variantStandard: 'Standard',

@@ -2,6 +2,7 @@ import { fr } from '../i18n/fr';
 import { keepScreenOn, vibrate } from '../platform';
 import { loadGame, loadX01Preferences, saveX01Game, saveX01Preferences } from '../storage';
 import { computeX01, dartLabel, isPossibleVolley, isValidDart, needsDoubleConfirm } from '../x01/engine';
+import { finishLabel, suggestFinishes } from '../x01/finish';
 import type { Dart, X01Entry, X01Input, X01PlayerState, X01Settings, X01State } from '../x01/types';
 import { openDialog } from './dialog';
 import { fitText } from './fit';
@@ -156,6 +157,13 @@ function rulesText(settings: X01Settings): string {
  * joueur actif garde son score de début de volée et montre les fléchettes
  * déjà lancées et le score qu'il lui resterait.
  *
+ * Suggestions de finish : quand le joueur actif peut finir avec les fléchettes
+ * qui lui restent, jusqu'à 3 choix sont empilés à droite de son score, le
+ * meilleur en haut ; sa moyenne passe alors sous son nom. Ils suivent chaque
+ * fléchette, correction ou rétablissement ; en saisie par volée, ils restent
+ * ceux du début de la volée. Rien avant l'ouverture en entrée double, ni une
+ * fois la partie gagnée.
+ *
  * L'état est toujours recalculé depuis le journal sauvegardé ; l'écran est
  * construit une seule fois puis mis à jour sur place. Chaque saisie est
  * sauvegardée aussitôt. « Corriger » retire la dernière saisie, y compris
@@ -254,6 +262,11 @@ export function render(root: HTMLElement): void {
   let multiplier: 1 | 2 | 3 = 1;
   const dartPad = buildDartPad();
   const volleyLine = buildVolleyLine();
+  const finishBox = document.createElement('span');
+  finishBox.className = 'x01-finishes';
+  finishBox.setAttribute('role', 'img');
+  /** Ligne qui porte les suggestions de finish, `null` si aucune n'est affichée. */
+  let finishRow: (typeof rows)[number] | null = null;
 
   /**
    * Passe au mode de saisie `next` : vide le total en cours de frappe et remet
@@ -315,6 +328,7 @@ export function render(root: HTMLElement): void {
     pad.hint.hidden = state.winner !== null || state.players[state.current].opened;
     updatePad(state);
     updateVolleyLine(state);
+    updateFinishes(state);
     updateDartPad(state);
   };
 
@@ -346,6 +360,49 @@ export function render(root: HTMLElement): void {
     if (volleyLine.projectedBox.parentElement !== row.averageBox) row.averageBox.append(volleyLine.projectedBox);
     setText(volleyLine.darts, dartsText(state.darts));
     setText(volleyLine.projected, String(state.players[state.current].remaining));
+  };
+
+  /**
+   * Place les suggestions de finish à droite du score du joueur actif, et sa
+   * moyenne (avec le score qui resterait) sous son nom. Sans finish possible,
+   * ou quand la main passe, la moyenne reprend sa colonne. La police du nom
+   * est réajustée dès que les choix changent : leur largeur fixe la sienne.
+   */
+  const updateFinishes = (state: X01State): void => {
+    const p = state.players[state.current];
+    const routes =
+      p.opened && state.winner === null
+        ? suggestFinishes(p.remaining, DARTS_PER_VOLLEY - state.darts.length, settings.doubleOut)
+        : [];
+    const row = routes.length > 0 ? rows[state.current] : null;
+    if (finishRow && finishRow !== row) {
+      finishBox.remove();
+      finishRow.li.classList.remove('has-finish');
+      finishRow.bust.before(finishRow.averageBox);
+      fitText(finishRow.label);
+    }
+    const moved = finishRow !== row;
+    finishRow = row;
+    if (!row) return;
+    if (moved) {
+      row.li.classList.add('has-finish');
+      row.remaining.after(finishBox);
+      row.nameBox.append(row.averageBox);
+    }
+    const label = fr.finishes(
+      routes.map((route) => route.map((d) => fr.finishDart(d.segment, d.multiplier)).join(', ')),
+    );
+    if (!moved && finishBox.getAttribute('aria-label') === label) return;
+    finishBox.setAttribute('aria-label', label);
+    finishBox.replaceChildren(
+      ...routes.map((route) => {
+        const el = document.createElement('span');
+        el.className = 'x01-finish';
+        el.textContent = finishLabel(route);
+        return el;
+      }),
+    );
+    fitText(row.label);
   };
 
   /**

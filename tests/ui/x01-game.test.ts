@@ -684,6 +684,141 @@ describe('écran de partie X01, touche de changement de saisie', () => {
   });
 });
 
+/** Finishes proposés sur la ligne de `player`, dans l'ordre d'affichage. */
+function finishes(player: number): string[] {
+  return [...row(player).querySelectorAll('.x01-finish')].map((el) => el.textContent ?? '');
+}
+
+/** Saisit une fléchette sur le pavé, avec le modificateur `m` (double, triple) s'il est donné. */
+function throwDart(s: string, m?: 2 | 3): void {
+  if (m) modifier(m).click();
+  segment(s).click();
+}
+
+/** Vérifie que la moyenne de `player` est à sa place d'origine : dans sa colonne, juste après le score. */
+function expectAverageInColumn(player: number): void {
+  const average = row(player).querySelector('.x01-average-box')!;
+  expect(average.parentElement).toBe(row(player));
+  expect(average.previousElementSibling?.className).toBe('x01-remaining');
+  expect(average.nextElementSibling?.className).toBe('x01-bust');
+}
+
+describe('écran de partie X01, suggestions de finish', () => {
+  const F: X01Settings = { ...V, start: 81 };
+  const FROM_81 = ['T19 D12', 'T15 D18', 'T17 D15'];
+  const FROM_62 = ['T10 D16', 'T14 D10', 'T18 D4'];
+
+  it('saisie par volée : 3 choix sur la ligne du joueur actif, moyenne sous son nom', () => {
+    start(F);
+    expect(finishes(0)).toEqual(FROM_81);
+    expect(row(0).classList.contains('has-finish')).toBe(true);
+    expect(row(0).querySelector('.x01-remaining')?.nextElementSibling?.className).toBe('x01-finishes');
+    expect(row(0).querySelector('.x01-name-box')?.lastElementChild?.className).toBe('x01-average-box');
+    expect(finishes(1)).toEqual([]);
+    expect(row(1).classList.contains('has-finish')).toBe(false);
+    expectAverageInColumn(1);
+  });
+
+  it('la main passe : les choix changent de ligne, la moyenne reprend sa colonne', () => {
+    start(F);
+    type('20');
+    expect(finishes(0)).toEqual([]);
+    expect(row(0).classList.contains('has-finish')).toBe(false);
+    expectAverageInColumn(0);
+    expect(finishes(1)).toEqual(FROM_81);
+    expect(row(1).classList.contains('has-finish')).toBe(true);
+  });
+
+  it('par fléchette : choix recalculés après chaque fléchette, « → reste » gardé avec la moyenne', () => {
+    start(F, 'dart');
+    expect(finishes(0)).toEqual(FROM_81);
+    throwDart('19');
+    expect(finishes(0)).toEqual(FROM_62);
+    expect(remaining()[0]).toBe('81');
+    expect(row(0).querySelector('.x01-name-box .x01-average-box .x01-projected')?.textContent).toBe('62');
+    throwDart('10', 3);
+    expect(finishes(0)).toEqual(['D16']);
+    expect(remaining()[0]).toBe('81');
+  });
+
+  it('finish devenu impossible : plus de choix, moyenne et « → reste » de retour dans leur colonne', () => {
+    start(F, 'dart');
+    throwDart('19');
+    throwDart('10');
+    expect(finishes(0)).toEqual([]);
+    expect(row(0).querySelector('.x01-finishes')).toBeNull();
+    expect(row(0).classList.contains('has-finish')).toBe(false);
+    expectAverageInColumn(0);
+    expect(row(0).querySelector('.x01-average-box .x01-projected')?.textContent).toBe('52');
+  });
+
+  it('Corriger / Rétablir : choix recalculés', () => {
+    start(F, 'dart');
+    throwDart('19');
+    click('undo');
+    expect(finishes(0)).toEqual(FROM_81);
+    click('redo');
+    expect(finishes(0)).toEqual(FROM_62);
+  });
+
+  it('bust : les choix quittent la ligne du joueur et apparaissent chez le suivant', () => {
+    start(F, 'dart');
+    throwDart('20', 3);
+    throwDart('20', 3);
+    expect(finishes(0)).toEqual([]);
+    expectAverageInColumn(0);
+    expect(finishes(1)).toEqual(FROM_81);
+  });
+
+  it('reprise au milieu d’une volée : choix pour les fléchettes restantes', () => {
+    saveX01Game({ players: ['Léa', 'Tom'], settings: F, log: [{ kind: 'dart', segment: 19, multiplier: 1 }] });
+    navigate('game');
+    expect(finishes(0)).toEqual(FROM_62);
+  });
+
+  it('solo : choix mis à jour d’une volée à l’autre sur la même ligne', () => {
+    saveX01Game({ players: ['Léa'], settings: { ...V, start: 181 }, log: [] });
+    navigate('game');
+    expect(finishes(0)).toEqual([]);
+    type('100');
+    expect(finishes(0)).toEqual(FROM_81);
+  });
+
+  it('entrée double : rien tant que le joueur n’est pas ouvert', () => {
+    start({ ...F, doubleIn: true });
+    expect(finishes(0)).toEqual([]);
+    expect(row(0).classList.contains('has-finish')).toBe(false);
+  });
+
+  it('sortie simple : un triple peut finir', () => {
+    start({ ...F, start: 57, doubleOut: false });
+    expect(finishes(0)[0]).toBe('T19');
+  });
+
+  it('victoire : plus aucun choix', () => {
+    start({ ...F, start: 40 }, 'dart');
+    expect(finishes(0)[0]).toBe('D20');
+    throwDart('20', 2);
+    expect(app.querySelector('.x01-finish')).toBeNull();
+    expectAverageInColumn(0);
+  });
+
+  it('score hors de portée : aucun choix', () => {
+    start(V);
+    expect(app.querySelector('.x01-finish')).toBeNull();
+  });
+
+  it('nom accessible en toutes lettres', () => {
+    start(F);
+    const box = row(0).querySelector('.x01-finishes')!;
+    expect(box.getAttribute('role')).toBe('img');
+    expect(box.getAttribute('aria-label')).toMatch(/^Finish possibles : triple 19, double 12 ; /);
+    expect(fr.finishDart(20, 1)).toBe('20');
+    expect(fr.finishDart(25, 1)).toBe('25');
+    expect(fr.finishDart(25, 2)).toBe('bull');
+  });
+});
+
 describe('formatAverage', () => {
   it('donne « – » avant la première volée, sinon une décimale avec virgule', () => {
     expect(formatAverage({ remaining: 501, opened: true, points: 0, volleys: 0 })).toBe('–');

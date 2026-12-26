@@ -778,6 +778,62 @@ input {
   font-variant-numeric: tabular-nums;
 }
 
+/*
+ * Suggestions de finish du joueur actif, empilées à droite du score : la
+ * colonne prend la largeur des choix (jamais coupés), c'est le nom qui
+ * rétrécit. La moyenne et le score qui resterait passent sous le nom, sur une
+ * même ligne en bas de la case ; plus large que le nom, elle se prolonge sous
+ * le score, calé en haut (d'où la hauteur minimale, même avec un seul choix).
+ */
+.x01-player.has-finish {
+  grid-template-columns: 1.1rem minmax(0, 1fr) auto auto;
+  min-height: 64px;
+}
+
+.has-finish .x01-name-box {
+  align-self: stretch;
+}
+
+.has-finish .x01-remaining {
+  align-self: start;
+}
+
+.has-finish .x01-average-box {
+  margin-top: auto;
+  text-align: left;
+}
+
+.has-finish .x01-projected-box {
+  display: inline;
+  margin-left: 6px;
+}
+
+/* À peine plus larges que la colonne la plus étroite : pas de « … » pour 1 ou 2 px. */
+.has-finish .x01-darts {
+  overflow: visible;
+}
+
+.x01-finishes {
+  display: flex;
+  flex-direction: column;
+}
+
+.x01-finish {
+  font-size: 1rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.x01-finish:first-child {
+  font-weight: bold;
+}
+
+@media (min-height: 700px) {
+  .x01-finish {
+    font-size: 1.25rem;
+  }
+}
+
 .dart-pad {
   display: flex;
   flex-direction: column;
