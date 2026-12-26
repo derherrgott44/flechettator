@@ -92,10 +92,11 @@ function isBust(after: number, settings: X01Settings, onDouble: boolean): boolea
  * Chaque joueur part de `settings.start`. Une volée appartient au joueur actif
  * et se termine après 3 fléchettes, une entrée « fin de volée », un bust ou la
  * victoire ; elle compte alors une volée de plus au joueur, ajoute les points
- * retenus (0 en cas de bust) et passe la main au suivant, sauf victoire. Une
- * entrée par volée termine toujours la volée. Le mode de saisie se changeant
- * entre deux volées, le journal peut mêler les deux modes : chaque volée est
- * saisie soit par son total, soit fléchette par fléchette.
+ * retenus (0 en cas de bust), devient sa dernière volée (`lastVolley`) et passe
+ * la main au suivant, sauf victoire. Une entrée par volée termine toujours la
+ * volée. Le mode de saisie se changeant entre deux volées, le journal peut
+ * mêler les deux modes : chaque volée est saisie soit par son total, soit
+ * fléchette par fléchette.
  *
  * Règles :
  * - entrée double : tant que le joueur n'est pas ouvert, ses fléchettes ne
@@ -119,7 +120,13 @@ export function computeX01(playerCount: number, settings: X01Settings, log: read
   const state: X01State = {
     players: Array.from(
       { length: playerCount },
-      (): X01PlayerState => ({ remaining: settings.start, opened: !settings.doubleIn, points: 0, volleys: 0 }),
+      (): X01PlayerState => ({
+        remaining: settings.start,
+        opened: !settings.doubleIn,
+        points: 0,
+        volleys: 0,
+        lastVolley: null,
+      }),
     ),
     current: 0,
     darts: [],
@@ -135,10 +142,11 @@ export function computeX01(playerCount: number, settings: X01Settings, log: read
     if (bust) {
       me.remaining = volleyStart.remaining;
       me.opened = volleyStart.opened;
-    } else {
-      me.points += volleyStart.remaining - me.remaining;
     }
+    const points = volleyStart.remaining - me.remaining;
+    me.points += points;
     me.volleys += 1;
+    me.lastVolley = { points, bust };
     state.darts = [];
     state.lastBust = bust;
     if (state.winner !== null) return;

@@ -1,0 +1,167 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { showVolleyMessage, VOLLEY_MESSAGE_MS } from '../../src/ui/volley-message';
+
+let parent: HTMLElement;
+let trigger: HTMLButtonElement;
+let status: HTMLElement;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  document.body.innerHTML = '<main id="app"><button type="button" id="trigger">Valider</button><div role="status"></div></main>';
+  parent = document.querySelector<HTMLElement>('#app')!;
+  trigger = document.querySelector<HTMLButtonElement>('#trigger')!;
+  status = document.querySelector<HTMLElement>('[role="status"]')!;
+});
+
+afterEach(() => {
+  vi.runOnlyPendingTimers();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+function overlay(): HTMLElement | null {
+  return document.querySelector<HTMLElement>('.volley-message');
+}
+
+function text(part: string): string | null | undefined {
+  return overlay()?.querySelector(`.volley-message-${part}`)?.textContent;
+}
+
+/** Affiche un message de Léa, 100 points et reste 401 sauf mention contraire. */
+function show(message: Partial<Parameters<typeof showVolleyMessage>[2]> = {}): () => void {
+  return showVolleyMessage(parent, status, { name: 'Léa', points: 100, bust: false, remaining: 401, ...message });
+}
+
+function pressEscape(): void {
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+}
+
+function pointer(type: string, target: EventTarget = overlay()!, pointerId = 1): void {
+  target.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId }));
+}
+
+describe('message de fin de volée', () => {
+  it.each([
+    ['volée normale', { points: 100, bust: false, remaining: 401 }, '100', 'reste 401', false],
+    ['180', { points: 180, bust: false, remaining: 321 }, '180 !', 'reste 321', true],
+    ['volée à zéro', { points: 0, bust: false, remaining: 401 }, '0', 'reste 401', false],
+    ['bust', { points: 0, bust: true, remaining: 81 }, 'Bust !', 'reste 81', false],
+  ])('contenu : %s', (_, message, score, remaining, max) => {
+    show(message);
+    expect(overlay()!.parentElement).toBe(parent);
+    // Annoncé par la zone permanente ; le message visible n'est pas lu en double.
+    expect(status.textContent).toBe(`Léa, ${score}, ${remaining}`);
+    expect(overlay()!.hasAttribute('role')).toBe(false);
+    expect(overlay()!.getAttribute('aria-hidden')).toBe('true');
+    expect(text('name')).toBe('Léa');
+    expect(text('score')).toBe(score);
+    expect(text('remaining')).toBe(remaining);
+    expect(overlay()!.classList.contains('max')).toBe(max);
+  });
+
+  it('disparaît seul au bout de 2 secondes', () => {
+    expect(VOLLEY_MESSAGE_MS).toBe(2000);
+    show();
+    vi.advanceTimersByTime(1999);
+    expect(overlay()).not.toBeNull();
+    vi.advanceTimersByTime(1);
+    expect(overlay()).toBeNull();
+  });
+
+  it('se ferme au clic et avec Échap, pas avec une autre touche', () => {
+    show();
+    overlay()!.click();
+    expect(overlay()).toBeNull();
+    show();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }));
+    expect(overlay()).not.toBeNull();
+    pressEscape();
+    expect(overlay()).toBeNull();
+  });
+
+  it('fermeture appelable plusieurs fois', () => {
+    const close = show();
+    close();
+    expect(overlay()).toBeNull();
+    show({ name: 'Tom' });
+    expect(() => close()).not.toThrow();
+    expect(text('name')).toBe('Tom');
+  });
+
+  it('annonce vidée à la fermeture, sans effacer celle d’un message plus récent', () => {
+    const close = show();
+    close();
+    expect(status.textContent).toBe('');
+    show({ name: 'Tom' });
+    close();
+    expect(status.textContent).toBe('Tom, 100, reste 401');
+    vi.advanceTimersByTime(VOLLEY_MESSAGE_MS);
+    expect(status.textContent).toBe('');
+  });
+
+  it('ne prend pas le focus', () => {
+    trigger.focus();
+    const close = show();
+    expect(document.activeElement).toBe(trigger);
+    close();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('doigt posé avant la fin du délai : le message attend le clic du relâchement', () => {
+    show();
+    vi.advanceTimersByTime(1950);
+    pointer('pointerdown');
+    vi.advanceTimersByTime(500);
+    expect(overlay()).not.toBeNull();
+    pressEscape();
+    expect(overlay()).not.toBeNull();
+    pointer('pointerup');
+    expect(overlay()).not.toBeNull();
+    overlay()!.click();
+    expect(overlay()).toBeNull();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each(['pointerup', 'pointercancel'])('%s sans clic (appui long, geste) : le message se ferme quand même', (end) => {
+    show();
+    pointer('pointerdown');
+    vi.advanceTimersByTime(3000);
+    expect(overlay()).not.toBeNull();
+    // Relâchement hors du message (souris sortie de la fenêtre).
+    pointer(end, document);
+    vi.advanceTimersByTime(500);
+    expect(overlay()).toBeNull();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('deux doigts : attend que les deux soient levés', () => {
+    show();
+    pointer('pointerdown', overlay()!, 1);
+    pointer('pointerdown', overlay()!, 2);
+    pointer('pointerup', overlay()!, 1);
+    vi.advanceTimersByTime(3000);
+    expect(overlay()).not.toBeNull();
+    pointer('pointerup', overlay()!, 2);
+    vi.advanceTimersByTime(500);
+    expect(overlay()).toBeNull();
+  });
+
+  it.each([
+    ['sans doigt posé', false, 0],
+    ['doigt posé', true, 0],
+    ['doigt gardé posé après le délai', true, 3000],
+  ])('écran vidé pendant le message, %s : minuterie et écoutes retirées', (_, pressed, heldMs) => {
+    const added = vi.spyOn(document, 'addEventListener');
+    const removed = vi.spyOn(document, 'removeEventListener');
+    show();
+    if (pressed) pointer('pointerdown');
+    vi.advanceTimersByTime(heldMs);
+    expect(overlay()).not.toBeNull();
+    parent.replaceChildren();
+    vi.advanceTimersByTime(VOLLEY_MESSAGE_MS);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(added.mock.calls.map(([type]) => type)).toContain('keydown');
+    for (const [type, listener] of added.mock.calls) expect(removed).toHaveBeenCalledWith(type, listener);
+    expect(() => pressEscape()).not.toThrow();
+  });
+});

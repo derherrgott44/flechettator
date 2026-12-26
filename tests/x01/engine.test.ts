@@ -147,4 +147,36 @@ describe('computeX01', () => {
       481, 401,
     ]);
   });
+
+  describe('dernière volée terminée (`lastVolley`)', () => {
+    /** Dernière volée de chaque joueur d'une partie à 2 joueurs, après `log`. */
+    const last = (settings: X01Settings, log: X01Entry[]) =>
+      computeX01(2, settings, log).players.map((p) => p.lastVolley);
+
+    it.each<[string, X01Settings, X01Entry[], { points: number; bust: boolean } | null]>([
+      ['journal vide', S, [], null],
+      ['volée 100', S, [v(100)], { points: 100, bust: false }],
+      ['T20, 5, 20', S, [d(20, 3), d(5), d(20)], { points: 85, bust: false }],
+      ['T20, fin de volée', S, [d(20, 3), { kind: 'end' }], { points: 60, bust: false }],
+      ['T20 seul : volée en cours', S, [d(20, 3)], null],
+      ['bust depuis 81 : T20, T20', { ...S, start: 81 }, [d(20, 3), d(20, 3)], { points: 0, bust: true }],
+      [
+        'entrée double : seuls les points retenus',
+        { ...S, doubleIn: true },
+        [d(20), d(20), d(10, 2)],
+        { points: 20, bust: false },
+      ],
+      ['volée gagnante', { ...S, start: 40 }, [d(20, 2)], { points: 40, bust: false }],
+    ])('%s', (_, settings, log, expected) => {
+      expect(last(settings, log)).toEqual([expected, null]);
+    });
+
+    it('remplacée par la volée suivante, gardée pendant celle-ci', () => {
+      expect(last(S, [v(100), v(45), d(20)])[0]).toEqual({ points: 100, bust: false });
+      expect(last(S, [v(100), v(45), v(26)])).toEqual([
+        { points: 26, bust: false },
+        { points: 45, bust: false },
+      ]);
+    });
+  });
 });

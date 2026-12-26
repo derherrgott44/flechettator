@@ -9,9 +9,8 @@ import { fitText } from './fit';
 import { confirmQuit, flash } from './game';
 import { icon } from './icons';
 import { navigate } from './router';
+import { showVolleyMessage } from './volley-message';
 
-/** Durée d'affichage de « Bust ! » sur la ligne du joueur (ms). */
-const BUST_VISIBLE_MS = 1000;
 /** Vibration plus longue qu'une saisie ordinaire pour signaler un bust (ms). */
 const BUST_VIBRATION_MS = 200;
 /** Nombre maximal de chiffres du total d'une volée (180 au plus). */
@@ -122,9 +121,16 @@ function rulesText(settings: X01Settings): string {
  * sans option), puis une ligne par joueur avec son nom (police ajustée par
  * `fitText`), son score restant en très grand et sa moyenne par volée. Le
  * joueur actif est mis en évidence (repère ▶) ; en entrée double, un joueur
- * pas encore ouvert porte la mention « pas encore ouvert ». Un bust affiche
- * « Bust ! » environ une seconde sur la ligne du joueur, avec une vibration
- * plus longue.
+ * pas encore ouvert porte la mention « pas encore ouvert ». Sous le nom de
+ * chaque autre joueur, sa dernière volée (« dern. volée 100 », « dern. volée
+ * Bust ») ; rien avant sa première volée, donc jamais en solo.
+ *
+ * Fin de volée : le score de la volée (ou « Bust ! », avec une vibration plus
+ * longue) s'affiche 2 secondes en plein écran, dans les deux modes de saisie
+ * (voir `showVolleyMessage`) ; un toucher le ferme plus tôt sans rien saisir.
+ * Pas de message pour la volée gagnante, ni après « Corriger », ni à la
+ * reprise d'une partie ; « Rétablir » l'affiche si la saisie remise termine
+ * une volée.
  *
  * Mode de saisie (décision PO, après essai) : ce n'est pas un réglage de la
  * partie. Le pavé affiché à l'ouverture est celui du dernier mode utilisé sur
@@ -228,32 +234,24 @@ export function render(root: HTMLElement): void {
     const average = document.createElement('span');
     average.className = 'x01-average';
     averageBox.append(averageLabel, ' ', average);
-    const bust = document.createElement('span');
-    bust.className = 'x01-bust';
-    bust.textContent = fr.bust;
-    bust.hidden = true;
-    li.append(marker, nameBox, remaining, averageBox, bust);
+    const lastVolley = document.createElement('span');
+    lastVolley.className = 'x01-last-volley';
+    const lastVolleyLabel = document.createElement('span');
+    lastVolleyLabel.className = 'x01-last-volley-label';
+    lastVolleyLabel.textContent = fr.lastVolley;
+    const lastVolleyScore = document.createElement('span');
+    lastVolleyScore.className = 'x01-last-volley-score';
+    lastVolley.append(lastVolleyLabel, ' ', lastVolleyScore);
+    li.append(marker, nameBox, remaining, averageBox);
     board.append(li);
-    return { li, marker, nameBox, label, pending, remaining, averageBox, average, bust };
+    return { li, marker, nameBox, label, pending, remaining, averageBox, average, lastVolley, lastVolleyScore };
   });
-  /** Minuteries qui masquent « Bust ! », une par joueur. */
-  const bustTimers: (ReturnType<typeof setTimeout> | undefined)[] = players.map(() => undefined);
-
-  /** Affiche « Bust ! » sur la ligne de `player` pendant {@link BUST_VISIBLE_MS}. */
-  const showBust = (player: number): void => {
-    clearTimeout(bustTimers[player]);
-    rows[player].bust.hidden = false;
-    bustTimers[player] = setTimeout(() => {
-      rows[player].bust.hidden = true;
-    }, BUST_VISIBLE_MS);
-  };
-
-  const hideBusts = (): void => {
-    rows.forEach((row, player) => {
-      clearTimeout(bustTimers[player]);
-      row.bust.hidden = true;
-    });
-  };
+  /** Ferme le message de fin de volée en cours, s'il y en a un. */
+  let closeMessage = (): void => {};
+  /** Zone, vide au départ, qui annonce chaque fin de volée aux lecteurs d'écran. */
+  const volleyStatus = document.createElement('div');
+  volleyStatus.className = 'volley-status';
+  volleyStatus.setAttribute('role', 'status');
 
   /** Total de la volée en cours de saisie (chiffres tapés, vide au départ). */
   let digits = '';
@@ -322,6 +320,13 @@ export function render(root: HTMLElement): void {
       setText(row.average, formatAverage(p));
       if (p.opened) row.pending.remove();
       else if (!row.pending.isConnected) row.nameBox.append(row.pending);
+      // Pas encore ouvert : la mention occupe la place, et aucun point n'a compté.
+      if (active || !p.lastVolley || !p.opened) {
+        row.lastVolley.remove();
+      } else {
+        setText(row.lastVolleyScore, p.lastVolley.bust ? fr.lastVolleyBust : String(p.lastVolley.points));
+        if (!row.lastVolley.isConnected) row.nameBox.append(row.lastVolley);
+      }
     });
     pad.box.hidden = mode !== 'volley';
     dartPad.box.hidden = mode !== 'dart';
@@ -378,7 +383,7 @@ export function render(root: HTMLElement): void {
     if (finishRow && finishRow !== row) {
       finishBox.remove();
       finishRow.li.classList.remove('has-finish');
-      finishRow.bust.before(finishRow.averageBox);
+      finishRow.li.append(finishRow.averageBox);
       fitText(finishRow.label);
     }
     const moved = finishRow !== row;
@@ -434,13 +439,17 @@ export function render(root: HTMLElement): void {
 
   /**
    * Ajoute une saisie au journal, la sauvegarde et l'affiche avec
-   * clignotement de la ligne du joueur et vibration (plus longue et « Bust ! »
-   * en cas de bust) ; prévient de la victoire si elle la donne. Désactive le
-   * modificateur de la saisie par fléchette. Commun à « Valider », aux touches
-   * de la saisie par fléchette et à « Rétablir ».
+   * clignotement de la ligne du joueur et vibration (plus longue en cas de
+   * bust) ; affiche le message de fin de volée si elle termine une volée sans
+   * donner la victoire, prévient de la victoire si elle la donne. Ferme le
+   * message précédent et désactive le modificateur de la saisie par fléchette.
+   * Commun à « Valider », aux touches de la saisie par fléchette et à
+   * « Rétablir ».
    */
   const addEntry = (entry: X01Entry): void => {
-    const player = compute().current;
+    const before = compute();
+    const player = before.current;
+    closeMessage();
     log.push(entry);
     multiplier = 1;
     saveX01Game({ players, settings, log });
@@ -448,13 +457,16 @@ export function render(root: HTMLElement): void {
     update(state);
     updateHistoryButtons();
     flash(rows[player].li);
-    if (state.lastBust) {
-      showBust(player);
-      vibrate(BUST_VIBRATION_MS);
-    } else {
-      vibrate();
+    if (state.lastBust) vibrate(BUST_VIBRATION_MS);
+    else vibrate();
+    if (state.winner !== null) {
+      victoryCallback?.(state, context, true);
+      return;
     }
-    if (state.winner !== null) victoryCallback?.(state, context, true);
+    const { volleys, lastVolley, remaining } = state.players[player];
+    if (lastVolley && volleys > before.players[player].volleys) {
+      closeMessage = showVolleyMessage(screen, volleyStatus, { name: players[player], ...lastVolley, remaining });
+    }
   };
 
   /**
@@ -508,8 +520,8 @@ export function render(root: HTMLElement): void {
   /**
    * Retire la dernière saisie du journal et l'empile pour « Rétablir », avec
    * clignotement de la ligne du joueur qui reprend la main et vibration.
-   * Masque « Bust ! » et désactive le modificateur de la saisie par
-   * fléchette. Sans effet sur une partie vierge.
+   * Ferme le message de fin de volée et désactive le modificateur de la saisie
+   * par fléchette. Sans effet sur une partie vierge.
    */
   const undoLast = (): void => {
     if (log.length === 0) return;
@@ -517,7 +529,7 @@ export function render(root: HTMLElement): void {
     multiplier = 1;
     saveX01Game({ players, settings, log });
     const state = compute();
-    hideBusts();
+    closeMessage();
     update(state);
     updateHistoryButtons();
     flash(rows[state.current].li);
@@ -527,7 +539,7 @@ export function render(root: HTMLElement): void {
   /**
    * Remet au journal la dernière saisie corrigée, comme une saisie validée
    * (rétablir la volée gagnante rouvre donc l'écran de victoire, rétablir un
-   * bust réaffiche « Bust ! »). Sans effet si aucune saisie n'a été corrigée.
+   * bust réaffiche le message « Bust ! »). Sans effet si aucune saisie n'a été corrigée.
    */
   const redoLast = (): void => {
     const restored = redoStack.pop();
@@ -675,7 +687,7 @@ export function render(root: HTMLElement): void {
   quit.addEventListener('click', confirmQuit);
   actions.append(undo, redo, quit);
 
-  screen.append(board, pad.box, dartPad.box, actions);
+  screen.append(board, pad.box, dartPad.box, actions, volleyStatus);
   root.append(screen);
 
   const state = compute();

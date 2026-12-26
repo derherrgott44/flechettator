@@ -54,6 +54,11 @@ export interface X01PlayerState {
   points: number;
   /** Nombre de volées terminées, bust et volée gagnante compris. */
   volleys: number;
+  /**
+   * Dernière volée terminée : points retenus (0 en cas de bust) ; `null` avant
+   * la première. La volée en cours n'y figure pas.
+   */
+  lastVolley: { points: number; bust: boolean } | null;
 }
 
 /** État de la partie, recalculé à partir du journal. */

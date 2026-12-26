@@ -4,6 +4,7 @@ import { loadGame, loadX01Preferences, saveX01Game, saveX01Preferences } from '.
 import type { X01Input, X01Settings, X01State } from '../../src/x01/types';
 import { formatAverage, onX01Victory, type X01VictoryContext } from '../../src/ui/x01-game';
 import { navigate } from '../../src/ui/router';
+import { VOLLEY_MESSAGE_MS } from '../../src/ui/volley-message';
 
 let app: HTMLElement;
 
@@ -82,6 +83,32 @@ function click(id: string): void {
   app.querySelector<HTMLButtonElement>(`#${id}`)!.click();
 }
 
+/** Messages de fin de volée affichés (un au plus attendu). */
+function messages(): HTMLElement[] {
+  return [...document.querySelectorAll<HTMLElement>('.volley-message')];
+}
+
+/** Textes du message affiché : nom, score, reste ; `null` sans message. */
+function message(): (string | null | undefined)[] | null {
+  const shown = messages();
+  expect(shown.length).toBeLessThanOrEqual(1);
+  if (shown.length === 0) return null;
+  return ['name', 'score', 'remaining'].map((c) => shown[0].querySelector(`.volley-message-${c}`)?.textContent);
+}
+
+/** Dernière volée affichée sur la ligne de `player`, `null` sans affichage. */
+function lastVolley(player: number): string | null {
+  return row(player).querySelector('.x01-name-box .x01-last-volley')?.textContent ?? null;
+}
+
+function endVolley(): void {
+  app.querySelector<HTMLButtonElement>('button.end-volley')!.click();
+}
+
+function escape(): void {
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+}
+
 function mockVibrate() {
   const vibrate = vi.fn();
   Object.defineProperty(navigator, 'vibrate', { value: vibrate, configurable: true });
@@ -158,10 +185,10 @@ describe('écran de partie X01', () => {
     start({ ...V, start: 50 });
     type('60');
     expect(remaining()).toEqual(['50', '50']);
-    const bust = row(0).querySelector<HTMLElement>('.x01-bust')!;
-    expect(bust.textContent).toBe(fr.bust);
-    expect(bust.hidden).toBe(false);
-    expect(row(1).querySelector<HTMLElement>('.x01-bust')!.hidden).toBe(true);
+    expect(message()).toEqual(['Léa', fr.bust, 'reste 50']);
+    expect(lastVolley(0)).toBe('dern. volée Bust');
+    expect(lastVolley(1)).toBeNull();
+    expect(app.querySelector('.x01-bust')).toBeNull();
     expect(row(1).classList.contains('active')).toBe(true);
     expect(vibrate).toHaveBeenCalledWith(200);
   });
@@ -171,9 +198,9 @@ describe('écran de partie X01', () => {
     try {
       start({ ...V, start: 50 });
       type('60');
-      expect(row(0).querySelector<HTMLElement>('.x01-bust')!.hidden).toBe(false);
-      vi.advanceTimersByTime(1100);
-      expect(row(0).querySelector<HTMLElement>('.x01-bust')!.hidden).toBe(true);
+      expect(message()?.[1]).toBe(fr.bust);
+      vi.advanceTimersByTime(2100);
+      expect(message()).toBeNull();
     } finally {
       vi.useRealTimers();
     }
@@ -197,6 +224,7 @@ describe('écran de partie X01', () => {
     expect(remaining()[0]).toBe('100');
     expect(row(1).classList.contains('active')).toBe(true);
     expect(spy).not.toHaveBeenCalled();
+    expect(message()).toEqual(['Léa', fr.bust, 'reste 100']);
 
     click('undo');
     expect(row(0).classList.contains('active')).toBe(true);
@@ -229,7 +257,8 @@ describe('écran de partie X01', () => {
     expect(row(0).classList.contains('active')).toBe(true);
     expect(remaining()).toEqual(['50', '50']);
     expect(savedLog()).toEqual([]);
-    expect(row(0).querySelector<HTMLElement>('.x01-bust')!.hidden).toBe(true);
+    expect(message()).toBeNull();
+    expect(lastVolley(0)).toBeNull();
     click('redo');
     expect(row(1).classList.contains('active')).toBe(true);
     expect(savedLog()).toEqual([{ kind: 'volley', total: 60 }]);
@@ -407,7 +436,7 @@ describe('écran de partie X01, saisie par fléchette', () => {
     segment('20').click();
     segment('20').click();
     expect(remaining()).toEqual(['40', '40']);
-    expect(row(0).querySelector<HTMLElement>('.x01-bust')!.hidden).toBe(false);
+    expect(message()).toEqual(['Léa', fr.bust, 'reste 40']);
     expect(vibrate).toHaveBeenLastCalledWith(200);
     expect(row(1).classList.contains('active')).toBe(true);
     click('undo');
@@ -427,7 +456,7 @@ describe('écran de partie X01, saisie par fléchette', () => {
     segment('20').click();
     expect(savedLog()).toEqual([{ kind: 'dart', segment: 20, multiplier: 3 }]);
     expect(remaining()).toEqual(['40', '40']);
-    expect(row(0).querySelector<HTMLElement>('.x01-bust')!.hidden).toBe(false);
+    expect(message()).toEqual(['Léa', fr.bust, 'reste 40']);
     expect(row(1).classList.contains('active')).toBe(true);
     expect(row(0).classList.contains('active')).toBe(false);
     expect(darts(1)).toBe('– · – · –');
@@ -446,7 +475,7 @@ describe('écran de partie X01, saisie par fléchette', () => {
       { kind: 'dart', segment: 20, multiplier: 3 },
     ]);
     expect(remaining()).toEqual(['40', '40']);
-    expect(row(0).querySelector<HTMLElement>('.x01-bust')!.hidden).toBe(false);
+    expect(message()).toEqual(['Léa', fr.bust, 'reste 40']);
     expect(row(1).classList.contains('active')).toBe(true);
     expect(darts(1)).toBe('– · – · –');
     expect(row(1).querySelector('.x01-projected')?.textContent).toBe('40');
@@ -700,7 +729,7 @@ function expectAverageInColumn(player: number): void {
   const average = row(player).querySelector('.x01-average-box')!;
   expect(average.parentElement).toBe(row(player));
   expect(average.previousElementSibling?.className).toBe('x01-remaining');
-  expect(average.nextElementSibling?.className).toBe('x01-bust');
+  expect(average.nextElementSibling).toBeNull();
 }
 
 describe('écran de partie X01, suggestions de finish', () => {
@@ -819,10 +848,264 @@ describe('écran de partie X01, suggestions de finish', () => {
   });
 });
 
+describe('écran de partie X01, message de fin de volée et dernière volée', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.runOnlyPendingTimers();
+    vi.useRealTimers();
+  });
+
+  it('volée validée : message, puis dernière volée sur la ligne du joueur', () => {
+    start(V);
+    expect(message()).toBeNull();
+    type('100');
+    expect(message()).toEqual(['Léa', '100', 'reste 401']);
+    expect(messages()[0].parentElement).toBe(app.querySelector('section.x01'));
+    expect(lastVolley(0)).toBe('dern. volée 100');
+    expect(lastVolley(1)).toBeNull();
+    vi.advanceTimersByTime(VOLLEY_MESSAGE_MS);
+    expect(message()).toBeNull();
+    expect(lastVolley(0)).toBe('dern. volée 100');
+  });
+
+  it('par fléchette : message après la 3e fléchette seulement', () => {
+    start(V, 'dart');
+    throwDart('20', 3);
+    expect(message()).toBeNull();
+    throwDart('5');
+    expect(message()).toBeNull();
+    throwDart('20');
+    expect(message()).toEqual(['Léa', '85', 'reste 416']);
+    expect(lastVolley(0)).toBe('dern. volée 85');
+  });
+
+  it('fin de volée : score des fléchettes lancées, une seule fois ; 0 sans fléchette', () => {
+    start(V, 'dart');
+    throwDart('20', 3);
+    endVolley();
+    expect(message()).toEqual(['Léa', '60', 'reste 441']);
+    endVolley();
+    expect(message()).toEqual(['Tom', '0', 'reste 501']);
+    expect(lastVolley(1)).toBe('dern. volée 0');
+  });
+
+  it('bust en cours de volée : reste au score de début de volée', () => {
+    const vibrate = mockVibrate();
+    start({ ...V, start: 81 }, 'dart');
+    throwDart('20', 3);
+    throwDart('20', 3);
+    expect(message()).toEqual(['Léa', 'Bust !', 'reste 81']);
+    expect(lastVolley(0)).toBe('dern. volée Bust');
+    expect(app.querySelector('.x01-bust')).toBeNull();
+    expect(vibrate).toHaveBeenLastCalledWith(200);
+  });
+
+  it('entrée double : points retenus seulement', () => {
+    start({ ...V, doubleIn: true }, 'dart');
+    throwDart('20');
+    throwDart('20');
+    throwDart('10', 2);
+    expect(message()).toEqual(['Léa', '20', 'reste 481']);
+    expect(lastVolley(0)).toBe('dern. volée 20');
+  });
+
+  it('victoire : aucun message', () => {
+    start({ ...V, start: 40 }, 'dart');
+    throwDart('20', 2);
+    expect(message()).toBeNull();
+    start({ ...V, start: 40 });
+    type('40');
+    dialogButton(fr.yes).click();
+    expect(message()).toBeNull();
+  });
+
+  it('180 : « 180 ! » dans les deux modes de saisie', () => {
+    start(V);
+    type('180');
+    expect(message()).toEqual(['Léa', '180 !', 'reste 321']);
+    expect(messages()[0].classList.contains('max')).toBe(true);
+    expect(lastVolley(0)).toBe('dern. volée 180');
+    start(V, 'dart');
+    throwDart('20', 3);
+    throwDart('20', 3);
+    throwDart('20', 3);
+    expect(message()).toEqual(['Léa', '180 !', 'reste 321']);
+    expect(messages()[0].classList.contains('max')).toBe(true);
+    expect(lastVolley(0)).toBe('dern. volée 180');
+  });
+
+  it('volée à 0 par total : message « 0 » et « dern. volée 0 »', () => {
+    start(V);
+    type('0');
+    expect(message()).toEqual(['Léa', '0', 'reste 501']);
+    expect(lastVolley(0)).toBe('dern. volée 0');
+  });
+
+  it('joueur qui avait des finishes : moyenne dans sa colonne et dernière volée sous le nom quand la main passe', () => {
+    start({ ...V, start: 81 });
+    expect(finishes(0)).not.toEqual([]);
+    type('20');
+    expect(finishes(0)).toEqual([]);
+    expectAverageInColumn(0);
+    expect(row(0).querySelector('.x01-average')?.textContent).toBe('20,0');
+    expect(lastVolley(0)).toBe('dern. volée 20');
+    // Son tour revient : finishes de retour, dernière volée retirée.
+    type('20');
+    expect(finishes(0)).not.toEqual([]);
+    expect(lastVolley(0)).toBeNull();
+  });
+
+  it('lecteurs d’écran : zone d’annonce permanente, deux volées identiques annoncées toutes les deux', async () => {
+    saveX01Game({ players: ['Léa'], settings: V, log: [] });
+    navigate('game');
+    const zones = app.querySelectorAll<HTMLElement>('section.x01 [role="status"]');
+    expect(zones).toHaveLength(1);
+    const zone = zones[0];
+    expect(zone.textContent).toBe('');
+    /** Textes ajoutés à la zone : ce qu'un lecteur d'écran annonce. */
+    const announced: (string | null)[] = [];
+    const observer = new MutationObserver((records) => {
+      for (const r of records) for (const node of r.addedNodes) announced.push(node.textContent);
+    });
+    observer.observe(zone, { childList: true, subtree: true, characterData: true });
+    type('0');
+    expect(zone.textContent).toBe('Léa, 0, reste 501');
+    type('0');
+    expect(zone.isConnected).toBe(true);
+    expect(zone.textContent).toBe('Léa, 0, reste 501');
+    await Promise.resolve();
+    expect(announced).toEqual(['Léa, 0, reste 501', 'Léa, 0, reste 501']);
+    click('undo');
+    expect(zone.textContent).toBe('');
+    observer.disconnect();
+  });
+
+  it('entrée double : un joueur pas encore ouvert garde sa mention, sans dernière volée', () => {
+    start({ ...V, doubleIn: true });
+    type('0');
+    expect(message()).toEqual(['Léa', '0', 'reste 501']);
+    expect(row(0).querySelector('.x01-pending')?.textContent).toBe(fr.notOpened);
+    expect(lastVolley(0)).toBeNull();
+  });
+
+  it('un toucher ferme le message sans rien saisir', () => {
+    start(V);
+    type('100');
+    const log = savedLog();
+    messages()[0].click();
+    expect(message()).toBeNull();
+    expect(savedLog()).toEqual(log);
+    expect(app.querySelector('output.volley-display')?.textContent).toBe('');
+  });
+
+  it('volées rapprochées : le 2e message remplace le 1er et dure toute sa durée', () => {
+    start(V);
+    type('100');
+    vi.advanceTimersByTime(600);
+    type('45');
+    expect(message()).toEqual(['Tom', '45', 'reste 456']);
+    vi.advanceTimersByTime(1900);
+    expect(message()).toEqual(['Tom', '45', 'reste 456']);
+    vi.advanceTimersByTime(100);
+    expect(message()).toBeNull();
+  });
+
+  it('corriger : message fermé, dernière volée revenue à la précédente', () => {
+    start(V);
+    type('100');
+    type('45');
+    type('26');
+    expect(message()?.[1]).toBe('26');
+    expect(lastVolley(0)).toBe('dern. volée 26');
+    click('undo');
+    expect(message()).toBeNull();
+    // Son tour est revenu : rien sur sa ligne ; celle de Tom n'a pas bougé.
+    expect(lastVolley(0)).toBeNull();
+    expect(lastVolley(1)).toBe('dern. volée 45');
+    click('undo');
+    expect(message()).toBeNull();
+    expect(lastVolley(0)).toBe('dern. volée 100');
+    expect(lastVolley(1)).toBeNull();
+  });
+
+  it('rétablir : message si la saisie remise termine une volée', () => {
+    start(V, 'dart');
+    throwDart('20');
+    throwDart('20');
+    endVolley();
+    click('undo');
+    click('undo');
+    click('redo');
+    expect(message()).toBeNull();
+    click('redo');
+    expect(message()).toEqual(['Léa', '40', 'reste 461']);
+    expect(lastVolley(0)).toBe('dern. volée 40');
+  });
+
+  it('reprise : aucun message, dernières volées affichées', () => {
+    saveX01Game({
+      players: ['Léa', 'Tom', 'Max'],
+      settings: V,
+      log: [
+        { kind: 'volley', total: 100 },
+        { kind: 'volley', total: 45 },
+      ],
+    });
+    navigate('game');
+    expect(message()).toBeNull();
+    expect([0, 1, 2].map(lastVolley)).toEqual(['dern. volée 100', 'dern. volée 45', null]);
+  });
+
+  it('quand son tour revient, la dernière volée quitte la ligne du joueur', () => {
+    start(V);
+    type('100');
+    type('45');
+    expect(lastVolley(0)).toBeNull();
+    expect(lastVolley(1)).toBe('dern. volée 45');
+  });
+
+  it('solo : message affiché, jamais de dernière volée sur la ligne', () => {
+    saveX01Game({ players: ['Léa'], settings: V, log: [] });
+    navigate('game');
+    type('100');
+    expect(message()).toEqual(['Léa', '100', 'reste 401']);
+    expect(lastVolley(0)).toBeNull();
+    type('60');
+    expect(lastVolley(0)).toBeNull();
+  });
+
+  it('navigation : le message disparaît avec l’écran, sans erreur ensuite', () => {
+    start(V);
+    type('100');
+    navigate('home');
+    expect(message()).toBeNull();
+    expect(() => {
+      escape();
+      vi.advanceTimersByTime(2 * VOLLEY_MESSAGE_MS);
+      escape();
+    }).not.toThrow();
+    expect(vi.getTimerCount()).toBe(0);
+    expect(message()).toBeNull();
+  });
+
+  it('Échap ferme la fenêtre de confirmation ouverte pendant le message, sans rien saisir', () => {
+    start(V);
+    type('100');
+    click('quit');
+    escape();
+    expect(dialog()).toBeNull();
+    expect(app.querySelector('section.x01')).not.toBeNull();
+    expect(savedLog()).toEqual([{ kind: 'volley', total: 100 }]);
+  });
+});
+
 describe('formatAverage', () => {
   it('donne « – » avant la première volée, sinon une décimale avec virgule', () => {
-    expect(formatAverage({ remaining: 501, opened: true, points: 0, volleys: 0 })).toBe('–');
-    expect(formatAverage({ remaining: 321, opened: true, points: 180, volleys: 3 })).toBe('60,0');
-    expect(formatAverage({ remaining: 401, opened: true, points: 100, volleys: 3 })).toBe('33,3');
+    expect(formatAverage({ remaining: 501, opened: true, points: 0, volleys: 0, lastVolley: null })).toBe('–');
+    expect(formatAverage({ remaining: 321, opened: true, points: 180, volleys: 3, lastVolley: null })).toBe('60,0');
+    expect(formatAverage({ remaining: 401, opened: true, points: 100, volleys: 3, lastVolley: null })).toBe('33,3');
   });
 });

@@ -33,6 +33,11 @@ export const fr = {
   yes: 'Oui',
   no: 'Non',
   bust: 'Bust !',
+  /** Score maximal d'une volée, dans le message de fin de volée. */
+  maxVolley: '180 !',
+  remainingAfter: (remaining: number) => `reste ${remaining}`,
+  lastVolley: 'dern. volée',
+  lastVolleyBust: 'Bust',
   notOpened: 'pas encore ouvert',
   countFromDouble: 'Comptez à partir du premier double',
   volley: 'Volée',
