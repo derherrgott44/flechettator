@@ -299,7 +299,9 @@ function fitAll(container: HTMLElement): void {
  *
  * Thème de Noël : choix du téléphone tant qu'il est relié ou que sa partie est
  * affichée, sinon date de la télé. Son décor reste en place derrière tous les
- * écrans ; neige et ampoules s'arrêtent pendant tout ce qui s'anime.
+ * écrans ; pendant le tirage et l'animation de victoire, la neige disparaît et
+ * les ampoules s'arrêtent, mais pas pendant les effets de fléchette et de marque
+ * ni le message de volée, qui reviennent sans cesse.
  */
 export function createTvScreen(root: HTMLElement): TvScreen {
   let link: LinkState = 'waiting';
@@ -309,7 +311,6 @@ export function createTvScreen(root: HTMLElement): TvScreen {
   let shown: SavedGame | null = null;
   /** Partie d'avant les derniers « Corriger » : la suivre à nouveau est un « Rétablir ». */
   let corrected: SavedGame | null = null;
-  let messaging = false;
   let closeMessage = (): void => {};
   let playing = false;
   let stopEffect = (): void => {};
@@ -343,9 +344,9 @@ export function createTvScreen(root: HTMLElement): TvScreen {
     view.append(...content);
   };
 
-  /** Arrête ou relance la neige et les ampoules, à appeler après tout début ou fin d'animation. */
+  /** Retire ou remet la neige, arrête ou relance les ampoules, à appeler après tout début ou fin d'animation en plein écran. */
   const updateSnow = (): void => {
-    decor?.classList.toggle('still', playing || messaging || celebrating || drawing);
+    decor?.classList.toggle('still', celebrating || drawing);
   };
 
   /** Pose ou retire le thème de Noël ; vrai s'il change. */
@@ -440,15 +441,10 @@ export function createTvScreen(root: HTMLElement): TvScreen {
     overlay.style.setProperty('--color', PLAYER_COLORS[player]);
     view.append(overlay);
     fitAll(overlay);
-    messaging = true;
-    const timer = setTimeout(() => {
-      closeMessage();
-      updateSnow();
-    }, VOLLEY_MESSAGE_MS);
+    const timer = setTimeout(() => closeMessage(), VOLLEY_MESSAGE_MS);
     closeMessage = () => {
       clearTimeout(timer);
       overlay.remove();
-      messaging = false;
     };
   };
 
@@ -577,7 +573,6 @@ export function createTvScreen(root: HTMLElement): TvScreen {
     playing = false;
     shown = saved;
     if (then) render(true);
-    else updateSnow();
   };
 
   /**

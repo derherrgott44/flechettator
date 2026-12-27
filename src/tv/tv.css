@@ -895,7 +895,11 @@ p {
   left: calc(50% - 640px);
 }
 
-.still .snow-layer,
+/* Tirage et animation de victoire : sans neige, ampoules arrêtées. */
+.still .snow {
+  display: none;
+}
+
 .still .bulbs {
   animation-play-state: paused;
 }

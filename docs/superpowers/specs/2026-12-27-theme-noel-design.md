@@ -28,7 +28,7 @@ Décor de fêtes sur le téléphone et la télé, validé par le PO sur maquette
 
 ## 4. Fluidité et accessibilité
 
-- Fire Stick : la neige s'arrête pendant les effets de fléchette et de marque, le message de volée, le tirage au sort et l'animation de victoire. Neige et guirlande ne font rien redessiner en continu : seuls des calques sont déplacés ; les ampoules changent d'état d'un coup.
+- Fire Stick : pas de neige pendant le tirage au sort et l'animation de victoire. Elle continue de tomber pendant les effets de fléchette et de marque et le message de volée ; jamais de flocons figés à l'écran (retours d'essai du 27/12). Neige et guirlande ne font rien redessiner en continu : seuls des calques sont déplacés ; les ampoules changent d'état d'un coup.
 - La vidéo anti-veille continue d'être lue.
 - Animations réduites : décor immobile, pas de traîneau ni de « Ho ho ho ! ».
 - Aucun élément du décor n'est lu par un lecteur d'écran ni ne capte un toucher.

@@ -92,7 +92,7 @@ function themed(): boolean {
   return on;
 }
 
-/** Vrai si la neige et la guirlande sont arrêtées. */
+/** Vrai si la neige est retirée et la guirlande arrêtée (`tv.css`). */
 function still(): boolean {
   return decor()!.classList.contains('still');
 }
@@ -238,7 +238,7 @@ describe('décor', () => {
   });
 });
 
-describe('neige arrêtée', () => {
+describe('neige retirée', () => {
   it('au repos : elle tombe', () => {
     for (const game of [null, x01([dart(20)]), cricket([]), x01([BULL], 50)]) {
       show(game);
@@ -246,26 +246,28 @@ describe('neige arrêtée', () => {
     }
   });
 
-  it('fléchette, puis message de volée : reprise à la fin', () => {
-    play(x01([dart(20)]));
-    expect(still()).toBe(true);
-    vi.advanceTimersByTime(CELEBRATION_MS);
-    expect(still()).toBe(false);
-
-    play(x01([dart(20), dart(5), dart(1)]));
-    for (const elapsed of [0, FLIGHT_MS, HOLD_MS, MESSAGE_MS - 1]) {
+  it.each<[string, SavedGame]>([
+    ['fléchette', x01([dart(20)])],
+    ['marque de Cricket', cricket([{ player: 0, target: 20 }])],
+  ])('%s : elle continue de tomber', (_, game) => {
+    play(game);
+    expect(root.querySelector('.tv-effects')).not.toBeNull();
+    for (const elapsed of [0, 100, FLIGHT_MS, CELEBRATION_MS]) {
       vi.advanceTimersByTime(elapsed);
-      expect(still()).toBe(true);
+      expect(still()).toBe(false);
     }
-    vi.advanceTimersByTime(1);
-    expect(root.querySelector('.tv-message')).toBeNull();
-    expect(still()).toBe(false);
   });
 
-  it('marque de Cricket', () => {
-    play(cricket([{ player: 0, target: 20 }]));
-    expect(still()).toBe(true);
-    vi.advanceTimersByTime(CELEBRATION_MS);
+  it('message de volée : elle continue de tomber', () => {
+    play(x01([dart(20), dart(5), dart(1)]));
+    expect(still()).toBe(false);
+    vi.advanceTimersByTime(FLIGHT_MS + HOLD_MS);
+    expect(root.querySelector('.tv-message')).not.toBeNull();
+    expect(still()).toBe(false);
+    vi.advanceTimersByTime(MESSAGE_MS - 1);
+    expect(still()).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(root.querySelector('.tv-message')).toBeNull();
     expect(still()).toBe(false);
   });
 
@@ -288,9 +290,6 @@ describe('neige arrêtée', () => {
   });
 
   it.each<[string, SavedGame, number]>([
-    ['fléchette', x01([dart(20)]), 100],
-    ['message', x01([dart(20), dart(5), dart(1)]), 1000],
-    ['marque', cricket([{ player: 0, target: 20 }]), 100],
     ['victoire', x01([dart(20, 2)], 40), 2000],
   ])('interrompue (%s) : reprise aussitôt', (_, game, elapsed) => {
     for (const next of [null, { ...game, log: game.log.slice(0, -1) } as SavedGame]) {
@@ -309,9 +308,11 @@ describe('neige arrêtée', () => {
     expect(still()).toBe(false);
   });
 
-  it('liaison coupée puis rétablie pendant un effet : toujours arrêtée', () => {
-    const game = x01([dart(20)]);
+  it('liaison coupée puis rétablie pendant la victoire : toujours retirée', () => {
+    const game = x01([dart(20, 2)], 40);
     play(game);
+    vi.advanceTimersByTime(2000);
+    expect(still()).toBe(true);
     tv.setLink('lost');
     tv.setLink('connected');
     show(structuredClone(game));

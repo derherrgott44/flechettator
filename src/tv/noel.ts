@@ -60,7 +60,7 @@ function tvGarland(): SVGSVGElement {
 
 /**
  * Décor de tous les écrans : neige, sol et guirlande, à placer derrière le
- * contenu. La classe `still` arrête la neige et les ampoules là où elles sont.
+ * contenu. La classe `still` retire la neige et arrête les ampoules là où elles sont.
  */
 export function noelDecor(): HTMLElement {
   return frame(snow(), ground(), tvGarland());
