@@ -5,6 +5,7 @@ import { publishGame } from '../tv/publish';
 import { computeX01, dartLabel, isPossibleVolley, isValidDart, needsDoubleConfirm } from '../x01/engine';
 import { finishLabel, suggestFinishes } from '../x01/finish';
 import type { Dart, X01Entry, X01Input, X01PlayerState, X01Settings, X01State } from '../x01/types';
+import { onBack } from './back';
 import { openDialog } from './dialog';
 import { fitText } from './fit';
 import { confirmQuit, flash } from './game';
@@ -180,6 +181,8 @@ function rulesText(settings: X01Settings): string {
  * saisie, correction ou rétablissement fait clignoter la ligne du joueur
  * concerné et vibrer l'appareil. Sans partie X01 sauvegardée valide, retour
  * à l'accueil.
+ *
+ * Retour (Android) ouvre la fenêtre « Quitter », comme au Cricket.
  */
 export function render(root: HTMLElement): void {
   const saved = loadGame();
@@ -698,6 +701,8 @@ export function render(root: HTMLElement): void {
 
   screen.append(board, pad.box, dartPad.box, actions, volleyStatus);
   root.append(screen);
+  // Avant la victoire éventuelle, dont l'action de Retour passe devant.
+  onBack(confirmQuit);
 
   const state = compute();
   update(state);

@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { clearBack, onBack } from '../../src/ui/back';
 import { openDialog } from '../../src/ui/dialog';
+import { installCloseWatcher, pressBack, pressEscapeKey } from './fake-close-watcher';
 
 let trigger: HTMLButtonElement;
 
@@ -98,5 +100,27 @@ describe('fenêtre de confirmation', () => {
     openSample();
     overlay()!.click();
     expect(overlay()).not.toBeNull();
+  });
+
+  it('Échap ou Retour ne ferment qu’elle, un seul effet par appui', () => {
+    installCloseWatcher();
+    try {
+      const below = vi.fn();
+      onBack(below);
+      openSample();
+      pressEscapeKey();
+      expect(overlay()).toBeNull();
+      expect(below).not.toHaveBeenCalled();
+      openSample();
+      pressBack();
+      expect(overlay()).toBeNull();
+      expect(document.activeElement).toBe(trigger);
+      expect(below).not.toHaveBeenCalled();
+      pressEscapeKey();
+      expect(below).toHaveBeenCalledTimes(1);
+    } finally {
+      clearBack();
+      vi.unstubAllGlobals();
+    }
   });
 });

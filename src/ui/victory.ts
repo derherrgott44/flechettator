@@ -5,6 +5,7 @@ import { keepScreenOn, releaseScreen } from '../platform';
 import { clearGame, loadRandomOrder, saveGame, saveX01Game } from '../storage';
 import { publishDraw } from '../tv/publish';
 import type { X01State } from '../x01/types';
+import { onBack } from './back';
 import { launchConfetti } from './confetti';
 import { animateDraw, drawList, drawOrder, revealOrder } from './draw';
 import type { VictoryContext } from './game';
@@ -124,6 +125,9 @@ export function showX01Victory(
  * joueurs, Corriger / Rejouer / Nouvelle partie, confettis si `live`) et
  * relâche le verrou d'écran. Sans effet si une fenêtre de victoire est déjà
  * affichée sur l'écran.
+ *
+ * Retour (Android) revient à l'accueil en gardant la partie gagnée, y compris
+ * pendant le tirage au sort de « Rejouer », qui ne lance alors rien.
  */
 function showPanel(
   { screen, players, winner, listTitle, values, headers, undo, saveReplay }: VictoryPanel,
@@ -182,6 +186,7 @@ function showPanel(
   actions.className = 'actions';
   const correct = actionButton(fr.correct, 'victory-undo', 'button', () => {
     overlay.remove();
+    removeBack();
     undo();
     void keepScreenOn();
   });
@@ -199,6 +204,10 @@ function showPanel(
   panel.append(title, winnerName, scoresTitle, scores, actions);
   overlay.append(panel);
   screen.append(overlay);
+  const removeBack = onBack(() => {
+    releaseScreen();
+    navigate('home');
+  });
   if (live) launchConfetti(overlay);
 }
 

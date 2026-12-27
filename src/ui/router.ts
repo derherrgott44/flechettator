@@ -1,4 +1,5 @@
 import { loadGame } from '../storage';
+import { clearBack } from './back';
 import { render as renderGame } from './game';
 import { render as renderHome } from './home';
 import { render as renderSetup } from './setup';
@@ -26,11 +27,16 @@ const screens: Record<Screen, (root: HTMLElement) => void> = {
 let current: Screen = 'home';
 const listeners: ((screen: Screen) => void)[] = [];
 
-/** Affiche `screen` dans `#app` à la place de l'écran courant. */
+/**
+ * Affiche `screen` dans `#app` à la place de l'écran courant. Retour (voir
+ * `onBack`) repart de zéro : chaque écran déclare le sien pendant son rendu,
+ * l'accueil n'en a pas et laisse l'application se fermer.
+ */
 export function navigate(screen: Screen): void {
   current = screen;
   const root = document.querySelector<HTMLElement>('#app');
   if (!root) return;
+  clearBack();
   root.replaceChildren();
   screens[screen](root);
   for (const listener of listeners) listener(screen);

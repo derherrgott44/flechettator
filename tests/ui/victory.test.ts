@@ -20,6 +20,7 @@ import { currentScreen, navigate } from '../../src/ui/router';
 import { nextNumbers, showVictory, showX01Victory } from '../../src/ui/victory';
 import { onX01Victory } from '../../src/ui/x01-game';
 import type { X01Settings } from '../../src/x01/types';
+import { installCloseWatcher, pressBack } from './fake-close-watcher';
 
 let app: HTMLElement;
 
@@ -264,6 +265,51 @@ describe('écran de victoire', () => {
       onPublish(null);
       vi.useRealTimers();
       vi.restoreAllMocks();
+    }
+  });
+
+  it.each([
+    ['le mélange', 1000, ['shuffle', null]],
+    ['l’annonce de l’ordre', 3000, ['shuffle', 'reveal', null]],
+  ])('« Rejouer », Retour pendant %s : accueil, partie gagnée gardée, l’écran relié quitte le tirage', async (_, ms, expected) => {
+    vi.useFakeTimers();
+    installCloseWatcher();
+    const sent: unknown[] = [];
+    try {
+      saveRandomOrder(true);
+      startAlmostWon();
+      win();
+      const won = savedGame();
+      onPublish((message) => sent.push(message.t === 'draw' ? message.phase : message.game));
+      click('#replay');
+      await vi.advanceTimersByTimeAsync(ms);
+      pressBack();
+      await vi.runAllTimersAsync();
+      expect(currentScreen()).toBe('home');
+      expect(savedGame()).toEqual(won);
+      expect(sent).toEqual(expected);
+    } finally {
+      onPublish(null);
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('Retour relâche le verrou d’écran repris par « Corriger » puis la victoire', async () => {
+    const releases = fakeWakeLock();
+    installCloseWatcher();
+    try {
+      startAlmostWon();
+      await flush();
+      win();
+      click('#victory-undo');
+      win();
+      pressBack();
+      await flush();
+      expect(currentScreen()).toBe('home');
+      expect(releases.every((release) => release.mock.calls.length > 0)).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
     }
   });
 

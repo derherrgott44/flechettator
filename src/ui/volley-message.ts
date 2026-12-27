@@ -1,5 +1,6 @@
 import { fr } from '../i18n/fr';
 import { MAX_VOLLEY } from '../x01/engine';
+import { onBack } from './back';
 import { fitText } from './fit';
 
 /** Durée d'affichage du message de fin de volée (ms). */
@@ -26,9 +27,11 @@ const SCORE_HEIGHT_RATIO = 0.4;
  * présente dans l'écran (une zone insérée déjà remplie n'est souvent pas lue),
  * vidée à la fermeture ; le message visible leur est masqué.
  *
- * Il se retire au bout de {@link VOLLEY_MESSAGE_MS}, ou plus tôt par un toucher
- * ou Échap. Tant qu'un doigt est posé dessus, il reste en place jusqu'au clic
- * du relâchement : retiré avant, ce clic atteindrait la touche cachée dessous.
+ * Il se retire au bout de {@link VOLLEY_MESSAGE_MS}, ou plus tôt par un toucher,
+ * Échap ou Retour (Android). Tant qu'un doigt est posé dessus, il reste en
+ * place jusqu'au clic du relâchement : retiré avant, ce clic atteindrait la
+ * touche cachée dessous.
+ * Échap et Retour n'ont alors aucun effet, sur l'écran caché non plus.
  *
  * Si l'écran est vidé sans appeler la fermeture (navigation), la minuterie
  * retire elle-même les écoutes du document.
@@ -64,6 +67,7 @@ export function showVolleyMessage(
   const pressed = new Set<number>();
   const close = (): void => {
     clearTimeout(timer);
+    removeBack();
     document.removeEventListener('keydown', onKey);
     document.removeEventListener('pointerup', onRelease);
     document.removeEventListener('pointercancel', onRelease);
@@ -78,9 +82,16 @@ export function showVolleyMessage(
     if (pressed.size > 0 && overlay.isConnected) timer = setTimeout(expire, RELEASE_MS);
     else close();
   };
+  /** Doigt posé : c'est son relâchement qui fermera le message. */
+  const closeUnlessPressed = (): void => {
+    if (pressed.size === 0) close();
+  };
   const onKey = (event: KeyboardEvent): void => {
-    // Doigt posé : c'est son relâchement qui fermera le message.
-    if (event.key === 'Escape' && pressed.size === 0) close();
+    // Touche déjà traitée par une fenêtre ouverte par-dessus le message.
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    // Un seul effet par appui : la touche ne doit pas déclencher aussi Retour.
+    event.preventDefault();
+    closeUnlessPressed();
   };
   const onRelease = (event: PointerEvent): void => {
     if (!pressed.delete(event.pointerId)) return;
@@ -96,6 +107,7 @@ export function showVolleyMessage(
   document.addEventListener('keydown', onKey);
   document.addEventListener('pointerup', onRelease);
   document.addEventListener('pointercancel', onRelease);
+  const removeBack = onBack(closeUnlessPressed);
   let timer = setTimeout(expire, VOLLEY_MESSAGE_MS);
 
   parent.append(overlay);

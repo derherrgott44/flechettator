@@ -33,6 +33,7 @@ import {
 } from '../storage';
 import type { X01Settings } from '../x01/types';
 import { publishDraw } from '../tv/publish';
+import { onBack } from './back';
 import { boardPreview } from './board';
 import { openDialog } from './dialog';
 import { animateDraw, drawList, drawOrder, revealOrder } from './draw';
@@ -180,6 +181,9 @@ function startProblem(
  *
  * Les 4 champs sont conservés en mémoire : réduire puis augmenter le nombre de
  * joueurs ne perd pas les noms déjà saisis.
+ *
+ * Retour (Android) revient à l'accueil, y compris pendant le tirage au sort :
+ * aucune partie n'est alors lancée.
  */
 export function render(root: HTMLElement): void {
   let count = DEFAULT_PLAYER_COUNT;
@@ -680,6 +684,7 @@ export function render(root: HTMLElement): void {
   };
 
   draw();
+  onBack(() => navigate('home'));
 }
 
 /**

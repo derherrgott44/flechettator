@@ -1,3 +1,5 @@
+import { onBack } from './back';
+
 /** Bouton d'une fenêtre de confirmation. */
 export interface DialogAction {
   label: string;
@@ -30,10 +32,10 @@ let dialogCount = 0;
  *
  * - Le focus va au bouton `primary` (sinon au premier bouton) ; il est rendu
  *   à l'élément qui l'avait à l'ouverture, s'il est encore affiché.
- * - Échap ou un toucher sur le fond ferment la fenêtre sans rien faire
- *   d'autre. Un clic sur le fond ne compte que s'il a commencé sur le fond :
- *   le relâchement d'un appui long qui vient d'ouvrir la fenêtre ne la
- *   referme pas.
+ * - Échap, Retour (Android) ou un toucher sur le fond ferment la fenêtre sans
+ *   rien faire d'autre. Un clic sur le fond ne compte que s'il a commencé sur
+ *   le fond : le relâchement d'un appui long qui vient d'ouvrir la fenêtre ne
+ *   la referme pas.
  * - La fonction de fermeture peut être appelée plusieurs fois sans effet.
  */
 export function openDialog({ title, message, content, actions }: DialogOptions): () => void {
@@ -81,12 +83,16 @@ export function openDialog({ title, message, content, actions }: DialogOptions):
   const close = (): void => {
     if (closed) return;
     closed = true;
-    document.removeEventListener('keydown', onKey);
+    document.removeEventListener('keydown', onKey, true);
+    removeBack();
     overlay.remove();
     if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus();
   };
   const onKey = (event: KeyboardEvent): void => {
-    if (event.key === 'Escape') close();
+    if (event.key !== 'Escape') return;
+    // Un seul effet par appui : ni message caché dessous, ni Retour (CloseWatcher).
+    event.preventDefault();
+    close();
   };
 
   let downOnBackdrop = false;
@@ -97,7 +103,9 @@ export function openDialog({ title, message, content, actions }: DialogOptions):
     if (event.target === overlay && downOnBackdrop) close();
     downOnBackdrop = false;
   });
-  document.addEventListener('keydown', onKey);
+  // Phase de capture : avant l'écoute d'un message affiché sous la fenêtre.
+  document.addEventListener('keydown', onKey, true);
+  const removeBack = onBack(close);
 
   document.body.append(overlay);
   const primary = actions.findIndex((action) => action.kind === 'primary');

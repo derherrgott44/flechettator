@@ -5,6 +5,7 @@ import { fr } from '../i18n/fr';
 import { keepScreenOn, releaseScreen, vibrate } from '../platform';
 import { clearGame, loadGame, saveGame } from '../storage';
 import { publishGame } from '../tv/publish';
+import { onBack } from './back';
 import { openDialog } from './dialog';
 import { fitText } from './fit';
 import { icon } from './icons';
@@ -84,6 +85,8 @@ export function onVictory(cb: VictoryCallback | null): void {
  * une ligne au-dessus de la grille, et les scores changés par une marque, une
  * correction ou un rétablissement clignotent : une marque en trop modifie le
  * score des adversaires, pas celui du joueur touché.
+ *
+ * Retour (Android) ouvre la fenêtre « Quitter » ({@link confirmQuit}).
  */
 export function render(root: HTMLElement): void {
   const saved = loadGame();
@@ -298,6 +301,8 @@ export function render(root: HTMLElement): void {
   }
   screen.append(table, actions);
   root.append(screen);
+  // Avant la victoire éventuelle, dont l'action de Retour passe devant.
+  onBack(confirmQuit);
   // Les largeurs ne sont connues qu'une fois la grille dans le document.
   for (const label of nameLabels) fitText(label);
 
@@ -308,7 +313,7 @@ export function render(root: HTMLElement): void {
 }
 
 /**
- * Fenêtre « Quitter » : continuer (ou Échap, ou toucher le fond), quitter en
+ * Fenêtre « Quitter » : continuer (ou Échap, Retour, ou toucher le fond), quitter en
  * gardant la partie pour la reprendre depuis l'accueil, ou l'abandonner.
  * L'abandon demande un second toucher (le libellé devient « Confirmer
  * l'abandon ? ») puis efface la sauvegarde : l'accueil ne propose plus de

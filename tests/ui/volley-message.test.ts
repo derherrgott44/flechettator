@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { clearBack, onBack } from '../../src/ui/back';
+import { openDialog } from '../../src/ui/dialog';
 import { PLAYER_COLORS } from '../../src/ui/player-colors';
 import { showVolleyMessage, VOLLEY_MESSAGE_MS } from '../../src/ui/volley-message';
+import { installCloseWatcher, pressBack, pressEscapeKey } from './fake-close-watcher';
 
 let parent: HTMLElement;
 let trigger: HTMLButtonElement;
@@ -178,5 +181,52 @@ describe('message de fin de volée', () => {
     expect(added.mock.calls.map(([type]) => type)).toContain('keydown');
     for (const [type, listener] of added.mock.calls) expect(removed).toHaveBeenCalledWith(type, listener);
     expect(() => pressEscape()).not.toThrow();
+  });
+
+  describe('avec CloseWatcher', () => {
+    /** Ce que Retour fait sur l'écran, sous le message. */
+    const below = vi.fn();
+
+    beforeEach(() => {
+      clearBack();
+      installCloseWatcher();
+      below.mockClear();
+      onBack(below);
+    });
+
+    afterEach(() => {
+      clearBack();
+      vi.unstubAllGlobals();
+    });
+
+    it.each([
+      ['Retour', pressBack],
+      ['Échap', pressEscapeKey],
+    ])('%s ferme le message seulement ; doigt posé, ne fait rien', (_, press) => {
+      show();
+      press();
+      expect(overlay()).toBeNull();
+      show();
+      pointer('pointerdown');
+      press();
+      press();
+      expect(overlay()).not.toBeNull();
+      expect(below).not.toHaveBeenCalled();
+      pointer('pointerup');
+      overlay()!.click();
+      press();
+      expect(below).toHaveBeenCalledTimes(1);
+    });
+
+    it('Échap avec une fenêtre par-dessus (ouverte au clavier) : la fenêtre seule se ferme', () => {
+      show();
+      openDialog({ title: 'Quitter', actions: [{ label: 'Oui', onSelect: vi.fn() }] });
+      pressEscapeKey();
+      expect(document.querySelector('.dialog')).toBeNull();
+      expect(overlay()).not.toBeNull();
+      pressEscapeKey();
+      expect(overlay()).toBeNull();
+      expect(below).not.toHaveBeenCalled();
+    });
   });
 });

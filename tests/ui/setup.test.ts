@@ -16,6 +16,7 @@ import type { DrawMessage } from '../../src/tv/protocol';
 import { onPublish } from '../../src/tv/publish';
 import { currentScreen, navigate } from '../../src/ui/router';
 import { variantForStart } from '../../src/ui/setup';
+import { installCloseWatcher, pressBack } from './fake-close-watcher';
 
 let app: HTMLElement;
 
@@ -69,6 +70,28 @@ describe('écran de préparation', () => {
     });
     expect(currentScreen()).toBe('game');
     expect(loadRecentPlayers()).toEqual(['Tom', 'Léa', 'Max', 'Zoé']);
+  });
+
+  it('Retour revient à l’accueil, ou ferme d’abord la fenêtre ouverte', () => {
+    vi.useFakeTimers();
+    installCloseWatcher();
+    try {
+      localStorage.setItem('flechettator.recentPlayers', JSON.stringify(['Tom']));
+      navigate('setup');
+      button('.recent-player').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      vi.advanceTimersByTime(500);
+      expect(document.querySelector('#forget-player')).not.toBeNull();
+      pressBack();
+      expect(document.querySelector('.dialog')).toBeNull();
+      expect(currentScreen()).toBe('setup');
+      expect(loadRecentPlayers()).toEqual(['Tom']);
+      pressBack();
+      expect(currentScreen()).toBe('home');
+      expect(pressBack()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
   });
 
   it('n’autorise « Commencer » que lorsque chaque joueur a un nom', () => {
@@ -470,6 +493,26 @@ describe('tirage au sort annoncé à l’écran relié', () => {
     navigate('home');
     await vi.runAllTimersAsync();
     expect(sent.slice(1)).toEqual(['état']);
+  });
+
+  it.each([
+    ['le mélange', 1000, ['shuffle']],
+    ['l’annonce de l’ordre', 3000, ['shuffle', 'reveal']],
+  ])('Retour pendant %s : accueil, aucune partie lancée, l’écran relié quitte le tirage', async (_, ms, phases) => {
+    installCloseWatcher();
+    navigate('setup');
+    threePlayers();
+    check(randomOrderBox(), true);
+    sent = [];
+    button('.start-game').click();
+    await vi.advanceTimersByTimeAsync(ms);
+    expect(pressBack()).toBe(true);
+    expect(currentScreen()).toBe('home');
+    await vi.runAllTimersAsync();
+    expect(currentScreen()).toBe('home');
+    expect(loadGame()).toEqual({ status: 'none' });
+    expect(sent).toEqual([...phases.map((phase) => ({ t: 'draw', ...names, phase })), 'état']);
+    expect(pressBack()).toBe(false);
   });
 
   it('sans ordre aléatoire, ou à 1 joueur : aucun tirage', () => {
