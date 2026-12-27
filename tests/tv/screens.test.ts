@@ -19,7 +19,8 @@ let root: HTMLElement;
 let tv: TvScreen;
 
 beforeEach(() => {
-  vi.useFakeTimers();
+  // Hors période de Noël : le décor a ses propres tests (noel.test.ts).
+  vi.useFakeTimers({ now: new Date(2026, 5, 1) });
   fakeCanvas();
   document.body.innerHTML = '<main></main>';
   root = document.querySelector('main')!;

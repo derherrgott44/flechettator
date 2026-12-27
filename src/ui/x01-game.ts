@@ -1,4 +1,5 @@
 import { fr } from '../i18n/fr';
+import { isNoelOn } from '../noel';
 import { keepScreenOn, vibrate } from '../platform';
 import { loadGame, loadX01Preferences, saveX01Game, saveX01Preferences } from '../storage';
 import { publishGame } from '../tv/publish';
@@ -10,6 +11,7 @@ import { openDialog } from './dialog';
 import { fitText } from './fit';
 import { confirmQuit, flash } from './game';
 import { icon } from './icons';
+import { snowEdge } from './noel-decor';
 import { PLAYER_COLORS } from './player-colors';
 import { navigate } from './router';
 import { showVolleyMessage } from './volley-message';
@@ -700,6 +702,7 @@ export function render(root: HTMLElement): void {
   actions.append(undo, redo, quit);
 
   screen.append(board, pad.box, dartPad.box, actions, volleyStatus);
+  if (isNoelOn()) screen.append(snowEdge());
   root.append(screen);
   // Avant la victoire éventuelle, dont l'action de Retour passe devant.
   onBack(confirmQuit);

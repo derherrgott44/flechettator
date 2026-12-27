@@ -31,6 +31,20 @@ describe('parsePhoneMessage', () => {
     }
   });
 
+  it.each([true, false])('relit le thème de Noël du téléphone : %s', (noel) => {
+    for (const game of [X01, null]) {
+      expect(parsePhoneMessage({ ...state(game), noel })).toEqual({ ...state(game), noel });
+    }
+  });
+
+  it.each([undefined, null, 1, 'true', {}])('thème absent ou invalide : %j ignoré, état accepté', (noel) => {
+    for (const game of [X01, null]) {
+      const message = parsePhoneMessage({ ...state(game), noel });
+      expect(message).toEqual(state(game));
+      expect(message).not.toHaveProperty('noel');
+    }
+  });
+
   it('relit un ping', () => {
     expect(parsePhoneMessage({ t: 'ping' })).toEqual({ t: 'ping' });
   });

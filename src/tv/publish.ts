@@ -1,3 +1,4 @@
+import { isNoelOn } from '../noel';
 import { loadGame } from '../storage';
 import { currentScreen, onNavigate } from '../ui/router';
 import { TV_PROTOCOL, type DrawMessage, type StateMessage } from './protocol';
@@ -60,9 +61,16 @@ function deliver(message: StateMessage | DrawMessage): void {
 
 /**
  * État à envoyer à la télé, relu de la sauvegarde. `game` est null hors de
- * l'écran de partie, même si une partie est à reprendre.
+ * l'écran de partie, même si une partie est à reprendre. La télé suit le thème
+ * de Noël du téléphone (`noel`).
  */
 export function currentState(live: boolean): StateMessage {
   const saved = currentScreen() === 'game' ? loadGame() : null;
-  return { t: 'state', v: TV_PROTOCOL, game: saved?.status === 'ok' ? saved.game : null, live };
+  return {
+    t: 'state',
+    v: TV_PROTOCOL,
+    game: saved?.status === 'ok' ? saved.game : null,
+    live,
+    noel: isNoelOn(),
+  };
 }

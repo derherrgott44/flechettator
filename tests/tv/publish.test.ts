@@ -3,7 +3,7 @@ import { currentState, onPublish, publishDraw, publishGame } from '../../src/tv/
 import { TV_PROTOCOL, type StateMessage } from '../../src/tv/protocol';
 import { classicNumbers } from '../../src/cricket/numbers';
 import type { Mark, Target } from '../../src/cricket/types';
-import { loadGame, loadX01Preferences, saveGame, saveX01Game, saveX01Preferences } from '../../src/storage';
+import { loadGame, loadX01Preferences, saveGame, saveNoel, saveX01Game, saveX01Preferences } from '../../src/storage';
 import { onVictory } from '../../src/ui/game';
 import { navigate } from '../../src/ui/router';
 import { showVictory, showX01Victory } from '../../src/ui/victory';
@@ -20,6 +20,8 @@ const ALMOST_WON: Mark[] = ([20, 19, 18, 17, 16, 15, 25] as Target[])
   .slice(0, -1);
 
 beforeEach(() => {
+  // Hors période de Noël, quel que soit le jour où tournent les tests.
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 5, 1) });
   localStorage.clear();
   document.body.innerHTML = '<main id="app"></main>';
   app = document.querySelector<HTMLElement>('#app')!;
@@ -33,6 +35,7 @@ afterEach(() => {
   onVictory(null);
   onX01Victory(null);
   vi.restoreAllMocks();
+  vi.useRealTimers();
 });
 
 function listen(): void {
@@ -143,7 +146,7 @@ describe('envoi aux changements d’écran', () => {
     navigate('game');
     const saved = loadGame();
     if (saved.status !== 'ok') throw new Error('aucune partie sauvegardée');
-    expect(sent).toEqual([{ t: 'state', v: TV_PROTOCOL, game: saved.game, live: false }]);
+    expect(sent).toEqual([{ t: 'state', v: TV_PROTOCOL, game: saved.game, live: false, noel: false }]);
   });
 
   it('accueil et préparation : pas de partie, même si une partie est à reprendre', () => {
@@ -190,7 +193,14 @@ describe('currentState', () => {
     startCricket([{ player: 0, target: 20 }]);
     expect(currentState(true)).toMatchObject({ t: 'state', v: TV_PROTOCOL, live: true, game: { game: 'cricket' } });
     navigate('home');
-    expect(currentState(false)).toEqual({ t: 'state', v: TV_PROTOCOL, game: null, live: false });
+    expect(currentState(false)).toEqual({ t: 'state', v: TV_PROTOCOL, game: null, live: false, noel: false });
+  });
+
+  it('transmet le thème de Noël du téléphone : période et réglage', () => {
+    vi.setSystemTime(new Date(2026, 11, 24));
+    expect(currentState(false).noel).toBe(true);
+    saveNoel(false);
+    expect(currentState(false).noel).toBe(false);
   });
 });
 

@@ -31,6 +31,7 @@ const X01_KEY = 'flechettator.x01';
 const TV_CODE_KEY = 'flechettator.tvCode';
 const TV_HOST_CODE_KEY = 'flechettator.tvHostCode';
 const TV_CELEBRATION_KEY = 'flechettator.tvCelebration';
+const NOEL_KEY = 'flechettator.noel';
 const MAX_RECENT_PLAYERS = 10;
 const MAX_PLAYERS = 4;
 
@@ -481,4 +482,14 @@ export function loadTvCelebration(): string | null {
 /** Mémorise la dernière animation de victoire montrée par cette télé. */
 export function saveTvCelebration(kind: string): void {
   writeItem(TV_CELEBRATION_KEY, JSON.stringify(kind));
+}
+
+/** Thème de Noël voulu sur ce téléphone, en période de Noël ; absent ou invalide → oui. */
+export function loadNoel(): boolean {
+  return readJson(NOEL_KEY) !== false;
+}
+
+/** Mémorise si le thème de Noël est voulu sur ce téléphone. */
+export function saveNoel(on: boolean): void {
+  writeItem(NOEL_KEY, JSON.stringify(on));
 }

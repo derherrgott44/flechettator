@@ -1,3 +1,5 @@
+@import './noel.css';
+
 :root {
   --bg: #2b2d33;
   --fg: #f2f2f2;
@@ -27,6 +29,7 @@ body {
 }
 
 #app {
+  position: relative; /* repère du bouton et du décor de Noël */
   min-height: 100%;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
     env(safe-area-inset-left);
@@ -107,6 +110,83 @@ input {
 .version {
   opacity: 0.6;
   font-size: 0.85rem;
+}
+
+/* Thème de Noël (dessins communs avec la télé : `noel.css`), derrière le contenu. */
+.noel-decor {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Le logo est un disque sur un carré gris : seul le disque est gardé. */
+.noel-logo {
+  position: relative;
+  width: 160px;
+  height: 160px;
+  margin: 0 auto;
+}
+
+.noel-logo .logo {
+  clip-path: circle(41%);
+}
+
+.noel-hat {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* Écran bas (téléphone couché, petit écran dans un onglet) : le logo est près du haut, le bonnet rétrécit pour y tenir. */
+@media (max-height: 600px) {
+  .noel-hat {
+    transform: scale(0.52);
+    transform-origin: 52px 22px;
+  }
+}
+
+/* Lisible même quand la version descend sur la neige du sol. */
+.noel .version {
+  align-self: center;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: #1d3263;
+  color: #b3bbcc;
+  opacity: 1;
+}
+
+.noel-toggle {
+  position: absolute;
+  top: calc(42px + env(safe-area-inset-top));
+  right: calc(12px + env(safe-area-inset-right));
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid #5b606c;
+  border-radius: 50%;
+  background: #363942;
+}
+
+.noel-toggle svg {
+  display: block;
+  margin: auto;
+}
+
+.noel-toggle[aria-pressed='false'] svg {
+  opacity: 0.4;
+}
+
+/* Liseré de neige des écrans de partie : dans la marge haute, au-dessus du tableau. */
+.noel-edge {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  width: 100%;
+  pointer-events: none;
 }
 
 .setup-header {

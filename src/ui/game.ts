@@ -2,6 +2,7 @@ import { computeState, isDeadTarget, isMarkAllowed } from '../cricket/engine';
 import type { GameNumbers } from '../cricket/numbers';
 import { BULL, type GameState, type Mark, type Target, type Variant } from '../cricket/types';
 import { fr } from '../i18n/fr';
+import { isNoelOn } from '../noel';
 import { keepScreenOn, releaseScreen, vibrate } from '../platform';
 import { clearGame, loadGame, saveGame } from '../storage';
 import { publishGame } from '../tv/publish';
@@ -9,6 +10,7 @@ import { onBack } from './back';
 import { openDialog } from './dialog';
 import { fitText } from './fit';
 import { icon } from './icons';
+import { snowEdge } from './noel-decor';
 import { navigate } from './router';
 
 /** Délai minimal entre l'armement et la confirmation de l'abandon (ms). */
@@ -300,6 +302,7 @@ export function render(root: HTMLElement): void {
     screen.append(banner);
   }
   screen.append(table, actions);
+  if (isNoelOn()) screen.append(snowEdge());
   root.append(screen);
   // Avant la victoire éventuelle, dont l'action de Retour passe devant.
   onBack(confirmQuit);

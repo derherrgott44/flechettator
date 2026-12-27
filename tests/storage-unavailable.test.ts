@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { classicNumbers } from '../src/cricket/numbers';
-import { forgetPlayer, loadGame, loadRecentPlayers, rememberPlayers } from '../src/storage';
+import { forgetPlayer, loadGame, loadNoel, loadRecentPlayers, rememberPlayers, saveNoel } from '../src/storage';
 import { currentScreen, navigate } from '../src/ui/router';
 import { startGame } from '../src/ui/setup';
 
@@ -64,6 +64,12 @@ describe('stockage inaccessible (SecurityError)', () => {
     expect(() => forgetPlayer('zoé')).not.toThrow();
     expect(loadRecentPlayers()).not.toContain('Zoé');
     expect(loadRecentPlayers()).toContain('Max');
+  });
+
+  it('thème de Noël : actif, puis coupé le temps de la session', () => {
+    expect(loadNoel()).toBe(true);
+    saveNoel(false);
+    expect(loadNoel()).toBe(false);
   });
 });
 

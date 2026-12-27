@@ -3,12 +3,13 @@ import { loadTvCelebration, saveTvCelebration } from '../storage';
 import { svgElement } from '../ui/board';
 import { fitText } from '../ui/fit';
 import { element } from './dom';
+import { drawGift, sleigh, sleighBackdrop, type GiftColors } from './noel';
 import { targetSvg } from './target';
 
-/** Animation de victoire : « dans le mille », feu d'artifice ou pluie d'or. */
-export type Celebration = 'bullseye' | 'fireworks' | 'gold';
+/** Animation de victoire : « dans le mille », feu d'artifice, pluie d'or, ou traîneau avec le thème de Noël. */
+export type Celebration = 'bullseye' | 'fireworks' | 'gold' | 'sleigh';
 
-const CELEBRATIONS: readonly Celebration[] = ['bullseye', 'fireworks', 'gold'];
+const CELEBRATIONS: readonly Celebration[] = ['bullseye', 'fireworks', 'gold', 'sleigh'];
 
 const FIREWORK_COLORS = ['#ff5a68', '#4da3ff', '#ffb52e', '#3ecf8e', '#ffd23f', '#ffffff'];
 const GOLD_COLORS = ['#ffd23f', '#ffe9a0', '#ffb52e', '#fff7d6'];
@@ -27,6 +28,18 @@ const MAX_DENSITY = 1.5;
 /** Tailles du nom (px), dans le repère de 960 × 540 de l'écran. */
 const NAME_MAX_PX = 173;
 const NAME_MIN_PX = 14;
+
+/** Dimensions du repère de l'écran (px). */
+const DESIGN_WIDTH = 960;
+const DESIGN_HEIGHT = 540;
+/** Cadeaux lâchés par le traîneau, et leurs couleurs. */
+const GIFTS = 16;
+const GIFT_COLORS: readonly GiftColors[] = [
+  ['#e0102a', '#fff'],
+  ['#3ecf8e', '#e0102a'],
+  ['#4da3ff', '#ffd23f'],
+  ['#ffb52e', '#c8102e'],
+];
 
 /** Freinage des étincelles par l'air (par s). */
 const DRAG = 1.7;
@@ -90,11 +103,12 @@ interface Scene {
 
 /**
  * Tire une animation au hasard, différente de la dernière (mémorisée sur la
- * télé, ou le temps de la page si le stockage est indisponible).
+ * télé, ou le temps de la page si le stockage est indisponible). Le traîneau
+ * n'est proposé qu'avec le thème de Noël (`noel`).
  */
-export function pickCelebration(random: () => number = Math.random): Celebration {
+export function pickCelebration(random: () => number = Math.random, noel = false): Celebration {
   const last = loadTvCelebration();
-  const choices = CELEBRATIONS.filter((kind) => kind !== last);
+  const choices = CELEBRATIONS.filter((kind) => kind !== last && (noel || kind !== 'sleigh'));
   const kind = choices[Math.floor(random() * choices.length)];
   saveTvCelebration(kind);
   return kind;
@@ -399,7 +413,72 @@ function gold(stage: Stage): Scene {
   };
 }
 
-const SCENES: Record<Celebration, (stage: Stage) => Scene> = { bullseye, fireworks, gold };
+/**
+ * Le traîneau traverse l'écran devant la lune et lâche des cadeaux, qui restent
+ * au sol ; le nom surgit pendant ce temps.
+ */
+function sleighRide(stage: Stage): Scene {
+  const { ctx, width, height, overlay, content, text } = stage;
+  overlay.classList.add('tv-celebration-noel');
+  content.prepend(sleighBackdrop());
+  const layer = sleigh();
+  // Devant les cadeaux, derrière le texte.
+  text.parentElement!.before(layer);
+  const sled = layer.querySelector<HTMLElement>('.tv-sleigh')!;
+
+  // Repère de l'écran, élargi ou allongé jusqu'aux bords de la fenêtre.
+  const scale = Math.min(width / DESIGN_WIDTH, height / DESIGN_HEIGHT);
+  const [right, bottom] = [width / scale, height / scale];
+  /** Durée de la traversée (s), marge pour sortir en entier de l'écran (px). */
+  const rideS = 5;
+  const outside = 360;
+
+  const sledAt = (t: number): [x: number, y: number] => {
+    const u = t / rideS;
+    return [-outside + u * (right + 2 * outside), 215 - Math.sin(u * Math.PI) * 75 + Math.sin(t * 5) * 5];
+  };
+
+  const gifts = Array.from({ length: GIFTS }, (_, i) => {
+    const size = 24 + (i % 4) * 7;
+    // Écarts mêlés : des voisins au sol ne sont pas lâchés ensemble.
+    const drift = (((i * 3) % 5) - 2) * 50;
+    // Posés à intervalles réguliers d'un bord à l'autre de l'écran : chacun est lâché quand
+    // l'arrière du traîneau, 110 px derrière son origine, passe à la bonne distance.
+    const x = 40 + (i * (right - 80)) / (GIFTS - 1) - drift;
+    const start = ((x + 110 + outside) / (right + 2 * outside)) * rideS;
+    const y = sledAt(start)[1] + 10;
+    const floor = bottom - 25 - size / 2;
+    /** Durée de la chute jusqu'au sol (s), de `40 t + 210 t²` px. */
+    const fallS = (Math.sqrt(40 ** 2 + 840 * (floor - y)) - 40) / 420;
+    return { start, x, y, floor, fallS, size, drift, colors: GIFT_COLORS[i % GIFT_COLORS.length] };
+  });
+
+  return {
+    duration: 7,
+    frame(t) {
+      if (t < rideS) {
+        const [x, y] = sledAt(t);
+        sled.style.transform = `translate(${x}px, ${y}px) rotate(${-Math.cos(t) * 4}deg)`;
+      } else {
+        sled.hidden = true;
+      }
+      ctx.save();
+      ctx.scale(scale, scale);
+      for (const { start, x, y, floor, fallS, size, drift, colors } of gifts) {
+        const age = t - start;
+        if (age < 0) continue;
+        const p = Math.min(1, age / fallS);
+        // Un tour complet, qui ralentit jusqu'à se poser droit.
+        const angle = Math.PI * (1 - Math.cos(Math.PI * p));
+        drawGift(ctx, x + drift * p, p < 1 ? y + age * 40 + 210 * age * age : floor, size, colors, angle);
+      }
+      ctx.restore();
+      popText(stage, t - 1.6, 0.7);
+    },
+  };
+}
+
+const SCENES: Record<Celebration, (stage: Stage) => Scene> = { bullseye, fireworks, gold, sleigh: sleighRide };
 
 /**
  * Lance l'animation `kind` par-dessus le contenu de `container`, qui doit être

@@ -1,5 +1,6 @@
 import { isDeadTarget } from '../cricket/engine';
 import type { GameState, Mark } from '../cricket/types';
+import { fr } from '../i18n/fr';
 import { svgElement } from '../ui/board';
 import type { Dart } from '../x01/types';
 import { element } from './dom';
@@ -28,6 +29,9 @@ const START_SCALE = 4;
 /** Départ du vol, par rapport à l'arrivée (px). */
 const START_X = 403;
 const START_Y = 297;
+
+/** « Ho ho ho ! » d'une fléchette dans le bull, avec le thème de Noël (ms). */
+const HO_MS = 1200;
 
 /** Défilement d'un score (ms). */
 const COUNT_MS = 380;
@@ -224,6 +228,8 @@ export interface DartThrow {
   to: number;
   /** Dernière fléchette de la volée ou de la partie : l'effet finit une demi-seconde après l'impact. */
   last: boolean;
+  /** Fléchette fêtée d'un « Ho ho ho ! » à l'impact (thème de Noël). */
+  ho?: boolean;
   /** Montre le nouvel état (zone allumée, score, finishes) et renvoie l'élément du score. */
   onImpact(): HTMLElement;
   onEnd(): void;
@@ -232,11 +238,12 @@ export interface DartThrow {
 /**
  * Une fléchette arrive en vol, se plante et vibre ; le nouvel état s'affiche à
  * l'impact et le score défile, puis elle s'efface. Un raté rebondit et tombe.
+ * « Ho ho ho ! » s'efface de lui-même, ou avec l'effet si celui-ci finit avant.
  * Renvoie l'arrêt immédiat, sans appel à `onImpact` ni à `onEnd`.
  */
 export function throwDart(
   container: HTMLElement,
-  { dart, color, at: [x, y], from, to, last, onImpact, onEnd }: DartThrow,
+  { dart, color, at: [x, y], from, to, last, ho, onImpact, onEnd }: DartThrow,
 ): () => void {
   const fx = direct(container, onEnd);
   const el = fx.add(element('div', 'tv-dart', dartSvg(color)));
@@ -262,6 +269,19 @@ export function throwDart(
       if (!last) {
         fx.animate(el, [{ opacity: 1 }, { opacity: 0 }], { duration: FADE_MS, delay: FADE_DELAY_MS, fill: 'forwards' });
       }
+    }
+    if (ho) {
+      fx.animate(
+        fx.add(element('div', 'tv-ho', fr.hoHoHo)),
+        [
+          { transform: 'scale(0.3)', opacity: 0 },
+          { transform: 'scale(1.1)', opacity: 1, offset: 0.12 },
+          { transform: 'scale(1)', opacity: 1, offset: 0.2 },
+          { transform: 'scale(1)', opacity: 1, offset: 0.85 },
+          { transform: 'scale(1)', opacity: 0 },
+        ],
+        { duration: HO_MS, fill: 'forwards' },
+      );
     }
     if (last) fx.wait(HOLD_MS, fx.finish);
   };

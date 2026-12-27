@@ -14,12 +14,17 @@ export const TV_PROTOCOL = 1;
  */
 export const SILENCE_MS = 8000;
 
-/** Partie affichée, ou null hors de l'écran de partie. `live` : saisie qui vient d'être faite. */
+/**
+ * Partie affichée, ou null hors de l'écran de partie. `live` : saisie qui vient
+ * d'être faite. `noel` : thème de Noël actif sur le téléphone ; absent si le
+ * téléphone a une version antérieure au thème.
+ */
 export interface StateMessage {
   t: 'state';
   v: number;
   game: SavedGame | null;
   live: boolean;
+  noel?: boolean;
 }
 
 /** Tirage en cours sur le téléphone. `order[k]` : indice dans `players` du joueur qui jouera en position k. */
@@ -58,6 +63,7 @@ function parseDraw({ players, order, phase }: Record<string, unknown>): DrawMess
  * Un état d'une autre version que {@link TV_PROTOCOL} reste lisible, pour que
  * la télé puisse réagir à l'écart : seule sa version `v` est lue, le reste
  * peut avoir une forme inconnue ; il est rendu sans partie et sans `live`.
+ * Un thème de Noël (`noel`) qui n'est pas un booléen est ignoré.
  */
 export function parsePhoneMessage(data: unknown): PhoneMessage | null {
   const record = asRecord(data);
@@ -68,9 +74,11 @@ export function parsePhoneMessage(data: unknown): PhoneMessage | null {
   if (typeof v !== 'number') return null;
   if (v !== TV_PROTOCOL) return { t: 'state', v, game: null, live: false };
   if (typeof live !== 'boolean') return null;
-  if (record.game === null) return { t: 'state', v, game: null, live };
-  const game = parseSavedGame(record.game);
-  return game && { t: 'state', v, game, live };
+  const game = record.game === null ? null : parseSavedGame(record.game);
+  if (!game && record.game !== null) return null;
+  const message: StateMessage = { t: 'state', v, game, live };
+  if (typeof record.noel === 'boolean') message.noel = record.noel;
+  return message;
 }
 
 /**

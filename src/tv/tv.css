@@ -1,3 +1,5 @@
+@import '../noel.css';
+
 /* Écran télé : dessiné pour 960 × 540 px, mis à l'échelle par `--scale` (src/tv/screens.ts). */
 :root {
   --bg: #2b2d33;
@@ -34,12 +36,12 @@ p {
   margin: 0;
 }
 
-/* Vidéo muette anti-veille : un fond uni, derrière tout le reste. */
+/* Vidéo muette anti-veille : un fond uni, derrière tout le reste, ciel de Noël compris (-1). */
 .tv-awake {
   position: fixed;
   top: 0;
   left: 0;
-  z-index: -1;
+  z-index: -2;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -831,7 +833,8 @@ p {
   margin: -110vmax 0 0 -110vmax;
 }
 
-.tv-celebration svg {
+.tv-celebration-target svg,
+.tv-celebration-rays svg {
   display: block;
   width: 100%;
   height: 100%;
@@ -867,4 +870,110 @@ p {
   max-width: 800px;
   font-size: 27px;
   line-height: 1.4;
+}
+
+/*
+ * Thème de Noël (src/tv/noel.ts ; dessins communs avec le téléphone : `noel.css`). Décor de
+ * la taille de la fenêtre, dans le repère de l'écran : la guirlande et la neige y ont
+ * leur taille prévue. Placé avant le contenu, il est derrière lui.
+ */
+.tv-noel {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: calc(100vw / var(--scale));
+  height: calc(100vh / var(--scale));
+  overflow: hidden;
+  pointer-events: none;
+  transform: scale(var(--scale));
+  transform-origin: 0 0;
+}
+
+/* Centrée ; elle remonte un peu, pour que ses ampoules restent au-dessus des titres. */
+.tv-noel .garland {
+  top: -3px;
+  left: calc(50% - 640px);
+}
+
+.still .snow-layer,
+.still .bulbs {
+  animation-play-state: paused;
+}
+
+/* La couronne dépasse de la cible, dont elle ne change pas la place. Calque à part : non redessinée à l'impact. */
+.noel .tv-target {
+  overflow: visible;
+}
+
+.tv-wreath {
+  will-change: transform;
+}
+
+.tv-snowcap {
+  position: absolute;
+  top: 75px;
+  left: 24px;
+  width: 912px;
+  height: 16px;
+  pointer-events: none;
+}
+
+/* Message de volée et écran final sur le décor. Le message cache la partie au lieu de la recouvrir. */
+.noel .tv-message,
+.noel .tv-victory {
+  background: none;
+}
+
+.tv-noel ~ .tv-stage:has(~ .tv-message) {
+  visibility: hidden;
+}
+
+.tv-effects > .tv-ho {
+  top: 180px;
+  left: 170px;
+  width: 620px;
+  height: 180px;
+  border: 8px solid #fff;
+  border-radius: 36px;
+  background: #c8102e;
+  color: #fff;
+  font-size: 104px;
+  font-weight: 900;
+  line-height: 164px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* Traîneau */
+.tv-celebration-noel {
+  background: linear-gradient(#101d49, #1d3263);
+}
+
+.tv-moon {
+  position: absolute;
+  top: 56px;
+  right: 116px;
+  width: 148px;
+}
+
+.tv-sleigh {
+  position: absolute;
+  top: -108px;
+  left: -190px;
+  width: 540px;
+  height: 148px;
+  transform-origin: 190px 108px;
+  will-change: transform;
+}
+
+/* Sous le passage du traîneau ; contour net, pour rester lisible devant les cadeaux. */
+.tv-celebration-noel .tv-celebration-text {
+  margin-bottom: 6px;
+  -webkit-text-stroke: 10px #0b1636;
+  paint-order: stroke;
+  text-shadow: none;
+}
+
+.tv-celebration-noel .tv-celebration-name {
+  color: var(--color);
 }

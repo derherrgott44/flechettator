@@ -32,7 +32,8 @@ function show(state: DocumentVisibilityState): void {
 }
 
 beforeEach(() => {
-  vi.useFakeTimers();
+  // Hors période de Noël, quel que soit le jour où tournent les tests.
+  vi.useFakeTimers({ now: new Date(2026, 5, 1) });
   localStorage.clear();
   document.body.innerHTML = '<main id="app"></main>';
   visibility = 'visible';
@@ -79,7 +80,7 @@ describe('liaison', () => {
     publishGame(true);
     expect(tv.sent[1]).toMatchObject({ t: 'state', live: true });
     navigate('home');
-    expect(tv.sent[2]).toEqual({ t: 'state', v: TV_PROTOCOL, live: false, game: null });
+    expect(tv.sent[2]).toEqual({ t: 'state', v: TV_PROTOCOL, live: false, game: null, noel: false });
   });
 
   it('ping toutes les 3 s ; perdue après 8 s de silence', () => {
@@ -126,7 +127,7 @@ describe('liaison', () => {
     expect(() => publishDraw({ ...draw, phase: 'reveal' })).not.toThrow();
     expect(tvStatus()).toBe('connecting');
     vi.advanceTimersByTime(2000);
-    expect(open().sent).toEqual([{ t: 'state', v: TV_PROTOCOL, live: false, game: null }]);
+    expect(open().sent).toEqual([{ t: 'state', v: TV_PROTOCOL, live: false, game: null, noel: false }]);
   });
 
   it('version de la télé différente : rien de particulier', () => {

@@ -1,0 +1,78 @@
+/*
+ * Thème de Noël, commun au téléphone et à la télé : fond de nuit et dessins de
+ * `src/ui/noel-decor.ts`. La classe `noel` est posée sur <html> par `src/noel.ts`.
+ */
+.noel body {
+  background: #101d49;
+}
+
+/* Dégradé fixe : il ne se répète pas quand l'écran défile. */
+.noel body::before {
+  content: '';
+  position: fixed;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100vh;
+  background: linear-gradient(#101d49, #1d3263);
+}
+
+.garland,
+.snow,
+.noel-ground {
+  position: absolute;
+  pointer-events: none;
+}
+
+.garland {
+  top: 0;
+  left: 0;
+}
+
+/* Allumage par paliers : un seul changement d'image à chaque bascule. */
+.bulbs {
+  animation: noel-bulbs 2.4s steps(1) infinite;
+}
+
+.bulbs + .bulbs {
+  animation-delay: -1.2s;
+}
+
+@keyframes noel-bulbs {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.snow {
+  inset: 0;
+  overflow: hidden;
+}
+
+/* `--tile` et `--fall` : hauteur du motif et durée de sa chute, posées par le script. */
+.snow-layer {
+  position: absolute;
+  inset: calc(-1 * var(--tile)) 0 0;
+  will-change: transform;
+  animation: noel-snow var(--fall) linear infinite;
+}
+
+@keyframes noel-snow {
+  to {
+    transform: translateY(var(--tile));
+  }
+}
+
+.noel-ground {
+  bottom: 0;
+  left: 0;
+  width: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bulbs,
+  .snow-layer {
+    animation: none;
+  }
+}

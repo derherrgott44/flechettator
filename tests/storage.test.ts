@@ -6,6 +6,7 @@ import {
   forgetPlayer,
   loadGame,
   loadGameKind,
+  loadNoel,
   loadNumbersSettings,
   loadRandomOrder,
   loadRecentPlayers,
@@ -14,6 +15,7 @@ import {
   loadVariant,
   loadX01Preferences,
   rememberPlayers,
+  saveNoel,
   saveNumbersSettings,
   saveRandomOrder,
   saveGame,
@@ -352,4 +354,17 @@ it('codes de la télé : mémorisés à part, oubli, valeur illisible', () => {
   expect([loadTvCode(), loadTvHostCode()]).toEqual([null, '111222']);
   localStorage.setItem('flechettator.tvCode', '482915');
   expect(loadTvCode()).toBeNull();
+});
+
+it('thème de Noël : actif par défaut ou si la valeur est invalide, mémorisé sinon', () => {
+  expect(loadNoel()).toBe(true);
+  saveNoel(false);
+  expect(localStorage.getItem('flechettator.noel')).toBe('false');
+  expect(loadNoel()).toBe(false);
+  saveNoel(true);
+  expect(loadNoel()).toBe(true);
+  for (const invalid of ['', '0', 'null', '"false"', '{']) {
+    localStorage.setItem('flechettator.noel', invalid);
+    expect(loadNoel(), invalid).toBe(true);
+  }
 });

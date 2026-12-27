@@ -7,6 +7,7 @@ export const fr = {
     'La partie sauvegardée n’est pas compatible avec cette version de l’application : elle a été effacée.',
   version: 'Version',
   back: 'Retour',
+  noelTheme: 'Décor de Noël',
   setupTitle: 'Nouvelle partie',
   playerCount: 'Nombre de joueurs',
   playerName: 'Nom du joueur',
@@ -35,6 +36,7 @@ export const fr = {
   bust: 'Bust !',
   /** Score maximal d'une volée, dans le message de fin de volée. */
   maxVolley: '180 !',
+  hoHoHo: 'Ho ho ho !',
   remainingAfter: (remaining: number) => `reste ${remaining}`,
   lastVolley: 'dern. volée',
   lastVolleyBust: 'Bust',

@@ -1,6 +1,7 @@
 import { computeState, isDeadTarget } from '../cricket/engine';
 import { BULL, type GameState, type Mark } from '../cricket/types';
 import { fr } from '../i18n/fr';
+import { applyNoel, isNoelSeason } from '../noel';
 import type { SavedCricket, SavedGame, SavedX01 } from '../storage';
 import { fitText } from '../ui/fit';
 import { PLAYER_COLORS } from '../ui/player-colors';
@@ -13,6 +14,7 @@ import { celebrate, pickCelebration } from './celebrations';
 import { element } from './dom';
 import { showDraw } from './draw';
 import { canAnimate, landingSpot, throwDart, traceMark } from './effects';
+import { noelDecor, snowcap, wreath } from './noel';
 import type { DrawMessage, StateMessage } from './protocol';
 import { targetSvg } from './target';
 
@@ -121,9 +123,10 @@ function cricketState(game: SavedCricket): GameState {
 /**
  * Partie de 301 / 501 en cours : joueurs à gauche, cible et finishes à droite.
  * `volleyOver` : volée finie mais encore affichée ; aucun finish n'est proposé,
- * même après un bust qui laisse des fléchettes non lancées.
+ * même après un bust qui laisse des fléchettes non lancées. `noel` : couronne
+ * autour de la cible, dans son dessin ; la même à chaque appel.
  */
-function x01Body(game: SavedX01, state: X01State, volleyOver = false): HTMLElement {
+function x01Body(game: SavedX01, state: X01State, noel: boolean, volleyOver = false): HTMLElement {
   const list = element('div', `tv-players count-${game.players.length}`);
   game.players.forEach((name, player) => {
     const row = playerRow(player, player === state.current ? 'current' : '');
@@ -139,7 +142,9 @@ function x01Body(game: SavedX01, state: X01State, volleyOver = false): HTMLEleme
     ? suggestFinishes(me.remaining, DARTS_PER_VOLLEY - state.darts.length, game.settings.doubleOut)
     : [];
   const side = element('div', 'tv-side');
-  side.append(targetSvg({ thrown: state.darts, aim: routes[0] ?? [], color: PLAYER_COLORS[state.current] }));
+  const target = targetSvg({ thrown: state.darts, aim: routes[0] ?? [], color: PLAYER_COLORS[state.current] });
+  if (noel) target.prepend(wreath());
+  side.append(target);
   if (routes.length > 0) {
     const [best, ...others] = routes.map((route) => element('span', 'tv-finish', finishLabel(route)));
     // Les autres choix passent ensemble à la ligne quand ils ne tiennent pas à côté du premier.
@@ -291,6 +296,10 @@ function fitAll(container: HTMLElement): void {
  *
  * Un tirage au sort remplace la partie affichée, qui est oubliée ; seul un
  * nouvel état y met fin. Une liaison coupée n'y ajoute que le bandeau.
+ *
+ * Thème de Noël : choix du téléphone tant qu'il est relié ou que sa partie est
+ * affichée, sinon date de la télé. Son décor reste en place derrière tous les
+ * écrans ; neige et ampoules s'arrêtent pendant tout ce qui s'anime.
  */
 export function createTvScreen(root: HTMLElement): TvScreen {
   let link: LinkState = 'waiting';
@@ -300,6 +309,7 @@ export function createTvScreen(root: HTMLElement): TvScreen {
   let shown: SavedGame | null = null;
   /** Partie d'avant les derniers « Corriger » : la suivre à nouveau est un « Rétablir ». */
   let corrected: SavedGame | null = null;
+  let messaging = false;
   let closeMessage = (): void => {};
   let playing = false;
   let stopEffect = (): void => {};
@@ -307,6 +317,10 @@ export function createTvScreen(root: HTMLElement): TvScreen {
   let stopCelebration = (): void => {};
   let drawing = false;
   let stopDraw = (): void => {};
+  /** Thème de Noël voulu par le téléphone ; `undefined` s'il ne le dit pas (version antérieure au thème). */
+  let noel: boolean | undefined;
+  /** Décor de Noël, gardé d'un affichage à l'autre ; `null` sans le thème. */
+  let decor: HTMLElement | null = null;
 
   const view = element('div', 'tv');
   /** Bandeau de liaison, gardé d'un affichage à l'autre. */
@@ -322,6 +336,28 @@ export function createTvScreen(root: HTMLElement): TvScreen {
 
   /** Vrai si la partie ou le tirage reçu est à l'écran (à jour ou non). */
   const showsGame = (): boolean => (game !== null || drawing) && link !== 'waiting' && link !== 'outdated';
+
+  /** Remplace ce qui est affiché, sauf le décor : le retirer relancerait la neige du début. */
+  const place = (...content: Element[]): void => {
+    for (const el of [...view.children]) if (el !== decor) el.remove();
+    view.append(...content);
+  };
+
+  /** Arrête ou relance la neige et les ampoules, à appeler après tout début ou fin d'animation. */
+  const updateSnow = (): void => {
+    decor?.classList.toggle('still', playing || messaging || celebrating || drawing);
+  };
+
+  /** Pose ou retire le thème de Noël ; vrai s'il change. */
+  const updateNoel = (): boolean => {
+    const on = (link === 'connected' || showsGame() ? noel : undefined) ?? isNoelSeason();
+    if (on === (decor !== null)) return false;
+    applyNoel(on);
+    decor?.remove();
+    decor = on ? noelDecor() : null;
+    if (decor) view.prepend(decor);
+    return true;
+  };
 
   const updateBanner = (): void => {
     banner.textContent = link === 'offline' ? fr.tvOffline : fr.tvPhoneLost;
@@ -404,10 +440,15 @@ export function createTvScreen(root: HTMLElement): TvScreen {
     overlay.style.setProperty('--color', PLAYER_COLORS[player]);
     view.append(overlay);
     fitAll(overlay);
-    const timer = setTimeout(() => overlay.remove(), VOLLEY_MESSAGE_MS);
+    messaging = true;
+    const timer = setTimeout(() => {
+      closeMessage();
+      updateSnow();
+    }, VOLLEY_MESSAGE_MS);
     closeMessage = () => {
       clearTimeout(timer);
       overlay.remove();
+      messaging = false;
     };
   };
 
@@ -416,15 +457,18 @@ export function createTvScreen(root: HTMLElement): TvScreen {
     const el = victory(saved, result);
     // À la même place que dans l'en-tête, mais devant l'animation.
     const top = element('div', 'tv-stage', element('div', 'tv-header tv-victory-banner', banner));
-    view.replaceChildren(el, top);
+    place(el, top);
     fitAll(el);
     if (!live) return;
     celebrating = true;
     stopCelebration = celebrate(el, {
-      kind: pickCelebration(),
+      kind: pickCelebration(Math.random, decor !== null),
       name: saved.players[result.winner],
       color: PLAYER_COLORS[result.winner],
-      onEnd: () => (celebrating = false),
+      onEnd: () => {
+        celebrating = false;
+        updateSnow();
+      },
     });
   };
 
@@ -444,13 +488,14 @@ export function createTvScreen(root: HTMLElement): TvScreen {
   const showBody = (saved: SavedGame, body: HTMLElement): HTMLElement => {
     updateBanner();
     const stage = element('div', 'tv-stage', header(saved), body);
-    view.replaceChildren(stage);
+    if (decor && saved.game === 'cricket') stage.append(snowcap());
+    place(stage);
     fitAll(stage);
     return body;
   };
 
   const bodyOf = (saved: SavedGame): HTMLElement =>
-    saved.game === 'x01' ? x01Body(saved, x01State(saved)) : cricketBody(saved, cricketState(saved));
+    saved.game === 'x01' ? x01Body(saved, x01State(saved), decor !== null) : cricketBody(saved, cricketState(saved));
 
   /** Écran de la partie avant la saisie à animer ; déjà en place, il n'est pas redessiné. */
   const showBefore = (saved: SavedGame): HTMLElement =>
@@ -480,9 +525,11 @@ export function createTvScreen(root: HTMLElement): TvScreen {
   const playDart = (saved: SavedX01, dart: Dart, before: X01State): void => {
     const state = x01State(saved);
     const player = before.current;
-    const last = finishedVolley(saved, state) !== null;
+    const volley = finishedVolley(saved, state);
+    const last = volley !== null;
     const body = showBefore(withLog(saved, saved.log.length - 1));
-    const next = x01Body(saved, last ? { ...state, current: player, darts: [...before.darts, dart] } : state, last);
+    const shownState = last ? { ...state, current: player, darts: [...before.darts, dart] } : state;
+    const next = x01Body(saved, shownState, decor !== null, last);
     const finishes = body.querySelector<HTMLElement>('.tv-finishes');
     if (last && finishes) {
       // La ligne des finishes garde sa place, vide : la cible ne bouge pas à l'impact.
@@ -496,6 +543,8 @@ export function createTvScreen(root: HTMLElement): TvScreen {
       color: PLAYER_COLORS[player],
       at,
       last,
+      // Ni sur un bust, ni sur la fléchette gagnante.
+      ho: decor !== null && dart.segment === BULL && dart.multiplier === 2 && state.winner === null && !volley?.bust,
       from: before.players[player].remaining,
       to: state.players[player].remaining,
       onImpact() {
@@ -528,6 +577,7 @@ export function createTvScreen(root: HTMLElement): TvScreen {
     playing = false;
     shown = saved;
     if (then) render(true);
+    else updateSnow();
   };
 
   /**
@@ -550,6 +600,7 @@ export function createTvScreen(root: HTMLElement): TvScreen {
       playMark(saved, mark, before);
     }
     playing = true;
+    updateSnow();
     return true;
   };
 
@@ -557,19 +608,19 @@ export function createTvScreen(root: HTMLElement): TvScreen {
   const render = (live: boolean): void => {
     stopAll();
     shown = null;
+    updateNoel();
+    const result = game && finalResult(game);
     if (!game || !showsGame()) {
-      view.replaceChildren(noticeFor());
-      return;
-    }
-    const result = finalResult(game);
-    if (result) {
+      place(noticeFor());
+    } else if (result) {
       updateBanner();
       showVictory(game, result, live);
-      return;
+    } else {
+      showBody(game, bodyOf(game));
+      shown = game;
+      if (live && game.game === 'x01') showMessage(game, x01State(game));
     }
-    showBody(game, bodyOf(game));
-    shown = game;
-    if (live && game.game === 'x01') showMessage(game, x01State(game));
+    updateSnow();
   };
 
   /**
@@ -603,6 +654,12 @@ export function createTvScreen(root: HTMLElement): TvScreen {
       else render(false);
     },
     show(message) {
+      noel = message.noel;
+      if (updateNoel()) {
+        // Thème changé : l'écran en place n'est plus le bon, rien ne continue.
+        stopAll();
+        shown = null;
+      }
       // Reconnexion : le téléphone renvoie la même partie, l'effet ou l'animation continue.
       if ((playing || celebrating) && sameGame(message.game, game)) return;
       const redo = isRedo(message.game, message.live);
@@ -616,8 +673,9 @@ export function createTvScreen(root: HTMLElement): TvScreen {
       drawing = true;
       updateBanner();
       // Cadre du seul bandeau : le tirage se pose par-dessus, sans fond, pour le laisser voir.
-      view.replaceChildren(element('div', 'tv-stage', element('div', 'tv-header', banner)));
+      place(element('div', 'tv-stage', element('div', 'tv-header', banner)));
       stopDraw = showDraw(view, message, PLAYER_COLORS);
+      updateSnow();
     },
   };
 }
