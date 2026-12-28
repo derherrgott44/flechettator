@@ -195,9 +195,13 @@ input {
   gap: 12px;
 }
 
-/* 6 touches de 48 px et leurs espaces : toute la largeur utile d'un écran de 360 px. */
+/*
+ * 6 touches de 48 px et leurs espaces : toute la largeur utile d'un écran de
+ * 360 px. Plus étroit, elles passent sur deux lignes.
+ */
 .player-count {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin: 0;
   padding: 0;
@@ -498,6 +502,13 @@ input {
   margin-right: 0.3em;
   color: var(--mark);
   text-align: right;
+}
+
+/* 5 et 6 joueurs, écran peu haut : noms plus petits, pour que le titre et le dernier nom restent visibles. */
+@media (max-height: 780px) {
+  .order-reveal:is(.count-5, .count-6) li {
+    font-size: 1.75rem;
+  }
 }
 
 /* Barre qui se vide pendant l'affichage (durée posée par le script). */
@@ -914,6 +925,68 @@ input {
   }
 }
 
+/*
+ * 5 et 6 joueurs : fitText mesure au pixel près, et un dépassement d'une
+ * fraction de pixel suffirait à couper un nom qui tient (« Christophe-Je… »).
+ * « … » ne sert donc qu'à la taille minimale, 11 px, où le nom peut vraiment
+ * être trop long.
+ */
+.x01-board:is(.count-5, .count-6) .x01-name:not([style*='font-size: 11px']) {
+  text-overflow: clip;
+}
+
+/*
+ * 5 et 6 joueurs, écran peu haut : les joueurs qui attendent leur tour tiennent
+ * sur une ligne (nom, score, moyenne), sans leur dernière volée, pour que rien
+ * ne défile en 360 × 640 px, même avec le pavé des fléchettes et des finishes
+ * sur la ligne du joueur actif, qui reste entière. Seuil : à 6 joueurs, les
+ * lignes entières demandent jusqu'à 760 px, plus une marge pour les polices.
+ */
+@media (max-height: 780px) {
+  .x01-board:is(.count-5, .count-6) .x01-player:not(.active) {
+    grid-template-columns: 1.1rem minmax(0, 1fr) auto minmax(5rem, auto);
+    min-height: 0;
+    padding-block: 0;
+  }
+
+  .x01-board.count-5 .x01-player:not(.active) {
+    height: 36px;
+  }
+
+  .x01-board.count-6 .x01-player:not(.active) {
+    height: 28px;
+  }
+
+  /* Le nom et « pas encore ouvert » se placent directement dans les colonnes de la ligne. */
+  .x01-board:is(.count-5, .count-6) .x01-player:not(.active) .x01-name-box {
+    display: contents;
+  }
+
+  .x01-board:is(.count-5, .count-6) .x01-player:not(.active) .x01-last-volley {
+    display: none;
+  }
+
+  .x01-board.count-5 .x01-player:not(.active) .x01-remaining {
+    font-size: 2rem;
+    line-height: 1;
+  }
+
+  .x01-board.count-6 .x01-player:not(.active) .x01-remaining {
+    font-size: 1.6rem;
+    line-height: 1;
+  }
+
+  /* « pas encore ouvert » prend la place de la moyenne, qui ne dit encore rien. */
+  .x01-board:is(.count-5, .count-6) .x01-player:not(.active) .x01-pending {
+    order: 1;
+    text-align: right;
+  }
+
+  .x01-board:is(.count-5, .count-6) .x01-player:not(.active):has(.x01-pending) .x01-average-box {
+    display: none;
+  }
+}
+
 .dart-pad {
   display: flex;
   flex-direction: column;
@@ -1085,6 +1158,31 @@ input {
   width: calc(3.6 * 1.15rem);
   text-align: right;
   white-space: nowrap;
+}
+
+/*
+ * 5 et 6 joueurs, écran peu haut : fenêtre de victoire resserrée, sinon son
+ * titre et « Nouvelle partie » sortent de l'écran (elle ne défile pas).
+ */
+@media (max-height: 780px) {
+  .victory-panel:is(.count-5, .count-6) {
+    gap: 8px;
+    padding-block: 12px;
+  }
+
+  .victory-panel:is(.count-5, .count-6) .winner-name {
+    font-size: 1.75rem;
+  }
+
+  .victory-panel:is(.count-5, .count-6) .final-score {
+    padding-block: 2px;
+    font-size: 1rem;
+  }
+
+  /* Colonnes de 3.6em : mêmes largeurs que les lignes, en 1rem. */
+  .victory-panel:is(.count-5, .count-6) .final-score-head > span + span {
+    width: 3.6rem;
+  }
 }
 
 /* Joueurs en étiquettes pendant le tirage au sort (préparation et « Rejouer »). */

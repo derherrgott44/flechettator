@@ -120,7 +120,7 @@ function intermediateOrders(order: number[], count: number): number[][] {
  */
 export function revealOrder(container: HTMLElement, players: string[]): Promise<boolean> {
   const panel = document.createElement('div');
-  panel.className = 'order-reveal';
+  panel.className = `order-reveal count-${players.length}`;
   panel.setAttribute('role', 'dialog');
   panel.setAttribute('aria-modal', 'true');
   panel.setAttribute('aria-labelledby', 'order-reveal-title');

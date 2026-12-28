@@ -116,6 +116,52 @@ function mockVibrate() {
   return vibrate;
 }
 
+/** Lance une partie à `count` joueurs (noms J1, J2…). */
+function startCount(count: number): void {
+  saveX01Game({ players: Array.from({ length: count }, (_, i) => `J${i + 1}`), settings: V, log: [] });
+  navigate('game');
+}
+
+describe('écran de partie X01, 1 à 6 joueurs', () => {
+  /** Tailles de police des noms (px), dans l'ordre de jeu. */
+  const nameSizes = (): string[] =>
+    [...app.querySelectorAll<HTMLElement>('.x01-name')].map((el) => el.style.fontSize);
+
+  /** Mise en page simulée : un nom a moins de place sur la ligne du joueur actif (15 px) que sur les autres (18 px). */
+  const fakeWidths = (): void => {
+    vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(function (this: Element) {
+      return this.closest('.active') ? 15 : 18;
+    });
+    vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockImplementation(function (this: Element) {
+      return parseInt((this as HTMLElement).style.fontSize, 10);
+    });
+  };
+
+  it('indique le nombre de joueurs sur le tableau', () => {
+    startCount(6);
+    expect(app.querySelector('.x01-board')!.classList).toContain('count-6');
+    startCount(4);
+    expect(app.querySelector('.x01-board')!.classList).toContain('count-4');
+  });
+
+  it('à 5 et 6 joueurs, réajuste les noms quand la main passe, et quand elle revient par « Corriger »', () => {
+    fakeWidths();
+    startCount(6);
+    expect(nameSizes()).toEqual(['15px', '18px', '18px', '18px', '18px', '18px']);
+    type('60');
+    expect(nameSizes()).toEqual(['18px', '15px', '18px', '18px', '18px', '18px']);
+    click('undo');
+    expect(nameSizes()).toEqual(['15px', '18px', '18px', '18px', '18px', '18px']);
+  });
+
+  it('à 4 joueurs, les noms gardent leur taille quand la main passe', () => {
+    fakeWidths();
+    startCount(4);
+    type('60');
+    expect(nameSizes()).toEqual(['15px', '18px', '18px', '18px']);
+  });
+});
+
 describe('écran de partie X01', () => {
   it('pavé par volée : chiffres en ordre croissant, « Fléchettes » dans la grille au-dessus du 3', () => {
     start(V);

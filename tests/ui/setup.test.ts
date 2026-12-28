@@ -395,6 +395,8 @@ describe('ordre aléatoire', () => {
     await vi.advanceTimersByTimeAsync(1100);
     const reveal = app.querySelector<HTMLElement>('.order-reveal');
     expect(reveal?.querySelector('h2')?.textContent).toBe('Ordre de jeu');
+    // Repère de la feuille de style, qui réduit les noms à 5 et 6 joueurs.
+    expect(reveal?.classList).toContain('count-3');
     expect([...reveal!.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
       'Tom',
       'Max',

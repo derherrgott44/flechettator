@@ -483,6 +483,11 @@ describe('victoire 301 / 501', () => {
     expect(overlay!.querySelector('li.final-score.winner')?.firstElementChild?.textContent).toBe('Léa');
   });
 
+  it('indique le nombre de joueurs sur la fenêtre', () => {
+    winX01();
+    expect(app.querySelector('.victory-panel')!.classList).toContain('count-2');
+  });
+
   it('en-tête « Reste » / « Moy. » au-dessus des lignes, aligné sur leurs colonnes', () => {
     winX01();
     const list = app.querySelector('#victory ul.final-scores')!;

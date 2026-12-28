@@ -25,6 +25,8 @@ const VOLLEY_DIGITS = 3;
  * croissant (1 2 3 en haut, décision PO) ; « Valider » complète la dernière.
  */
 const VOLLEY_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'back', '0'];
+/** Nombre de joueurs au-delà duquel les lignes en attente peuvent être réduites (`styles.css`). */
+const MAX_FULL_ROWS = 4;
 /** Nombre de fléchettes d'une volée. */
 const DARTS_PER_VOLLEY = 3;
 /** Modificateurs de la saisie par fléchette (double, triple), dans l'ordre d'affichage. */
@@ -128,7 +130,10 @@ function rulesText(settings: X01Settings): string {
  * joueur actif est mis en évidence (repère ▶) ; en entrée double, un joueur
  * pas encore ouvert porte la mention « pas encore ouvert ». Sous le nom de
  * chaque autre joueur, sa dernière volée (« dern. volée 100 », « dern. volée
- * Bust ») ; rien avant sa première volée, donc jamais en solo.
+ * Bust ») ; rien avant sa première volée, donc jamais en solo. À 5 et 6
+ * joueurs sur un écran peu haut, la feuille de style (`.count-5`, `.count-6`)
+ * réduit les autres joueurs à une ligne : nom, score, et moyenne ou « pas
+ * encore ouvert ».
  *
  * Fin de volée : le score de la volée (ou « Bust ! », avec une vibration plus
  * longue) s'affiche 2 secondes en plein écran, à la couleur du joueur, dans
@@ -213,7 +218,7 @@ export function render(root: HTMLElement): void {
   }
 
   const board = document.createElement('ol');
-  board.className = 'x01-board';
+  board.className = `x01-board count-${players.length}`;
   const rows = players.map((name, player) => {
     const li = document.createElement('li');
     li.className = 'x01-player';
@@ -272,6 +277,8 @@ export function render(root: HTMLElement): void {
   finishBox.setAttribute('role', 'img');
   /** Ligne qui porte les suggestions de finish, `null` si aucune n'est affichée. */
   let finishRow: (typeof rows)[number] | null = null;
+  /** Joueur actif lors du dernier ajustement des noms (voir {@link refitNames}). */
+  let fittedFor: number | null = null;
 
   /**
    * Passe au mode de saisie `next` : vide le total en cours de frappe et remet
@@ -341,7 +348,20 @@ export function render(root: HTMLElement): void {
     updatePad(state);
     updateVolleyLine(state);
     updateFinishes(state);
+    refitNames(state);
     updateDartPad(state);
+  };
+
+  /**
+   * À 5 et 6 joueurs, réajuste la police des noms quand le joueur actif
+   * change : sa ligne, plus grande que les autres sur un écran peu haut,
+   * laisse moins de place au nom. À 4 joueurs et moins, les lignes ont toutes
+   * la même mise en page et les noms gardent leur taille de départ.
+   */
+  const refitNames = (state: X01State): void => {
+    if (players.length <= MAX_FULL_ROWS || state.current === fittedFor) return;
+    fittedFor = state.current;
+    for (const row of rows) fitText(row.label);
   };
 
   /**

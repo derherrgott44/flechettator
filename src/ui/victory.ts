@@ -144,7 +144,7 @@ function showPanel(
   overlay.setAttribute('aria-labelledby', 'victory-title');
 
   const panel = document.createElement('div');
-  panel.className = 'victory-panel';
+  panel.className = `victory-panel count-${players.length}`;
 
   const title = document.createElement('h2');
   title.id = 'victory-title';

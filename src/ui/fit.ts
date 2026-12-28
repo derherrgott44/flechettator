@@ -1,6 +1,6 @@
 /** Taille de police maximale d'un nom de joueur dans l'en-tête de la grille (px). */
 export const NAME_FONT_MAX = 20;
-/** Taille minimale : en dessous, un nom n'est plus lisible à 1-2 m de la cible (px). */
+/** Taille minimale d’un nom (px) ; `src/styles.css` (301 / 501 à 5 et 6 joueurs) repère cette valeur pour couper le nom. */
 export const NAME_FONT_MIN = 11;
 
 /**
