@@ -1,9 +1,10 @@
 import type { Scenes } from '../killer-show';
 import { blade, dart, laser, lightning, lockOn, missile, shuriken } from './attacks';
-import { versus } from './duels';
+import { armWrestling, rams, versus } from './duels';
 import { haraKiri } from './hara-kiri';
 import { dizzy, katana, shatter, shortCircuit, slotMachine, stamp } from './moments';
 import { scuttle } from './scuttle';
+import { western } from './western';
 
 /**
  * Toutes les animations du Killer. Point d'entrée du fichier que la télé charge
@@ -26,4 +27,7 @@ export const scenes: Scenes = {
   shatter,
   katana,
   versus,
+  western,
+  armWrestling,
+  rams,
 };

@@ -380,7 +380,7 @@ export function smallCard(stage: SceneStage, player: number, parent: HTMLElement
  * Copie, dans le calque et exactement à sa place, de la carte d'un joueur qui
  * vient de tomber à 0 vie, telle qu'avant son « K.O. » : cœurs vides, étiquette
  * d'un Killer. L'élimination joue avec cette copie, la vraie carte étant déjà
- * « K.O. » dessous.
+ * « K.O. » dessous. Celle d'un joueur encore en vie est identique à sa carte.
  */
 export function standingCopy(stage: SceneStage, player: number): HTMLElement {
   const card = stage.cards[player];

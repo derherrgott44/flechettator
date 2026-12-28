@@ -102,6 +102,10 @@ describe('registre', () => {
     expect(namesOf('self')).toEqual(['dizzy', 'shortCircuit', 'haraKiri', 'scuttle']);
     expect(namesOf('out')).toEqual(['shatter', 'katana']);
   });
+
+  it('les duels', () => {
+    expect(namesOf('duel')).toEqual(['versus', 'western', 'armWrestling', 'rams']);
+  });
 });
 
 describe('durées et plein écran', () => {
@@ -122,6 +126,9 @@ describe('durées et plein écran', () => {
     ['shatter', 'out', 4100, true],
     ['katana', 'out', 4000, true],
     ['versus', 'duel', 2500, true],
+    ['western', 'duel', 4100, true],
+    ['armWrestling', 'duel', 2900, true],
+    ['rams', 'duel', 2700, true],
   ])('%s', (name, moment, ms, fullscreen) => {
     expect(scenes[name]).toMatchObject({ moment, ms, fullscreen });
   });
@@ -293,5 +300,159 @@ describe('élimination', () => {
     expect(copy.querySelectorAll('.tv-heart:not(.lost)')).toHaveLength(0);
     expect(copy.querySelector<HTMLElement>('.tv-card-sign')!.hidden).toBe(false);
     stage.stop();
+  });
+});
+
+describe('duel', () => {
+  const duels = Object.entries(scenes).filter(([, { moment }]) => moment === 'duel');
+  /** Tous les couples de survivants d'une partie à 6, dans l'ordre de jeu, et un à 3. */
+  const PAIRS = [
+    ...NUMBERS.flatMap((_, a) => NUMBERS.map((_, b) => [6, a, b] as const).filter(([, , b]) => a < b)),
+    [3, 0, 2] as const,
+  ];
+
+  it.each(duels)('%s : nom et numéro des deux survivants, quels qu’ils soient, et d’aucun autre', (_, scene) => {
+    for (const [count, player, target] of PAIRS) {
+      const { stage, cue } = open(scene, count, 5);
+      const seen = new Set<string>();
+      scene.play(stage, { ...cue, player, target });
+      for (let t = 0; t < scene.ms; t += 50) {
+        // Textes du calque, un par élément qui en porte directement.
+        for (const el of stage.layer.querySelectorAll('*')) {
+          if (!el.childElementCount && el.textContent) el.textContent.split(' · ').forEach((text) => seen.add(text));
+        }
+        vi.advanceTimersByTime(50);
+      }
+      stage.stop();
+      const rivals = [player, target];
+      expect(NAMES.slice(0, count).filter((name) => seen.has(name))).toEqual(rivals.map((i) => NAMES[i]));
+      const numbers = NUMBERS.slice(0, count).filter((number) => seen.has(String(number)));
+      expect(numbers).toEqual(rivals.map((i) => NUMBERS[i]));
+    }
+  });
+
+  it.each(duels)('%s : n’anime que des déplacements et des opacités (Fire Stick)', (_, scene) => {
+    const { stage, cue } = open(scene, 6, 5);
+    const animate = vi.spyOn(stage, 'animate');
+    scene.play(stage, cue);
+    vi.advanceTimersByTime(scene.ms - 1);
+    const properties = new Set(animate.mock.calls.flatMap(([, frames]) => frames.flatMap(Object.keys)));
+    for (const other of ['offset', 'easing']) properties.delete(other);
+    expect([...properties].sort()).toEqual(['opacity', 'transform']);
+    stage.stop();
+  });
+
+  /** Élément du calque qui contient le texte `name`, seul ou suivi du numéro. */
+  const blockOf = (stage: SceneStage, name: string): HTMLElement =>
+    [...stage.layer.children].reverse().find((el) => el.textContent!.includes(name)) as HTMLElement;
+  /** Élément au texte exact `text`, dans `parent`. */
+  const textIn = (parent: Element, text: string): HTMLElement =>
+    [...parent.querySelectorAll<HTMLElement>('*')].find((el) => !el.childElementCount && el.textContent === text)!;
+  /** Joueurs de la 3e et de la 4e carte : la première est à droite de la seconde. */
+  const [PLAYER, TARGET] = [2, 3];
+  const px = (value: string): number => parseFloat(value);
+
+  it('Western : le premier à gauche, le second à droite, chacun à sa couleur, debout puis en gros plan', () => {
+    const { stage, cue } = open(scenes.western, 6, 5);
+    scenes.western.play(stage, { ...cue, player: PLAYER, target: TARGET });
+    const [first, second] = [PLAYER, TARGET].map((i) => blockOf(stage, NAMES[i]));
+    expect(px(first.style.left)).toBeLessThan(px(second.style.left));
+    vi.advanceTimersByTime(2200);
+    const [top, bottom] = [PLAYER, TARGET].map((i) => blockOf(stage, NAMES[i]));
+    expect(top).not.toBe(first);
+    expect(textIn(top, NAMES[PLAYER]).style.textAlign).toBe('left');
+    expect(textIn(bottom, NAMES[TARGET]).style.textAlign).toBe('right');
+    for (const [block, own, other] of [
+      [first, PLAYER, TARGET],
+      [top, PLAYER, TARGET],
+      [second, TARGET, PLAYER],
+      [bottom, TARGET, PLAYER],
+    ] as const) {
+      expect(block.innerHTML).toContain(stage.who(own).color);
+      expect(block.innerHTML).not.toContain(stage.who(other).color);
+    }
+    stage.stop();
+  });
+
+  it('Béliers : le premier charge depuis la gauche, le second depuis la droite, même si leurs cartes sont à l’inverse', () => {
+    const { stage, cue } = open(scenes.rams, 6, 5);
+    const animate = vi.spyOn(stage, 'animate');
+    scenes.rams.play(stage, { ...cue, player: PLAYER, target: TARGET });
+    /** Écart au milieu de l'écran d'une copie, de son élan à son dernier choc. */
+    const moves = (player: number): number[] => {
+      const block = blockOf(stage, NAMES[player]);
+      expect(block.querySelector<HTMLElement>('.tv-card')!.style.getPropertyValue('--color')).toBe(stage.who(player).color);
+      const [, frames] = animate.mock.calls.find(([el]) => el === block)!;
+      return frames.slice(1, -1).map(({ transform }) => px(String(transform).split('translate(')[1]) - 480);
+    };
+    const [first, second] = [moves(PLAYER), moves(TARGET)];
+    expect(Math.max(...first)).toBeLessThan(0);
+    // Exactement symétriques : aucun ne prend le dessus.
+    expect(second).toEqual(first.map((x) => -x));
+    stage.stop();
+  });
+
+  it('Béliers : les vraies cartes des deux rivaux, et elles seules, sont cachées, puis rendues à la fin', () => {
+    const { stage, body, cue } = open(scenes.rams, 4, 5);
+    const before = body.outerHTML;
+    scenes.rams.play(stage, { ...cue, player: 1, target: 3 });
+    for (const ms of [0, scenes.rams.ms - 1]) {
+      vi.advanceTimersByTime(ms);
+      expect(stage.cards.map((card) => card.style.visibility)).toEqual(['', 'hidden', '', 'hidden']);
+      for (const player of [1, 3]) {
+        expect(blockOf(stage, NAMES[player]).querySelector<HTMLElement>('.tv-card')!.style.visibility).toBe('');
+      }
+    }
+    // Copies revenues à leur place, et immobiles : le relais ne se voit pas.
+    expect(started.filter((a) => a.state === 'running')).toEqual([]);
+    stage.stop();
+    expect(body.outerHTML).toBe(before);
+  });
+
+  describe('Bras de fer', () => {
+    /** Les deux moitiés, leurs textes, et le trajet de la poussée. */
+    function push() {
+      const { stage, cue } = open(scenes.armWrestling, 6, 5);
+      const animate = vi.spyOn(stage, 'animate');
+      scenes.armWrestling.play(stage, { ...cue, player: PLAYER, target: TARGET });
+      vi.advanceTimersByTime(400);
+      const halves = [PLAYER, TARGET].map((i) => blockOf(stage, NAMES[i]));
+      const texts = halves.map((half, i) => textIn(half, NAMES[[PLAYER, TARGET][i]]).parentElement!);
+      /** Déplacements de `el` pendant la poussée. */
+      const path = (el: Element): number[] => {
+        const [, frames] = animate.mock.calls.filter(([target]) => target === el).at(-1)!;
+        return frames.map(({ transform }) => px(String(transform).split('translateX(')[1]));
+      };
+      return { stage, halves, texts, path };
+    }
+
+    it('le premier à gauche, le second à droite, chacun à sa couleur ; un texte ne bouge pas quand la limite bouge', () => {
+      const { stage, halves, texts, path } = push();
+      const [left, right] = halves.map((half, i) => px(half.style.left) + px(texts[i].style.left));
+      expect(left).toBeLessThan(right);
+      [PLAYER, TARGET].forEach((player, i) => {
+        const probe = document.createElement('div');
+        probe.style.background = stage.who(player).color;
+        expect(halves[i].style.background).toBe(probe.style.background);
+      });
+      const moves = path(halves[1]);
+      expect(path(texts[1])).toEqual(moves.map((x) => 0 - x));
+      expect([moves[0], moves.at(-1)]).toEqual([0, 0]);
+      expect(Math.min(...moves)).toBeLessThan(0);
+      expect(Math.max(...moves)).toBeGreaterThan(0);
+      stage.stop();
+    });
+
+    it('la limite, même poussée au plus loin, ne touche ni un nom ni un numéro', () => {
+      const { stage, halves, texts, path } = push();
+      const moves = path(halves[1]);
+      /** Limite entre les couleurs à la hauteur `y`, sans poussée : de (507, 120) à (456, 408). */
+      const edge = (y: number): number => 480 + (270 - y) * (150 / 840);
+      const [left, right] = halves.map((half, i) => px(half.style.left) + px(texts[i].style.left));
+      // Textes entre 120 et 408 px de haut.
+      expect(left + px(texts[0].style.width)).toBeLessThan(edge(408) + Math.min(...moves));
+      expect(right).toBeGreaterThan(edge(332) + Math.max(...moves));
+      stage.stop();
+    });
   });
 });
