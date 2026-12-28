@@ -15,7 +15,7 @@ const FIREWORK_COLORS = ['#ff5a68', '#4da3ff', '#ffb52e', '#3ecf8e', '#ffd23f', 
 const GOLD_COLORS = ['#ffd23f', '#ffe9a0', '#ffb52e', '#fff7d6'];
 /** Dos des confettis dorés. */
 const GOLD_BACK = '#c98a12';
-/** Part de la couleur du gagnant gardée par le fond : le nom, en blanc, reste lisible dans les quatre. */
+/** Part de la couleur du gagnant gardée par le fond : le nom, en blanc, reste lisible dans les six. */
 const BULLSEYE_SHADE = 0.44;
 const GOLD_SHADE = 0.6;
 

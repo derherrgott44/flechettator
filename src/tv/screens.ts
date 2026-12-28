@@ -413,7 +413,7 @@ export function createTvScreen(root: HTMLElement): TvScreen {
       element('div', 'tv-victory-title', fr.victory),
       element('div', 'tv-winner tv-fit', saved.players[winner]),
       element('div', 'tv-final-title', title),
-      element('div', 'tv-finals', ...cards),
+      element('div', `tv-finals count-${saved.players.length}`, ...cards),
     );
     const el = element('div', 'tv-victory', stage);
     el.style.setProperty('--color', PLAYER_COLORS[winner]);

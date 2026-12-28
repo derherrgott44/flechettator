@@ -4,8 +4,7 @@ import { fitText } from '../ui/fit';
 import { element } from './dom';
 import type { DrawMessage } from './protocol';
 
-/** Taille prévue d'un nom, et taille en dessous de laquelle il n'est plus réduit (px). */
-const NAME_MAX_PX = 52;
+/** Taille en dessous de laquelle un nom n'est plus réduit (px). */
 const NAME_MIN_PX = 14;
 
 /** Ligne d'un joueur ; `rank` est vide pendant le mélange, sa place reste réservée. */
@@ -34,7 +33,7 @@ export function showDraw(
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const shuffling = phase === 'shuffle' && !reduced;
 
-  const list = element('ol', 'tv-draw-list');
+  const list = element('ol', `tv-draw-list count-${players.length}`);
   if (shuffling) {
     list.append(...players.map((name) => drawRow('', name)));
   } else {
@@ -61,7 +60,10 @@ export function showDraw(
     bar.append(level);
   }
   container.append(stage);
-  for (const name of list.querySelectorAll<HTMLElement>('.tv-draw-name')) fitText(name, NAME_MAX_PX, NAME_MIN_PX);
+  for (const name of list.querySelectorAll<HTMLElement>('.tv-draw-name')) {
+    // Taille prévue par le CSS, selon le nombre de joueurs.
+    fitText(name, parseFloat(getComputedStyle(name).fontSize), NAME_MIN_PX);
+  }
 
   const stopped = new AbortController();
   if (shuffling) void animateDraw(list, order, stopped.signal);

@@ -236,6 +236,51 @@ p {
   font-size: 96px;
 }
 
+/* À 5 et 6 joueurs, tout doit tenir dans des lignes plus basses, même deux lignes d'informations. */
+.tv-players.count-5 .tv-name {
+  font-size: 32px;
+}
+
+.tv-players.count-5 .current .tv-name {
+  font-size: 38px;
+}
+
+.tv-players.count-5 .tv-score {
+  font-size: 66px;
+}
+
+.tv-players.count-5 .current .tv-score:not(.long) {
+  font-size: 92px;
+}
+
+.tv-players.count-5 .current .tv-score.long {
+  font-size: 82px;
+}
+
+.tv-players.count-6 {
+  gap: 6px;
+}
+
+.tv-players.count-6 .tv-name {
+  font-size: 28px;
+}
+
+.tv-players.count-6 .current .tv-name {
+  font-size: 33px;
+}
+
+.tv-players.count-6 .tv-info {
+  font-size: 19px;
+}
+
+.tv-players.count-6 .tv-score {
+  font-size: 58px;
+}
+
+.tv-players.count-6 .current .tv-score {
+  font-size: 78px;
+}
+
 .tv-side {
   display: flex;
   flex-direction: column;
@@ -436,12 +481,24 @@ p {
   font-size: 104px;
 }
 
+.tv-cricket.count-5 .tv-score {
+  font-size: 64px;
+}
+
+.tv-cricket.count-6 .tv-score {
+  font-size: 54px;
+}
+
 .tv-marks svg {
   width: 56px;
   fill: none;
   stroke: var(--fg);
   stroke-linecap: round;
   stroke-width: 5;
+}
+
+.count-6 .tv-marks svg {
+  width: 50px;
 }
 
 .dead {
@@ -606,6 +663,27 @@ p {
   line-height: 1.2;
 }
 
+.count-5 .tv-draw-row {
+  height: 70px;
+  font-size: 44px;
+}
+
+.tv-draw-list.count-6 {
+  gap: 10px;
+}
+
+.count-6 .tv-draw-row {
+  height: 58px;
+  font-size: 38px;
+}
+
+.count-6 .tv-draw-rank {
+  width: 44px;
+  height: 44px;
+  font-size: 30px;
+  line-height: 44px;
+}
+
 /* Ordre tiré : couleur et numéro de chaque joueur, l'un après l'autre. */
 .revealed .tv-draw-row {
   background: var(--color);
@@ -767,6 +845,35 @@ p {
   font-size: 60px;
   font-weight: 800;
   line-height: 1;
+}
+
+/* À 5 et 6 joueurs : cartes sur deux rangées (trois au plus par rangée), nom et score côte à côte, sinon les noms seraient illisibles. */
+.tv-finals.count-5,
+.tv-finals.count-6 {
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.count-5 .tv-final,
+.count-6 .tv-final {
+  display: flex;
+  flex: 0 0 calc((100% - 24px) / 3);
+  align-items: center;
+  gap: 10px;
+  padding: 4px 14px;
+  border-bottom-width: 6px;
+}
+
+.count-5 .tv-final-name,
+.count-6 .tv-final-name {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+
+.count-5 .tv-final-score,
+.count-6 .tv-final-score {
+  font-size: 48px;
 }
 
 /* Bandeau de liaison : à sa place habituelle, à gauche du logo (46 px), mais devant l'animation. */

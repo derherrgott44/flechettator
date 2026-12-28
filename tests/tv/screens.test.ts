@@ -9,8 +9,8 @@ import type { Dart, X01Entry, X01Settings } from '../../src/x01/types';
 import { fakeAnimate, removeFakeAnimate, type FakeAnimation } from './fake-animate';
 import { fakeCanvas } from './fake-canvas';
 
-const NAMES = ['Léa', 'Tom', 'Maximilien', 'Zoé'];
-const COLORS = ['#ff5a68', '#4da3ff', '#ffb52e', '#3ecf8e'];
+const NAMES = ['Léa', 'Tom', 'Maximilien', 'Zoé', 'Bernadette', 'Christophe'];
+const COLORS = ['#ff5a68', '#4da3ff', '#ffb52e', '#3ecf8e', '#b98cff', '#f27fc8'];
 /** Durée au bout de laquelle toute animation de victoire est finie (ms). */
 const CELEBRATION_MS = 9000;
 
@@ -119,13 +119,14 @@ describe('jeu et variante', () => {
 });
 
 describe('joueurs', () => {
-  it.each([1, 2, 3, 4])('%i joueur(s) : une ligne et une couleur chacun, dans l’ordre de jeu', (count) => {
+  it.each([1, 2, 3, 4, 5, 6])('%i joueur(s) : une ligne et une couleur chacun, dans l’ordre de jeu', (count) => {
     const players = NAMES.slice(0, count);
     for (const game of [x01([], {}, players), cricket([], { players })]) {
       tv.show(message(game));
       expect(texts('.tv-name')).toEqual(players);
       const rows = [...root.querySelectorAll<HTMLElement>('.tv-player')];
       expect(rows.map((r) => r.style.getPropertyValue('--color'))).toEqual(COLORS.slice(0, count));
+      expect(rows[0].parentElement!.classList.contains(`count-${count}`)).toBe(true);
     }
   });
 
@@ -205,10 +206,10 @@ describe('message de fin de volée', () => {
     expect(volleyMessage()).toBeNull();
   });
 
-  it.each([1, 2, 3, 4])('%i joueur(s) : à la couleur de celui qui vient de lancer', (count) => {
+  it.each([1, 2, 3, 4, 5, 6])('%i joueur(s) : à la couleur de celui qui vient de lancer', (count) => {
     const players = NAMES.slice(0, count);
     const log: X01Entry[] = [];
-    [100, 180, 0, 60, 45].forEach((total, i) => {
+    [100, 180, 0, 60, 45, 26].forEach((total, i) => {
       log.push(volley(total));
       tv.show(message(x01([...log], {}, players), true));
       expect(volleyMessage()![0]).toBe(players[i % count]);
@@ -287,7 +288,7 @@ describe('victoire', () => {
     },
   );
 
-  it.each([0, 1, 2, 3])('écran final à la couleur du gagnant, joueur %i, dans les deux jeux', (winner) => {
+  it.each([0, 1, 2, 3, 4, 5])('écran final à la couleur du gagnant, joueur %i, dans les deux jeux', (winner) => {
     const x01Log = [...Array.from({ length: winner }, () => volley(1)), volley(40, true)];
     const cricketLog = [...marks(winner, [20], 4), ...marks(winner, [19, 18, 17, 16, 15, 25])];
     for (const game of [x01(x01Log, { start: 40 }, NAMES), cricket(cricketLog, { players: NAMES })]) {
@@ -297,6 +298,12 @@ describe('victoire', () => {
       const cards = [...root.querySelectorAll<HTMLElement>('.tv-final')];
       expect(cards.map((c) => c.style.getPropertyValue('--color'))).toEqual(COLORS);
     }
+  });
+
+  it.each([1, 2, 3, 4, 5, 6])('écran final à %i joueur(s) : une carte chacun, dont le nombre fixe la taille', (count) => {
+    tv.show(message(x01([volley(40, true)], { start: 40 }, NAMES.slice(0, count))));
+    expect(texts('.tv-final-name')).toEqual(NAMES.slice(0, count));
+    expect(root.querySelector('.tv-finals')!.className).toBe(`tv-finals count-${count}`);
   });
 
   it.each([
@@ -496,7 +503,7 @@ describe('Cricket', () => {
     expect(dead).toEqual(['18', '18', '18']);
   });
 
-  it.each([1, 2, 3, 4])('grille à %i joueur(s) : une case par numéro et par joueur, colonne fermée par tous assombrie', (count) => {
+  it.each([1, 2, 3, 4, 5, 6])('grille à %i joueur(s) : une case par numéro et par joueur, colonne fermée par tous assombrie', (count) => {
     const players = NAMES.slice(0, count);
     tv.show(message(cricket(players.flatMap((_, player) => marks(player, [19])), { players })));
     const columns = [...root.querySelectorAll<HTMLElement>('.tv-number')].map((el) => el.dataset.target);
@@ -645,7 +652,7 @@ describe('animation de chaque saisie', () => {
       expectAtRest(game);
     });
 
-    it.each([1, 2, 3, 4])('dernière fléchette, %i joueur(s) : le lanceur reste jusqu’au message', (count) => {
+    it.each([1, 2, 3, 4, 5, 6])('dernière fléchette, %i joueur(s) : le lanceur reste jusqu’au message', (count) => {
       const players = NAMES.slice(0, count);
       const game = x01([dart(20), dart(5), dart(1, 3)], {}, players);
       play(game);
@@ -801,7 +808,7 @@ describe('animation de chaque saisie', () => {
     });
 
     it('points en Cut Throat : de même pour chaque adversaire qui n’a pas fermé', () => {
-      const game = cricket([...marks(1, [20]), ...marks(0, [20], 5)], { variant: 'cutthroat', players: NAMES });
+      const game = cricket([...marks(1, [20]), ...marks(0, [20], 5)], { variant: 'cutthroat', players: NAMES.slice(0, 4) });
       play(game);
       const scores = (): (string | null)[] => [0, 1, 2, 3].map(score);
       expect(flying()).toEqual(['+20', '+20']);

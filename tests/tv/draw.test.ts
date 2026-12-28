@@ -5,7 +5,7 @@ import { REVEAL_MS } from '../../src/ui/draw';
 
 const NAMES = ['Léa', 'Tom', 'Maximilien', 'Zoé'];
 const ORDER = [2, 0, 3, 1];
-const COLORS = ['red', 'blue', 'orange', 'green'];
+const COLORS = ['red', 'blue', 'orange', 'green', 'violet', '#f27fc8'];
 /** Durée au bout de laquelle le mélange est fini, pause comprise (ms). */
 const SHUFFLE_MS = 2600;
 /** Écart simulé entre deux lignes (px) : jsdom ne calcule pas la mise en page. */
@@ -85,6 +85,7 @@ describe('ordre de jeu', () => {
     [NAMES.slice(0, 2), [1, 0]],
     [NAMES.slice(0, 3), [1, 2, 0]],
     [NAMES, ORDER],
+    [[...NAMES, 'Bernadette', 'Christophe'], [5, 2, 0, 4, 3, 1]],
   ])('numéros et couleurs par position : %j, ordre %j', (players, order) => {
     const stop = show('reveal', players, order);
     expectOrder(order.map((i) => players[i]));
@@ -100,6 +101,16 @@ describe('ordre de jeu', () => {
     expectOrder(ORDER.map((i) => NAMES[i]));
     expect(vi.getTimerCount()).toBe(0);
   });
+});
+
+it.each([1, 4, 5, 6])('%i joueur(s) : le nombre de lignes fixe leur taille, dès le mélange', (count) => {
+  const players = Array.from({ length: count }, (_, i) => `J${i + 1}`);
+  for (const phase of ['shuffle', 'reveal'] as const) {
+    const stop = show(phase, players, players.map((_, i) => i));
+    expect(root.querySelectorAll('.tv-draw-row')).toHaveLength(count);
+    expect(root.querySelector('.tv-draw-list')!.className).toBe(`tv-draw-list count-${count}`);
+    stop();
+  }
 });
 
 it('un nom contenant du HTML est affiché tel quel', () => {
