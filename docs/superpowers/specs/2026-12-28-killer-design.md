@@ -69,9 +69,9 @@ Après « Commencer » (et le tirage de l'ordre s'il y en a un), un panneau plei
 
 ```
 ▶ Léa · fléchette 2/3
- 8  Tom     ♥♥♥♡♡   [×1][×2][×3]
+ 8  Tom     ♥♥♥♡♡   [Simple][Double][Triple]
 KILLER
-15  Léa     ♥♥♥♥♥   [×1][×2][×3]
+15  Léa     ♥♥♥♥♥   [Simple][Double][Triple]
  3  Max     K.O.
 [        Joueur suivant        ]
 [Corriger] [Rétablir] [Quitter]

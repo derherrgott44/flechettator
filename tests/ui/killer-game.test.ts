@@ -104,7 +104,7 @@ describe('écran de partie du Killer', () => {
     expect(row(1).style.getPropertyValue('--color')).toBe(PLAYER_COLORS[1]);
     expect(row(1).querySelectorAll('.killer-heart')).toHaveLength(5);
     expect(lives(1)).toBe('5 vies');
-    expect(hits(1).map((b) => b.textContent)).toEqual(['×1', '×2', '×3']);
+    expect(hits(1).map((b) => b.textContent)).toEqual(['Simple', 'Double', 'Triple']);
     expect(hits(1).map((b) => b.getAttribute('aria-label'))).toEqual(['Léa, simple', 'Léa, double', 'Léa, triple']);
     expect(row(0).classList).toContain('active');
     expect(row(1).classList).not.toContain('active');

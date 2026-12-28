@@ -1092,7 +1092,7 @@ input {
 
 .killer-board {
   /* Largeur des touches d'une ligne, réservée aussi au « K.O. » qui les remplace. */
-  --key: clamp(48px, 13.3vw, 60px);
+  --key: clamp(50px, 14.4vw, 62px);
   --keys: calc(3 * var(--key) + 8px);
   display: flex;
   flex-direction: column;
@@ -1211,10 +1211,15 @@ input {
   flex: 1 1 0;
   min-width: 48px;
   padding: 0;
-  font-size: 1.25rem;
+  /* « Simple » et « Double » tiennent dans la touche, même avec une police système large. */
+  font-size: clamp(12px, 3.45vw, 15px);
   font-weight: bold;
   touch-action: manipulation;
   user-select: none;
+}
+
+.doubles-only .killer-hit {
+  font-size: 1.25rem;
 }
 
 .killer-row.out {

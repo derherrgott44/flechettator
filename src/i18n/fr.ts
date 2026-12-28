@@ -75,6 +75,7 @@ export const fr = {
   validate: 'Valider',
   erase: 'Effacer',
   average: 'moy.',
+  single: 'Simple',
   double: 'Double',
   triple: 'Triple',
   endVolley: 'Fin de volée',

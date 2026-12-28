@@ -144,7 +144,7 @@ export function render(root: HTMLElement): void {
     const keys = document.createElement('span');
     keys.className = 'killer-keys';
     const hits = multipliers.map((multiplier) => {
-      const el = button(settings.doublesOnly ? fr.double : `×${multiplier}`, 'button killer-hit');
+      const el = button([fr.single, fr.double, fr.triple][multiplier - 1], 'button killer-hit');
       el.dataset.multiplier = String(multiplier);
       el.setAttribute('aria-label', fr.killerHit(name, multiplier));
       el.addEventListener('click', () => {
