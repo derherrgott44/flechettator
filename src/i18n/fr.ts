@@ -44,6 +44,10 @@ export const fr = {
   duel: 'DUEL',
   duelCry: 'DUEL !',
   faceToFace: 'FACE À FACE',
+  finalRound: 'MANCHE FINALE',
+  fight: 'FIGHT !',
+  onGuard: 'EN GARDE !',
+  finalDuel: 'DUEL FINAL',
   /** Touche d'un joueur, en toutes lettres pour les lecteurs d'écran. */
   killerHit: (name: string, multiplier: 1 | 2 | 3) => `${name}, ${['simple', 'double', 'triple'][multiplier - 1]}`,
   livesLeft: (n: number) => `${n} ${n > 1 ? 'vies' : 'vie'}`,

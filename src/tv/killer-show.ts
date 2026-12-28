@@ -3,7 +3,7 @@ import { svgElement } from '../ui/board';
 import { element } from './dom';
 import { boxIn, type Point } from './effects';
 import { HEART } from './killer';
-import type { SceneStage } from './killer-scenes/stage';
+import type { Area, SceneStage } from './killer-scenes/stage';
 
 /** Moment du Killer qui a ses animations. */
 export type KillerMoment = 'draw' | 'killer' | 'attack' | 'self' | 'out' | 'duel';
@@ -45,6 +45,8 @@ const HEART_HALVES = [
 const MAX_STEP_S = 0.05;
 /** Finesse des dessins qui n'en demandent pas une autre : assez pour des lueurs, et léger pour le Fire Stick. */
 const PAINT_DENSITY = 0.5;
+/** Tout l'écran. */
+const SCREEN: Area = { left: 0, top: 0, width: 960, height: 540 };
 
 /** Dernière animation jouée à chaque moment, tant que la page est ouverte. */
 const lastPlayed = new Map<KillerMoment, string>();
@@ -198,13 +200,14 @@ export function createStage(
       animations.push(animation);
       return animation;
     },
-    paint(seconds, draw, density = PAINT_DENSITY, parent = layer) {
+    paint(seconds, draw, density = PAINT_DENSITY, parent = layer, area = SCREEN) {
       const canvas = document.createElement('canvas');
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
-      canvas.width = 960 * density;
-      canvas.height = 540 * density;
-      canvas.style.cssText = 'position:absolute;left:0;top:0;width:960px;height:540px';
+      const { left, top, width, height } = area;
+      canvas.width = Math.round(width * density);
+      canvas.height = Math.round(height * density);
+      canvas.style.cssText = `position:absolute;left:${left}px;top:${top}px;width:${width}px;height:${height}px`;
       parent.append(canvas);
       let start: number | undefined;
       let previous = 0;
@@ -221,8 +224,8 @@ export function createStage(
         previous = now;
         // État par défaut à chaque image : rien ne reste de la précédente.
         ctx.save();
-        ctx.setTransform(density, 0, 0, density, 0, 0);
-        ctx.clearRect(0, 0, 960, 540);
+        ctx.setTransform(density, 0, 0, density, -left * density, -top * density);
+        ctx.clearRect(left, top, width, height);
         try {
           draw(ctx, t, dt);
         } catch (error) {

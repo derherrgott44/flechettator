@@ -8,7 +8,7 @@ import { missilePath } from '../../src/tv/killer-scenes/attacks';
 import { scenes } from '../../src/tv/killer-scenes/index';
 import type { SceneStage } from '../../src/tv/killer-scenes/stage';
 import { fakeAnimate, removeFakeAnimate, type FakeAnimation } from './fake-animate';
-import { fakeCanvas } from './fake-canvas';
+import { fakeCanvas, recordFills } from './fake-canvas';
 
 const NAMES = ['Léa', '<b>Tom</b>', 'Maximilien', 'Zoé', 'Bernadette-Loup', 'Christophe'];
 const NUMBERS = [8, 15, 3, 19, 11, 6];
@@ -104,7 +104,11 @@ describe('registre', () => {
   });
 
   it('les duels', () => {
-    expect(namesOf('duel')).toEqual(['versus', 'western', 'armWrestling', 'rams']);
+    expect(namesOf('duel')).toEqual(['versus', 'western', 'armWrestling', 'rams', 'fight', 'knights']);
+  });
+
+  it('21 animations en tout', () => {
+    expect(Object.keys(scenes)).toHaveLength(21);
   });
 });
 
@@ -129,6 +133,8 @@ describe('durées et plein écran', () => {
     ['western', 'duel', 4100, true],
     ['armWrestling', 'duel', 2900, true],
     ['rams', 'duel', 2700, true],
+    ['fight', 'duel', 6850, true],
+    ['knights', 'duel', 5500, true],
   ])('%s', (name, moment, ms, fullscreen) => {
     expect(scenes[name]).toMatchObject({ moment, ms, fullscreen });
   });
@@ -311,7 +317,9 @@ describe('duel', () => {
     [3, 0, 2] as const,
   ];
 
-  it.each(duels)('%s : nom et numéro des deux survivants, quels qu’ils soient, et d’aucun autre', (_, scene) => {
+  it.each(duels)('%s : nom et numéro des deux survivants, quels qu’ils soient, et d’aucun autre', (duel, scene) => {
+    // Seuls les textes comptent ici : 16 couples de ces deux duels, les plus longs à dessiner, dépasseraient 5 s.
+    if (duel === 'fight' || duel === 'knights') fakeCanvas(false);
     for (const [count, player, target] of PAIRS) {
       const { stage, cue } = open(scene, count, 5);
       const seen = new Set<string>();
@@ -452,6 +460,136 @@ describe('duel', () => {
       // Textes entre 120 et 408 px de haut.
       expect(left + px(texts[0].style.width)).toBeLessThan(edge(408) + Math.min(...moves));
       expect(right).toBeGreaterThan(edge(332) + Math.max(...moves));
+      stage.stop();
+    });
+  });
+
+  describe('Jeu de combat et Chevaliers', () => {
+    /** Instant où les deux personnages sont en place, face à face (ms). */
+    const FACING = { fight: 2300, knights: 900 };
+    const brawls = ['fight', 'knights'] as const;
+
+    it.each(brawls)('%s : personnages, le premier à gauche, le second à droite, chacun à sa couleur, pour tous les couples', (name) => {
+      const fills = recordFills();
+      for (const [count, player, target] of PAIRS) {
+        const { stage, cue } = open(scenes[name], count, 5);
+        scenes[name].play(stage, { ...cue, player, target });
+        vi.advanceTimersByTime(FACING[name]);
+        fills.length = 0;
+        vi.advanceTimersByTime(50);
+        // Seuls les personnages sont dessinés agrandis ; le second est retourné.
+        const worn = (color: string) =>
+          fills.filter((fill) => fill.color === color && Math.abs(fill.scale) > 1.1).map(({ x, scale }) => ({ x, scale }));
+        const [first, second] = [player, target].map((i) => worn(stage.who(i).color));
+        expect(first.length).toBeGreaterThan(3);
+        expect(second.length).toBeGreaterThan(3);
+        for (const { x, scale } of first) {
+          expect(x).toBeLessThan(480);
+          expect(scale).toBeGreaterThan(0);
+        }
+        for (const { x, scale } of second) {
+          expect(x).toBeGreaterThan(480);
+          expect(scale).toBeLessThan(0);
+        }
+        stage.stop();
+      }
+    });
+
+    it.each(brawls)('%s : bandeaux, chacun de son côté, avec les vies qui lui restent sur celles du départ', (name) => {
+      const { stage, cue } = open(scenes[name], 6, 3);
+      stage.cards[TARGET].querySelectorAll('.tv-heart')[2].classList.add('lost');
+      scenes[name].play(stage, { ...cue, player: PLAYER, target: TARGET });
+      vi.advanceTimersByTime(FACING[name]);
+      const bars = [PLAYER, TARGET].map((i) => blockOf(stage, NAMES[i]));
+      expect(bars.map((bar) => px(bar.style.left) < 480)).toEqual([true, false]);
+      bars.forEach((bar, i) => {
+        const player = [PLAYER, TARGET][i];
+        const badge = textIn(bar, String(NUMBERS[player]));
+        const probe = document.createElement('div');
+        probe.style.background = stage.who(player).color;
+        expect(badge.style.background).toBe(probe.style.background);
+        const cells = started.filter(({ target, keyframes }) => bar.contains(target) && keyframes[0].transform === 'scaleX(0)');
+        expect(cells).toHaveLength(3);
+        const empty = cells.filter(({ target }) => (target as HTMLElement).style.background.includes('rgb(90, 15, 24)'));
+        expect(empty).toHaveLength(i);
+      });
+      stage.stop();
+    });
+
+    it('Jeu de combat : portraits, le premier à gauche, le second à droite, chacun à sa couleur', () => {
+      const { stage, cue } = open(scenes.fight, 6, 5);
+      scenes.fight.play(stage, { ...cue, player: PLAYER, target: TARGET });
+      const [first, second] = [PLAYER, TARGET].map((i) => blockOf(stage, NAMES[i]));
+      expect(px(first.style.left)).toBeLessThan(px(second.style.left));
+      expect(textIn(first, NAMES[PLAYER]).style.textAlign).toBe('left');
+      expect(textIn(second, NAMES[TARGET]).style.textAlign).toBe('right');
+      // Le bandeau du front, à gauche seulement, est à la couleur du joueur.
+      expect(first.innerHTML).toContain(`fill="${stage.who(PLAYER).color}"`);
+      expect(second.innerHTML).not.toContain(stage.who(PLAYER).color);
+      stage.stop();
+    });
+
+    it('Jeu de combat : « FIGHT ! » reste 0,9 s, et aucun coup n’est porté pendant ce temps', () => {
+      const { stage, cue } = open(scenes.fight, 6, 5);
+      const animate = vi.spyOn(stage, 'animate');
+      scenes.fight.play(stage, cue);
+      let shown = 0;
+      let hits = 0;
+      for (let t = 0; t < scenes.fight.ms; t += 10) {
+        vi.advanceTimersByTime(10);
+        const title = [...stage.layer.children].find((el) => el.textContent === 'FIGHT !');
+        const over = started.filter(({ target, state }) => target === title && state === 'finished').length === 2;
+        if (!title || over) continue;
+        shown += 10;
+        hits += animate.mock.calls.filter(([el]) => el.innerHTML.includes('#ff8a1f') && el !== title).length;
+      }
+      expect(shown).toBeGreaterThanOrEqual(900);
+      expect(shown).toBeLessThanOrEqual(960);
+      expect(hits).toBe(0);
+      stage.stop();
+    });
+
+    it('Jeu de combat : les personnages ne bougent plus pendant « FIGHT ! », puis le combat reprend', () => {
+      const fills = recordFills();
+      const { stage, cue } = open(scenes.fight, 6, 5);
+      scenes.fight.play(stage, { ...cue, player: PLAYER, target: TARGET });
+      const colors = [PLAYER, TARGET].map((i) => stage.who(i).color);
+      let now = 0;
+      /** Place, à l'instant `ms`, de tout ce que les personnages portent à leur couleur. */
+      const placesAt = (ms: number): number[] => {
+        vi.advanceTimersByTime(ms - now - 50);
+        fills.length = 0;
+        vi.advanceTimersByTime(50);
+        now = ms;
+        const worn = fills.filter(({ color, scale }) => colors.includes(String(color)) && Math.abs(scale) > 1.1);
+        return [...new Set(worn.map(({ x }) => Math.round(x)))];
+      };
+      // Pause de 2680 à 3180 ms : au temps du combat, ils se seraient déjà rejoints à la fin.
+      const start = placesAt(2760);
+      expect(start.length).toBeGreaterThan(3);
+      expect(placesAt(3160)).toEqual(start);
+      expect(placesAt(3500)).not.toEqual(start);
+      stage.stop();
+    });
+
+    it.each(brawls)('%s : au plus 3 flashs blancs dans n’importe quelle seconde (photosensibilité)', (name) => {
+      const { stage, cue } = open(scenes[name], 6, 5);
+      const animate = vi.spyOn(stage, 'animate');
+      scenes[name].play(stage, cue);
+      const flashes: number[] = [];
+      let seen = 0;
+      for (let t = 0; t < scenes[name].ms; t += 10) {
+        vi.advanceTimersByTime(10);
+        for (const [el, frames] of animate.mock.calls.slice(seen)) {
+          const { background, width } = (el as HTMLElement).style;
+          if (background === 'rgb(255, 255, 255)' && width === '1440px' && frames.at(-1)!.opacity === 0) flashes.push(t);
+        }
+        seen = animate.mock.calls.length;
+      }
+      expect(flashes.length).toBeGreaterThan(3);
+      for (const start of flashes) {
+        expect(flashes.filter((t) => t >= start && t < start + 1000).length).toBeLessThanOrEqual(3);
+      }
       stage.stop();
     });
   });

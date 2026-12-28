@@ -1,7 +1,9 @@
 import type { Scenes } from '../killer-show';
 import { blade, dart, laser, lightning, lockOn, missile, shuriken } from './attacks';
 import { armWrestling, rams, versus } from './duels';
+import { fight } from './fight';
 import { haraKiri } from './hara-kiri';
+import { knights } from './knights';
 import { dizzy, katana, shatter, shortCircuit, slotMachine, stamp } from './moments';
 import { scuttle } from './scuttle';
 import { western } from './western';
@@ -30,4 +32,6 @@ export const scenes: Scenes = {
   western,
   armWrestling,
   rams,
+  fight,
+  knights,
 };

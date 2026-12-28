@@ -293,6 +293,23 @@ describe('scène', () => {
     expect(frames).toEqual([]);
   });
 
+  it('dessin limité à une zone : canvas à sa place et à sa taille, repère de l’écran gardé, zone seule effacée', () => {
+    const ctx = { save: vi.fn(), restore: vi.fn(), setTransform: vi.fn(), clearRect: vi.fn() };
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx as unknown as null);
+    const stage = open();
+    const frame = vi.fn();
+    stage.paint(1, frame, 0.5, undefined, { left: -240, top: 104, width: 1440, height: 416 });
+    const canvas = stage.layer.querySelector('canvas')!;
+    expect(canvas.style).toMatchObject({ left: '-240px', top: '104px', width: '1440px', height: '416px' });
+    expect([canvas.width, canvas.height]).toEqual([720, 208]);
+    vi.advanceTimersByTime(20);
+    expect(frame).toHaveBeenCalled();
+    // Le coin de la zone, (-240, 104) à l'écran, tombe sur le coin du canvas.
+    expect(ctx.setTransform).toHaveBeenLastCalledWith(0.5, 0, 0, 0.5, 120, -52);
+    expect(ctx.clearRect).toHaveBeenLastCalledWith(-240, 104, 1440, 416);
+    stage.stop();
+  });
+
   it('canvas indisponible : dessin ignoré', () => {
     vi.restoreAllMocks();
     fakeCanvas(false);

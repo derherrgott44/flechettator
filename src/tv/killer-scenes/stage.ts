@@ -33,12 +33,15 @@ export interface SceneStage {
    * temps depuis l'image précédente, borné, pour les particules. `density` :
    * finesse du canvas, 1 pour des formes nettes. `parent` : élément du calque de
    * 960 × 540 qui porte le canvas et l'emmène avec lui, au lieu du calque.
+   * `area` : partie de l'écran que couvre le canvas, au lieu des 960 × 540 ; plus
+   * petite, elle coûte moins cher. Ce qui en sort n'est pas dessiné.
    */
   paint(
     seconds: number,
     frame: (ctx: CanvasRenderingContext2D, t: number, dt: number) => void,
     density?: number,
     parent?: HTMLElement,
+    area?: Area,
   ): void;
   /**
    * Brise un à un `count` cœurs de la carte, en partant du dernier de ses `from`
@@ -56,6 +59,14 @@ export interface SceneStage {
   ): void;
   /** Annule minuteries, animations et dessins, vide le calque et rend les cartes intactes. */
   stop(): void;
+}
+
+/** Rectangle dans le repère de 960 × 540 de l'écran ; il peut en dépasser. */
+export interface Area {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
 }
 
 /** Couvre toute la fenêtre, même plus large ou plus haute que l'écran de 960 × 540. */
