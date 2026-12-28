@@ -1,10 +1,29 @@
 import type { Scenes } from '../killer-show';
-import { dart } from './attacks';
+import { blade, dart, laser, lightning, lockOn, missile, shuriken } from './attacks';
 import { versus } from './duels';
-import { dizzy, shatter, slotMachine, stamp } from './moments';
+import { haraKiri } from './hara-kiri';
+import { dizzy, katana, shatter, shortCircuit, slotMachine, stamp } from './moments';
+import { scuttle } from './scuttle';
 
 /**
  * Toutes les animations du Killer. Point d'entrée du fichier que la télé charge
  * à part (`loadScenes`, src/tv/killer-show.ts) : ne l'importer nulle part ailleurs.
  */
-export const scenes: Scenes = { slotMachine, stamp, dart, dizzy, shatter, versus };
+export const scenes: Scenes = {
+  slotMachine,
+  stamp,
+  dart,
+  blade,
+  lockOn,
+  lightning,
+  laser,
+  shuriken,
+  missile,
+  dizzy,
+  shortCircuit,
+  haraKiri,
+  scuttle,
+  shatter,
+  katana,
+  versus,
+};

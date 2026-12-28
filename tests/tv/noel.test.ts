@@ -3,10 +3,10 @@ import { classicNumbers } from '../../src/cricket/numbers';
 import type { Mark } from '../../src/cricket/types';
 import type { KillerEntry } from '../../src/killer/types';
 import { SCHEMA_VERSION, type SavedGame } from '../../src/storage';
-import { loadScenes } from '../../src/tv/killer-show';
 import { TV_PROTOCOL, type DrawMessage, type NumbersMessage } from '../../src/tv/protocol';
 import { createTvScreen, type TvScreen } from '../../src/tv/screens';
 import type { Dart, X01Entry } from '../../src/x01/types';
+import { loadFirstScenes } from './first-scenes';
 import { fakeAnimate, removeFakeAnimate } from './fake-animate';
 import { fakeCanvas } from './fake-canvas';
 
@@ -304,7 +304,7 @@ describe('neige retirée', () => {
   });
 
   it.each([true, false])('numéros du Killer : reprise à la partie (animations chargées : %s)', async (loaded) => {
-    if (loaded) await loadScenes();
+    if (loaded) await loadFirstScenes();
     else removeFakeAnimate();
     show(killer([]));
     expect(still()).toBe(false);
@@ -318,7 +318,7 @@ describe('neige retirée', () => {
   });
 
   it('Killer : elle tombe pendant une attaque, pas pendant l’élimination ni le duel', async () => {
-    await loadScenes();
+    await loadFirstScenes();
     play(killer([dart(8), dart(15, 3), dart(15, 2)]));
     expect(root.querySelector('.tv-effects')).not.toBeNull();
     expect(still()).toBe(false);
@@ -332,7 +332,7 @@ describe('neige retirée', () => {
   });
 
   it('Killer, élimination interrompue : reprise aussitôt', async () => {
-    await loadScenes();
+    await loadFirstScenes();
     for (const next of [null, killer([dart(8), dart(15, 3)])]) {
       play(killer([dart(8), dart(15, 3), dart(15, 2)]));
       vi.advanceTimersByTime(2000);

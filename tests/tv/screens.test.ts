@@ -3,11 +3,11 @@ import { classicNumbers, type GameNumbers } from '../../src/cricket/numbers';
 import type { Mark, Variant } from '../../src/cricket/types';
 import type { KillerEntry, KillerSettings } from '../../src/killer/types';
 import { SCHEMA_VERSION, type SavedGame } from '../../src/storage';
-import { loadScenes } from '../../src/tv/killer-show';
 import { TV_PROTOCOL, type DrawMessage, type NumbersMessage, type StateMessage } from '../../src/tv/protocol';
 import { createTvScreen, type TvScreen } from '../../src/tv/screens';
 import { finishLabel, suggestFinishes } from '../../src/x01/finish';
 import type { Dart, X01Entry, X01Settings } from '../../src/x01/types';
+import { loadFirstScenes } from './first-scenes';
 import { fakeAnimate, removeFakeAnimate, type FakeAnimation } from './fake-animate';
 import { fakeCanvas } from './fake-canvas';
 
@@ -639,7 +639,7 @@ describe('Killer', () => {
       // L'écran demande les animations dès que le téléphone est relié.
       tv.setLink('lost');
       tv.setLink('connected');
-      await loadScenes();
+      await loadFirstScenes();
     });
 
     const effects = (): Element | null => root.querySelector('.tv-effects');

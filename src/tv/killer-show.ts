@@ -198,14 +198,14 @@ export function createStage(
       animations.push(animation);
       return animation;
     },
-    paint(seconds, draw, density = PAINT_DENSITY) {
+    paint(seconds, draw, density = PAINT_DENSITY, parent = layer) {
       const canvas = document.createElement('canvas');
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
       canvas.width = 960 * density;
       canvas.height = 540 * density;
-      canvas.style.cssText = 'left:0;top:0;width:960px;height:540px';
-      layer.append(canvas);
+      canvas.style.cssText = 'position:absolute;left:0;top:0;width:960px;height:540px';
+      parent.append(canvas);
       let start: number | undefined;
       let previous = 0;
       const step = (now: number): void => {

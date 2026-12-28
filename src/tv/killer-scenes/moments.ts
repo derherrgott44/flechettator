@@ -1,21 +1,28 @@
 import { fr } from '../../i18n/fr';
 import { svgElement } from '../../ui/board';
 import { element } from '../dom';
+import type { Point } from '../effects';
 import type { SceneInfo } from '../killer-show';
 import {
   KNOCK_OUT_MS,
   allCards,
+  bolt,
   boxOf,
   burst,
+  cardScale,
+  cry,
   dark,
   el,
   fade,
   flyDart,
   knockOut,
   random,
+  removeAfter,
   ring,
+  say,
   shake,
   standingCopy,
+  svg,
 } from './stage';
 
 /** Arrêt du premier rouleau, puis écart entre deux arrêts (ms) : à 6 joueurs, le dernier s'arrête à 3,2 s. */
@@ -154,6 +161,59 @@ export const dizzy: SceneInfo = {
   },
 };
 
+/** Décharges du Court-circuit, une toutes les 100 ms. */
+const SHOCKS = 9;
+/**
+ * Décharges pendant lesquelles la carte est en négatif : deux passages en tout,
+ * jamais plus. Au-delà de 3 flashs par seconde, une grande surface qui clignote
+ * est dangereuse pour une personne photosensible.
+ */
+const NEGATIVE_SHOCKS = [0, 1, 5, 6];
+
+/** Court-circuit : la carte s'électrocute, passe deux fois en négatif, puis fume. */
+export const shortCircuit: SceneInfo = {
+  moment: 'self',
+  ms: 1700,
+  fullscreen: false,
+  play(stage, { player, lost, lives }) {
+    const card = stage.cards[player];
+    const [x, y] = stage.mid(player);
+    const { left, top, width, height } = boxOf(stage, card);
+    /** Point au hasard sur la carte ou juste à côté. */
+    const spot = (): Point => [left + random(-20, width + 20), top + random(-20, height + 20)];
+    for (let i = 0; i < SHOCKS; i++) {
+      stage.at(100 + i * 100, () => {
+        card.style.filter = NEGATIVE_SHOCKS.includes(i) ? 'invert(1)' : '';
+        const arcs = Array.from({ length: 3 }, () => {
+          const d = bolt(spot(), spot(), 7, 24);
+          return `<path d="${d}" stroke="#ffe98a" stroke-width="8"/><path d="${d}" stroke="#fff" stroke-width="3"/>`;
+        });
+        const sparkle = svg(stage, `<g fill="none" stroke-linejoin="round">${arcs.join('')}</g>`);
+        const blink = stage.animate(sparkle, [{ opacity: 1 }, { opacity: 0 }], 130, { easing: 'steps(2)' });
+        removeAfter(blink, sparkle);
+        const jolt = `translate(${random(-9, 9)}px, ${random(-7, 7)}px) rotate(${random(-3, 3)}deg)`;
+        stage.animate(card, [{ transform: jolt }, { transform: 'none' }], 95);
+      });
+    }
+    stage.at(1000, () => {
+      for (let i = 0; i < 7; i++) {
+        const puff = el(
+          stage,
+          `left:${left + width * (0.1 + i * 0.122)}px;top:${top - 10}px;width:40px;height:40px;` +
+            'border-radius:50%;background:#8d929d',
+        );
+        const frames = [
+          { transform: 'scale(.3)', opacity: 0.8 },
+          { transform: `translate(${random(-20, 20)}px, -90px) scale(1.7)`, opacity: 0 },
+        ];
+        removeAfter(stage.animate(puff, frames, 650), puff);
+      }
+      cry(stage, fr.zap, 76, `left:${x - 200}px;top:${y - 45}px;width:400px;color:#ffe98a`, 430, 160, 1.5);
+    });
+    stage.loseHearts(player, lives, lost, 1020);
+  },
+};
+
 /** Fissures puis morceaux de la carte, en % de sa largeur et de sa hauteur. */
 const CRACKS = [
   '51 0,44 23,58 42,41 62,54 81,48 100',
@@ -213,5 +273,76 @@ export const shatter: SceneInfo = {
     });
     fade(stage, night, 2200);
     stage.at(2600, () => knockOut(stage, target));
+  },
+};
+
+/** Pente du coup de sabre, qui monte vers la droite (degrés). */
+const CUT_TILT = 24;
+
+/** Coup de sabre : un trait de lumière, la carte glisse en deux, puis « K.O. ». */
+export const katana: SceneInfo = {
+  moment: 'out',
+  ms: 2500 + KNOCK_OUT_MS,
+  fullscreen: true,
+  play(stage, { target }) {
+    const card = stage.cards[target];
+    const [x, y] = stage.mid(target);
+    const { width, height } = boxOf(stage, card);
+    const size = cardScale(stage, target);
+    const night = dark(stage, 0.92, 150);
+    const copy = standingCopy(stage, target);
+    card.style.visibility = 'hidden';
+
+    const length = 1040 * size;
+    const streak = el(
+      stage,
+      `left:${x - length / 2}px;top:${y - 4}px;width:${length}px;height:9px;border-radius:50%;` +
+        'background:linear-gradient(90deg,#fff0,#fff,#fff0)',
+    );
+    const pose = (stretch: number, thickness: number): string =>
+      `rotate(${-CUT_TILT}deg) scale(${stretch}, ${thickness})`;
+    const slash = stage.animate(
+      streak,
+      [
+        { transform: pose(0, 1), opacity: 1 },
+        { transform: pose(1, 1), opacity: 1, offset: 0.4 },
+        { transform: pose(1, 0), opacity: 0 },
+      ],
+      420,
+      { delay: 600 },
+    );
+    removeAfter(slash, streak);
+
+    stage.at(1250, () => {
+      copy.remove();
+      // La coupe suit le trait : hauteur à gauche et à droite, en % de la carte.
+      const rise = ((Math.tan((CUT_TILT * Math.PI) / 180) * width) / 2 / height) * 100 || 0;
+      const [low, high] = [50 + rise, 50 - rise];
+      const halves = [
+        { shape: `0 0,100% 0,100% ${high}%,0 ${low}%`, side: 1, fall: -40 },
+        { shape: `0 ${low}%,100% ${high}%,100% 100%,0 100%`, side: -1, fall: 60 },
+      ];
+      for (const { shape, side, fall } of halves) {
+        const piece = copy.cloneNode(true) as HTMLElement;
+        piece.style.clipPath = `polygon(${shape})`;
+        stage.layer.append(piece);
+        stage.animate(
+          piece,
+          [
+            { transform: 'none' },
+            { transform: `translate(${side * 34 * size}px, ${side * -14 * size}px)`, offset: 0.45 },
+            { transform: `translate(${side * 150 * size}px, ${fall * size}px) rotate(${side * 12}deg)`, opacity: 0 },
+          ],
+          1000,
+        );
+      }
+      // Du côté de l'écran que la carte laisse libre.
+      say(stage, fr.katanaCut, 120, y < 260 ? 360 : 70, '#fff', 800);
+    });
+    stage.at(2250, () => {
+      card.style.visibility = '';
+    });
+    fade(stage, night, 2200);
+    stage.at(2500, () => knockOut(stage, target));
   },
 };

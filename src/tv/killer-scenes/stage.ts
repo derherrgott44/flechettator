@@ -31,12 +31,14 @@ export interface SceneStage {
    * Dessine image par image dans un canvas posé sur ce qui est déjà dans le
    * calque, retiré après `seconds` secondes. `t` : temps réel écoulé (s) ; `dt` :
    * temps depuis l'image précédente, borné, pour les particules. `density` :
-   * finesse du canvas, 1 pour des formes nettes.
+   * finesse du canvas, 1 pour des formes nettes. `parent` : élément du calque de
+   * 960 × 540 qui porte le canvas et l'emmène avec lui, au lieu du calque.
    */
   paint(
     seconds: number,
     frame: (ctx: CanvasRenderingContext2D, t: number, dt: number) => void,
     density?: number,
+    parent?: HTMLElement,
   ): void;
   /**
    * Brise un à un `count` cœurs de la carte, en partant du dernier de ses `from`
@@ -57,14 +59,23 @@ export interface SceneStage {
 }
 
 /** Couvre toute la fenêtre, même plus large ou plus haute que l'écran de 960 × 540. */
-const COVER = 'left:-240px;top:-150px;width:1440px;height:840px';
+export const COVER = 'left:-240px;top:-150px;width:1440px;height:840px';
 /** Marge de chaque côté d'un texte sur toute la largeur (px). */
 const TEXT_MARGIN = 24;
 /** Taille en dessous de laquelle un texte n'est plus réduit (px). */
 const MIN_TEXT_PX = 14;
+/** Carte de la maquette, celle d'une partie à 6 (px). */
+export const CARD_WIDTH = 294;
+export const CARD_HEIGHT = 210;
+/** Relief noir sous un cri de bande dessinée (`text-shadow`). */
+const INK = '0 7px 0 #15161a';
 
 /** Nombre au hasard entre `a` et `b`. */
 export const random = (a: number, b: number): number => a + Math.random() * (b - a);
+/** Nombre entre `a` (`t` = 0) et `b` (`t` = 1). */
+export const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
+/** Avancement `t`, borné de 0 à 1, adouci au départ et à l'arrivée. */
+export const ease = (t: number): number => (t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t));
 
 /** Élément du calque, placé par `css` ; les chaînes de `content` restent du texte. */
 export function el(stage: SceneStage, css: string, ...content: (Node | string)[]): HTMLElement {
@@ -74,11 +85,72 @@ export function el(stage: SceneStage, css: string, ...content: (Node | string)[]
   return box;
 }
 
-/** Dessin SVG sur tout l'écran. `markup` est inséré tel quel : jamais de nom de joueur. */
+/** Comme {@link el}, dans `parent`, un élément du calque, au lieu du calque. */
+export function child(parent: HTMLElement, css: string, ...content: (Node | string)[]): HTMLElement {
+  const box = element('div', '', ...content);
+  box.style.cssText = `position:absolute;${css}`;
+  parent.append(box);
+  return box;
+}
+
+/** Dessin SVG de `width` × `height` px. `markup` est inséré tel quel : jamais de nom de joueur. */
+export function drawing(viewBox: string, width: number, height: number, markup: string): SVGSVGElement {
+  const image = svgElement('svg', { viewBox, width, height });
+  image.style.cssText = 'display:block;overflow:visible';
+  image.innerHTML = markup;
+  return image;
+}
+
+/** {@link drawing} sur tout l'écran, qui peut en déborder. */
 export function svg(stage: SceneStage, markup: string): HTMLElement {
-  const drawing = svgElement('svg', { viewBox: '0 0 960 540', width: 960, height: 540 });
-  drawing.innerHTML = markup;
-  return el(stage, 'left:0;top:0', drawing);
+  return el(stage, 'left:0;top:0', drawing('0 0 960 540', 960, 540, markup));
+}
+
+/** Tracé `d` d'un éclair en zigzag de `a` à `b` : `segments` traits, écartés d'au plus `jitter` px. */
+export function bolt(a: Point, b: Point, segments: number, jitter: number): string {
+  let d = `M${a}`;
+  for (let i = 1; i < segments; i++) {
+    const t = i / segments;
+    d += `L${mix(a[0], b[0], t) + random(-jitter, jitter)} ${mix(a[1], b[1], t) + random(-jitter, jitter)}`;
+  }
+  return `${d}L${b}`;
+}
+
+/** Ligne brisée aux bouts et aux angles ronds, dans un canvas. */
+export function strokeLine(
+  ctx: CanvasRenderingContext2D,
+  points: readonly (readonly number[])[],
+  width: number,
+  color: string,
+): void {
+  ctx.lineCap = ctx.lineJoin = 'round';
+  ctx.lineWidth = width;
+  ctx.strokeStyle = color;
+  ctx.beginPath();
+  for (const [x, y] of points) ctx.lineTo(x, y);
+  ctx.stroke();
+}
+
+/**
+ * Bande droite en travers d'un membre, dans un canvas : centrée sur `at`,
+ * perpendiculaire à `direction`, de `length` px sur `width`.
+ */
+export function strokeAcross(
+  ctx: CanvasRenderingContext2D,
+  [x, y]: Point,
+  [dx, dy]: Point,
+  length: number,
+  width: number,
+  color: string,
+): void {
+  const half = length / 2 / (Math.hypot(dx, dy) || 1);
+  ctx.lineCap = 'butt';
+  ctx.lineWidth = width;
+  ctx.strokeStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(x - dy * half, y + dx * half);
+  ctx.lineTo(x + dy * half, y - dx * half);
+  ctx.stroke();
 }
 
 /** Points d'une étoile à `count` branches, pour `<polygon>` ; rayons des pointes et des creux. */
@@ -91,7 +163,7 @@ export function star(count: number, outer: number, inner: number): string {
 }
 
 /** Retire `box` à la fin de `animation` : un élément éteint coûte encore à la carte graphique. */
-function removeAfter(animation: Animation, box: HTMLElement): void {
+export function removeAfter(animation: Animation, box: HTMLElement): void {
   animation.onfinish = () => box.remove();
 }
 
@@ -163,6 +235,21 @@ export function say(stage: SceneStage, text: string, size: number, top: number, 
   pop(stage, box, 280, 2);
   fade(stage, box, ms, 220);
   return box;
+}
+
+/**
+ * Cri de bande dessinée, au relief noir, centré dans la largeur donnée par `css`
+ * (place, largeur et couleur) : il surgit en `popMs` ms, d'abord `from` fois trop
+ * grand, puis s'efface dans `ms` ms.
+ */
+export function cry(stage: SceneStage, text: string, size: number, css: string, ms: number, popMs = 280, from = 2): void {
+  const box = el(
+    stage,
+    `text-align:center;font-weight:900;font-size:${size}px;line-height:1;white-space:nowrap;text-shadow:${INK};${css}`,
+    text,
+  );
+  pop(stage, box, popMs, from);
+  fade(stage, box, ms, 220);
 }
 
 /** `count` éclats qui partent de `at`, jusqu'à `distance` px environ. */
@@ -263,6 +350,30 @@ export function flyDart(stage: SceneStage, color: string, from: Point, to: Point
 /** Place d'un élément des cartes. À mesurer au début : une carte qui bouge n'est plus à sa place. */
 export function boxOf(stage: SceneStage, target: Element): ReturnType<typeof boxIn> {
   return boxIn(stage.layer, target);
+}
+
+/** Taille d'une carte par rapport à celle de la maquette : 1, sauf à 2 joueurs (environ 1,5). */
+export function cardScale(stage: SceneStage, player: number): number {
+  const { width, height } = boxOf(stage, stage.cards[player]);
+  return Math.min(width / CARD_WIDTH, height / CARD_HEIGHT) || 1;
+}
+
+/**
+ * Copie d'une carte au format de 6 joueurs, quel que soit leur nombre, posée
+ * dans `parent` : un personnage dessiné autour d'elle garde ses proportions.
+ * Sans les fléchettes restantes, qui se mêleraient à ses bras.
+ */
+export function smallCard(stage: SceneStage, player: number, parent: HTMLElement, css: string): HTMLElement {
+  const copy = stage.cards[player].cloneNode(true) as HTMLElement;
+  const name = copy.querySelector<HTMLElement>('.tv-name')!;
+  copy.style.height = '100%';
+  copy.querySelector<HTMLElement>('.tv-card-darts')!.hidden = true;
+  const box = child(parent, `display:block;width:${CARD_WIDTH}px;height:${CARD_HEIGHT}px;border-radius:14px;${css}`, copy);
+  box.className = 'tv-killer count-6';
+  // Le nom était réduit à la largeur de la vraie carte.
+  name.style.fontSize = '';
+  fitText(name, parseFloat(getComputedStyle(name).fontSize), MIN_TEXT_PX);
+  return box;
 }
 
 /**
