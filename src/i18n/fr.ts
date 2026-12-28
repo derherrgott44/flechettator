@@ -99,7 +99,7 @@ export const fr = {
     `Sur l’écran à connecter (télé, ordinateur, tablette…), ouvrez ${address} et saisissez ici le code affiché.`,
   tvCode: 'Code de l’écran',
   tvCodeRequired: 'Saisissez les 6 chiffres affichés par l’écran',
-  tvNotFound: 'Écran introuvable. Vérifiez le code, et que les deux appareils sont sur le même Wi-Fi.',
+  tvNotFound: 'Écran introuvable. Vérifiez le code et que les deux appareils sont sur le même Wi-Fi, ou relancez le navigateur de l’écran.',
   tvForget: 'Oublier cet écran',
   close: 'Fermer',
   tvLowestWins: 'le plus bas gagne',

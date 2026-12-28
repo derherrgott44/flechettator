@@ -34,7 +34,7 @@ Le PO joue avec l'écran du téléphone recopié sur sa télé (Fire Stick, mode
 **Ensuite** : ouvrir le favori sur la télé et l'application sur le téléphone. La liaison se refait seule : la télé garde son code, le téléphone garde le code de sa télé.
 
 - À l'accueil, le bouton indique l'état : « Connecter un écran », « Écran : connexion… », « Écran connecté ». Une fois une télé enregistrée, le toucher permet de **changer de code** ou d'**oublier cet écran**.
-- Code inconnu, télé éteinte ou téléphone sur un autre réseau : message « Écran introuvable. Vérifiez le code, et que les deux appareils sont sur le même Wi-Fi. » *(complété après la mise en ligne, accord PO)* L'application reste utilisable.
+- Code inconnu, télé éteinte ou téléphone sur un autre réseau : message « Écran introuvable. Vérifiez le code et que les deux appareils sont sur le même Wi-Fi, ou relancez le navigateur de l’écran. » *(complété après la mise en ligne, accord PO)* L'application reste utilisable.
 - Les textes parlent d'« écran » *(décision PO)* : la page s'ouvre aussi sur un ordinateur, une tablette ou un vidéoprojecteur, en largeur de préférence.
 - Le bouton n'est pas sur l'écran de partie *(choix assistant : pas de place à prendre au pavé)*. Quitter vers l'accueil puis « Reprendre » permet de relier une télé en cours de partie.
 - Pendant une partie, une télé injoignable ne provoque **aucun message** sur le téléphone ; les nouvelles tentatives sont silencieuses.

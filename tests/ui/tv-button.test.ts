@@ -5,7 +5,7 @@ import { navigate } from '../../src/ui/router';
 import { FakeChannel, FakeTransport } from '../tv/fake-transport';
 
 const CODE = '482915';
-const NOT_FOUND = 'Écran introuvable. Vérifiez le code, et que les deux appareils sont sur le même Wi-Fi.';
+const NOT_FOUND = 'Écran introuvable. Vérifiez le code et que les deux appareils sont sur le même Wi-Fi, ou relancez le navigateur de l’écran.';
 
 let transport: FakeTransport;
 
