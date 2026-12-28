@@ -28,6 +28,13 @@ export const fr = {
   killerAllHits: 'Tout compte',
   killerDoublesOnly: 'Doubles seulement',
   killerNumbers: 'Numéros',
+  killerTurn: (name: string, dart: number) => `▶ ${name} · fléchette ${dart}/3`,
+  nextPlayer: 'Joueur suivant',
+  knockedOut: 'K.O.',
+  killerSign: 'Killer',
+  /** Touche d'un joueur, en toutes lettres pour les lecteurs d'écran. */
+  killerHit: (name: string, multiplier: 1 | 2 | 3) => `${name}, ${['simple', 'double', 'triple'][multiplier - 1]}`,
+  livesLeft: (n: number) => `${n} ${n > 1 ? 'vies' : 'vie'}`,
   x01Start: 'Départ',
   x01Custom: 'Autre',
   doubleIn: 'Entrée double',

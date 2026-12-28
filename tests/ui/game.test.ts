@@ -58,13 +58,12 @@ describe('écran de partie', () => {
     expect(app.querySelector('table.board')).toBeNull();
   });
 
-  // Tâche 7 : à remplacer par l'ouverture de l'écran du Killer.
-  it('partie de Killer sauvegardée : retour à l’accueil, sauvegarde conservée', () => {
+  it("l'écran game ouvre le Killer pour une sauvegarde de Killer", () => {
     saveKillerGame({ players: ['Léa', 'Tom'], numbers: [8, 15], settings: { lives: 5, doublesOnly: false }, log: [] });
     navigate('game');
-    expect(currentScreen()).toBe('home');
-    expect(app.querySelector('.home')).not.toBeNull();
-    expect(loadGame().status).toBe('ok');
+    expect(currentScreen()).toBe('game');
+    expect(app.querySelector('.killer')).not.toBeNull();
+    expect(app.querySelector('table.board')).toBeNull();
   });
 
   it('affiche une colonne par joueur et une ligne par numéro', () => {

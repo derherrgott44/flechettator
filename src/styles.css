@@ -1067,6 +1067,197 @@ input {
   white-space: nowrap;
 }
 
+/*
+ * Partie de Killer : tour en cours, une ligne par joueur, « Joueur suivant » et
+ * boutons, sans défilement à 6 joueurs sur 360 × 640 px. Marges de côté
+ * réduites : la largeur va aux cœurs et aux noms.
+ */
+.killer {
+  gap: 8px;
+  padding: 8px;
+}
+
+/* Sur une seule ligne : police réduite par fitText (20 → 11 px), puis « … ». */
+.killer-turn {
+  overflow: hidden;
+  margin: 0;
+  color: var(--color);
+  font-size: 20px;
+  font-weight: bold;
+  line-height: 28px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.killer-board {
+  /* Largeur des touches d'une ligne, réservée aussi au « K.O. » qui les remplace. */
+  --key: clamp(48px, 13.3vw, 60px);
+  --keys: calc(3 * var(--key) + 8px);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.killer-board.doubles-only {
+  --keys: 96px;
+}
+
+/*
+ * Numéro | nom et vies | touches. Les lignes se partagent la hauteur de
+ * l'écran, dont 200 px pour le reste (tour, boutons, espaces) et une marge ;
+ * leur hauteur ne dépend pas de l'état, pour que rien ne bouge en cours de partie.
+ */
+.killer-row {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) var(--keys);
+  gap: 6px;
+  height: 60px;
+  height: clamp(60px, calc((100svh - 200px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) / var(--count)), 104px);
+  padding-right: 4px;
+  overflow: hidden;
+  border: 2px solid #4a4d55;
+  border-radius: 8px;
+  background: #34363d;
+}
+
+.killer-row.active {
+  border-color: var(--color);
+  background: #4b4e58;
+}
+
+.killer-badge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--color);
+}
+
+/* Numéro lisible à 1-2 m de la cible. */
+.killer-number {
+  font-size: 2.4rem;
+  font-weight: bold;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Place réservée même vide : devenir Killer ne déplace rien. */
+.killer-sign {
+  height: 14px;
+  font-size: 12px;
+  font-weight: bold;
+  line-height: 14px;
+  text-transform: uppercase;
+}
+
+.is-killer .killer-badge {
+  background: var(--color);
+  color: #17181c;
+}
+
+.killer-info {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+/* Nom sur une seule ligne : police réduite par fitText (20 → 11 px), puis « … ». */
+.killer-name {
+  overflow: hidden;
+  font-size: 20px;
+  line-height: 24px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* « … » à la taille minimale seulement, comme au 301 / 501 : un nom qui tient n'est pas coupé pour une fraction de pixel. */
+.killer-name:not([style*='font-size: 11px']),
+.killer-turn:not([style*='font-size: 11px']) {
+  text-overflow: clip;
+}
+
+.killer-lives-left {
+  display: flex;
+  gap: 1px;
+}
+
+.killer-heart {
+  flex: 0 1 28px;
+  min-width: 0;
+  fill: var(--color);
+  stroke: var(--color);
+  stroke-width: 2;
+}
+
+/* Vie perdue : cœur en creux, pas seulement plus pâle. */
+.killer-heart.lost {
+  fill: none;
+  opacity: 0.45;
+}
+
+.killer-keys {
+  display: flex;
+  gap: 4px;
+  padding-block: 4px;
+}
+
+.killer-hit {
+  flex: 1 1 0;
+  min-width: 48px;
+  padding: 0;
+  font-size: 1.25rem;
+  font-weight: bold;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.killer-row.out {
+  border-color: transparent;
+  background: transparent;
+  color: #9a9da6;
+}
+
+.out .killer-badge {
+  color: inherit;
+}
+
+.out .killer-number {
+  text-decoration: line-through;
+}
+
+.out .killer-sign {
+  display: none;
+}
+
+.killer-ko {
+  align-self: center;
+  color: #ff6b6b;
+  font-size: 2rem;
+  font-weight: bold;
+  text-align: center;
+}
+
+.killer-row.flash-a {
+  animation: flash-a 250ms ease-out;
+}
+
+.killer-row.flash-b {
+  animation: flash-b 250ms ease-out;
+}
+
+.killer-next {
+  font-size: 1.1rem;
+  font-weight: bold;
+  touch-action: manipulation;
+  user-select: none;
+}
+
 /* « Corriger », « Rétablir », « Quitter » sur une ligne, même à 360 px de large. */
 .game-actions {
   display: flex;

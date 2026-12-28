@@ -1,0 +1,315 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { KillerEntry, KillerLives, KillerState } from '../../src/killer/types';
+import { loadGame, saveKillerGame } from '../../src/storage';
+import { onPublish } from '../../src/tv/publish';
+import { onKillerVictory, type KillerVictoryContext } from '../../src/ui/killer-game';
+import { PLAYER_COLORS } from '../../src/ui/player-colors';
+import { currentScreen, navigate } from '../../src/ui/router';
+
+let app: HTMLElement;
+
+beforeEach(() => {
+  localStorage.clear();
+  document.body.innerHTML = '<main id="app"></main>';
+  app = document.querySelector<HTMLElement>('#app')!;
+});
+
+afterEach(() => {
+  onKillerVictory(null);
+  onPublish(null);
+  vi.restoreAllMocks();
+  delete (navigator as { vibrate?: unknown }).vibrate;
+});
+
+interface Options {
+  players?: string[];
+  numbers?: number[];
+  lives?: KillerLives;
+  doublesOnly?: boolean;
+  log?: KillerEntry[];
+}
+
+/** Sauvegarde une partie (par défaut Tom, le 8, contre Léa, le 15, à 5 vies) puis affiche l'écran. */
+function start({ players = ['Tom', 'Léa'], numbers = [8, 15], lives = 5, doublesOnly = false, log = [] }: Options = {}) {
+  saveKillerGame({ players, numbers, settings: { lives, doublesOnly }, log });
+  navigate('game');
+}
+
+/** Trois joueurs à 3 vies : un triple élimine d'un coup. */
+const TRIO = { players: ['Tom', 'Léa', 'Max'], numbers: [8, 15, 3], lives: 3 as const };
+const END: KillerEntry = { kind: 'end' };
+
+function hit(segment: number, multiplier: 1 | 2 | 3 = 1): KillerEntry {
+  return { kind: 'dart', segment, multiplier };
+}
+
+function row(player: number): HTMLElement {
+  return app.querySelector<HTMLElement>(`.killer-row[data-player="${player}"]`)!;
+}
+
+function hits(player: number): HTMLButtonElement[] {
+  return [...row(player).querySelectorAll<HTMLButtonElement>('button.killer-hit')];
+}
+
+function hitButton(player: number, multiplier: 1 | 2 | 3): HTMLButtonElement {
+  return row(player).querySelector<HTMLButtonElement>(`button.killer-hit[data-multiplier="${multiplier}"]`)!;
+}
+
+function button(selector: string): HTMLButtonElement {
+  return app.querySelector<HTMLButtonElement>(selector)!;
+}
+
+function click(selector: string): void {
+  button(selector).click();
+}
+
+function turn(): string | null | undefined {
+  return app.querySelector('.killer-turn')?.textContent;
+}
+
+/** Vies annoncées pour `player` aux lecteurs d'écran. */
+function lives(player: number): string | null | undefined {
+  return row(player).querySelector('.killer-lives-left')?.getAttribute('aria-label');
+}
+
+/** Joueurs dont toutes les touches sont actives. */
+function playable(): number[] {
+  return [...app.querySelectorAll<HTMLElement>('.killer-row')]
+    .map((el) => Number(el.dataset.player))
+    .filter((p) => hits(p).length > 0 && hits(p).every((b) => !b.disabled));
+}
+
+function flashing(): number[] {
+  return [...app.querySelectorAll<HTMLElement>('.flash-a, .flash-b')].map((el) => Number(el.dataset.player));
+}
+
+function savedLog() {
+  const saved = loadGame();
+  if (saved.status !== 'ok') throw new Error('aucune partie sauvegardée');
+  return saved.game.log;
+}
+
+function spyVibrate() {
+  const vibrate = vi.fn();
+  Object.defineProperty(navigator, 'vibrate', { value: vibrate, configurable: true });
+  return vibrate;
+}
+
+describe('écran de partie du Killer', () => {
+  it('affiche une ligne par joueur : numéro, nom, vies, touches, à sa couleur', () => {
+    start({ ...TRIO, lives: 5 });
+    expect(app.querySelectorAll('.killer-row')).toHaveLength(3);
+    expect(row(1).querySelector('.killer-number')?.textContent).toBe('15');
+    expect(row(1).querySelector('.killer-name')?.textContent).toBe('Léa');
+    expect(row(1).style.getPropertyValue('--color')).toBe(PLAYER_COLORS[1]);
+    expect(row(1).querySelectorAll('.killer-heart')).toHaveLength(5);
+    expect(lives(1)).toBe('5 vies');
+    expect(hits(1).map((b) => b.textContent)).toEqual(['×1', '×2', '×3']);
+    expect(hits(1).map((b) => b.getAttribute('aria-label'))).toEqual(['Léa, simple', 'Léa, double', 'Léa, triple']);
+    expect(row(0).classList).toContain('active');
+    expect(row(1).classList).not.toContain('active');
+    expect(turn()).toBe('▶ Tom · fléchette 1/3');
+  });
+
+  it('n’active que les touches du joueur actif tant qu’il n’est pas Killer', () => {
+    start(TRIO);
+    expect(playable()).toEqual([0]);
+    expect(hits(1).every((b) => b.disabled)).toBe(true);
+    hitButton(1, 1).click();
+    expect(savedLog()).toEqual([]);
+  });
+
+  it('active toutes les touches d’un Killer, et montre le signe', () => {
+    start(TRIO);
+    expect(row(0).classList).not.toContain('is-killer');
+    expect(row(0).querySelector('.killer-sign')?.textContent).toBe('');
+    hitButton(0, 2).click();
+    expect(playable()).toEqual([0, 1, 2]);
+    expect(row(0).classList).toContain('is-killer');
+    expect(row(0).querySelector('.killer-sign')?.textContent).toBe('Killer');
+    expect(lives(0)).toBe('3 vies');
+  });
+
+  it('retire les vies de l’adversaire touché, puis les siennes', () => {
+    start({ log: [hit(8)] });
+    hitButton(1, 2).click();
+    expect(lives(1)).toBe('3 vies');
+    expect(row(1).querySelectorAll('.killer-heart.lost')).toHaveLength(2);
+    hitButton(0, 1).click();
+    expect(lives(0)).toBe('4 vies');
+    expect(savedLog()).toEqual([hit(8), hit(15, 2), hit(8)]);
+  });
+
+  it('accorde « vie » au singulier', () => {
+    start({ ...TRIO, log: [hit(8), hit(15, 2)] });
+    expect(lives(1)).toBe('1 vie');
+  });
+
+  it('« Doubles seulement » : une touche « Double » par ligne, pour 1 vie', () => {
+    start({ doublesOnly: true });
+    expect(hits(0).map((b) => [b.textContent, b.dataset.multiplier])).toEqual([['Double', '2']]);
+    expect(hits(1)[0].getAttribute('aria-label')).toBe('Léa, double');
+    hitButton(0, 2).click();
+    hitButton(1, 2).click();
+    expect(lives(1)).toBe('4 vies');
+    expect(savedLog()).toEqual([hit(8, 2), hit(15, 2)]);
+  });
+
+  it('passe la main après trois fléchettes', () => {
+    start({ log: [hit(8)] });
+    hitButton(1, 1).click();
+    expect(turn()).toBe('▶ Tom · fléchette 3/3');
+    hitButton(1, 1).click();
+    expect(turn()).toBe('▶ Léa · fléchette 1/3');
+    expect(row(1).classList).toContain('active');
+    expect(row(0).classList).not.toContain('active');
+  });
+
+  it('« Joueur suivant » termine la volée et saute les K.O.', () => {
+    start({ ...TRIO, log: [hit(8), hit(15, 3)] });
+    click('#next-player');
+    expect(savedLog()).toEqual([hit(8), hit(15, 3), END]);
+    expect(turn()).toBe('▶ Max · fléchette 1/3');
+  });
+
+  it('élimination : ligne K.O. sans touches ni vies, vibration longue', () => {
+    const vibrate = spyVibrate();
+    start({ ...TRIO, log: [hit(8)] });
+    hitButton(1, 3).click();
+    expect(row(1).classList).toContain('out');
+    expect(row(1).textContent).toContain('K.O.');
+    expect(hits(1)).toEqual([]);
+    expect(row(1).querySelector('.killer-lives-left')).toBeNull();
+    expect(playable()).toEqual([0, 2]);
+    expect(vibrate.mock.calls).toEqual([[200]]);
+  });
+
+  it('vibre brièvement pour une touche ordinaire et pour « Joueur suivant »', () => {
+    const vibrate = spyVibrate();
+    start({ log: [hit(8)] });
+    hitButton(1, 1).click();
+    click('#next-player');
+    expect(vibrate.mock.calls).toEqual([[30], [30]]);
+  });
+
+  it('fait clignoter la ligne touchée : la sienne, puis celle de la victime', () => {
+    start();
+    hitButton(0, 1).click();
+    expect(flashing()).toEqual([0]);
+    navigate('game');
+    hitButton(1, 1).click();
+    expect(flashing()).toEqual([1]);
+    navigate('game');
+    click('#undo');
+    expect(flashing()).toEqual([1]);
+    click('#next-player');
+    expect(flashing()).toEqual([0, 1]);
+  });
+
+  it('ignore un second toucher sur un joueur que le premier vient d’éliminer', () => {
+    start({ ...TRIO, log: [hit(8)] });
+    const key = hitButton(1, 3);
+    key.click();
+    key.click();
+    expect(savedLog()).toHaveLength(2);
+    expect(turn()).toBe('▶ Tom · fléchette 3/3');
+  });
+
+  it('reprend au milieu d’une volée', () => {
+    start({ log: [hit(8)] });
+    expect(turn()).toBe('▶ Tom · fléchette 2/3');
+    hitButton(1, 1).click();
+    hitButton(1, 1).click();
+    expect(turn()).toBe('▶ Léa · fléchette 1/3');
+  });
+
+  it('rend sa place et ses vies au joueur dont on corrige l’élimination', () => {
+    start({ ...TRIO, log: [hit(8), hit(15, 3)] });
+    click('#undo');
+    expect(row(1).classList).not.toContain('out');
+    expect(row(1).textContent).not.toContain('K.O.');
+    expect(lives(1)).toBe('3 vies');
+    expect(hits(1)).toHaveLength(3);
+    click('#next-player');
+    expect(turn()).toBe('▶ Léa · fléchette 1/3');
+  });
+
+  it('Corriger puis Rétablir : journal, télé et boutons suivent', () => {
+    start({ log: [hit(8)] });
+    const published: boolean[] = [];
+    onPublish((message) => {
+      if (message.t === 'state') published.push(message.live);
+    });
+    expect(button('#redo').disabled).toBe(true);
+    click('#undo');
+    expect(savedLog()).toEqual([]);
+    expect(row(0).classList).not.toContain('is-killer');
+    expect(button('#undo').disabled).toBe(true);
+    click('#redo');
+    expect(savedLog()).toEqual([hit(8)]);
+    expect(row(0).classList).toContain('is-killer');
+    expect(button('#redo').disabled).toBe(true);
+    expect(published).toEqual([false, true]);
+  });
+
+  it('une nouvelle saisie vide la pile de « Rétablir », pas un toucher ignoré', () => {
+    start({ log: [hit(8)] });
+    click('#undo');
+    hitButton(1, 1).click();
+    expect(button('#redo').disabled).toBe(false);
+    click('#next-player');
+    expect(button('#redo').disabled).toBe(true);
+  });
+
+  it('un toucher refusé sur un joueur K.O. garde la pile de « Rétablir »', () => {
+    start({ players: ['Tom', 'Léa', 'Max'], numbers: [8, 15, 3], lives: 3, log: [hit(8)] });
+    const key = hitButton(1, 3);
+    key.click();
+    click('#next-player');
+    click('#undo');
+    key.click();
+    expect(savedLog()).toHaveLength(2);
+    expect(button('#redo').disabled).toBe(false);
+  });
+
+  it('victoire : prévient, bloque les touches, laisse Corriger qui rouvre la partie', () => {
+    const spy = vi.fn<(state: KillerState, context: KillerVictoryContext, live: boolean) => void>();
+    onKillerVictory(spy);
+    start({ lives: 3, log: [hit(8)] });
+    expect(spy).not.toHaveBeenCalled();
+    hitButton(1, 3).click();
+    expect(spy).toHaveBeenCalledTimes(1);
+    const [state, context, live] = spy.mock.calls[0];
+    expect(state.winner).toBe(0);
+    expect(live).toBe(true);
+    expect(context.screen).toBe(app.querySelector('.killer'));
+    expect(context.players).toEqual(['Tom', 'Léa']);
+    expect(context.settings).toEqual({ lives: 3, doublesOnly: false });
+    expect(hits(0).every((b) => b.disabled)).toBe(true);
+    expect(button('#next-player').disabled).toBe(true);
+    expect(button('#undo').disabled).toBe(false);
+    expect(turn()).toBe('Victoire !');
+    context.undo();
+    expect(savedLog()).toEqual([hit(8)]);
+    expect(row(1).classList).not.toContain('out');
+    expect(button('#next-player').disabled).toBe(false);
+    expect(turn()).toBe('▶ Tom · fléchette 2/3');
+  });
+
+  it('partie déjà gagnée à la reprise : victoire annoncée avec `live` faux', () => {
+    const spy = vi.fn();
+    onKillerVictory(spy);
+    start({ lives: 3, log: [hit(8), hit(15, 3)] });
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy.mock.calls[0][2]).toBe(false);
+  });
+
+  it('« Quitter » ouvre la fenêtre commune', () => {
+    start();
+    click('#quit');
+    expect(document.querySelector('.dialog')).not.toBeNull();
+    document.querySelector<HTMLButtonElement>('#quit-for-later')!.click();
+    expect(currentScreen()).toBe('home');
+    expect(savedLog()).toEqual([]);
+  });
+});

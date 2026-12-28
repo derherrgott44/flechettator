@@ -2,16 +2,18 @@ import { loadGame } from '../storage';
 import { clearBack } from './back';
 import { render as renderGame } from './game';
 import { render as renderHome } from './home';
+import { render as renderKiller } from './killer-game';
 import { render as renderSetup } from './setup';
 import { render as renderX01 } from './x01-game';
 
 export type Screen = 'home' | 'setup' | 'game';
 
-/** Ouvre l'écran X01 si la partie sauvegardée est une partie X01, sinon l'écran Cricket. */
+/** Ouvre l'écran du jeu de la partie sauvegardée ; à défaut celui du Cricket, qui renvoie à l'accueil sans partie. */
 function renderAnyGame(root: HTMLElement): void {
   const saved = loadGame();
-  if (saved.status === 'ok' && saved.game.game === 'x01') renderX01(root);
-  // Tâche 7 : ouvrir l'écran du Killer ; en attendant, `renderGame` renvoie à l'accueil.
+  const game = saved.status === 'ok' ? saved.game.game : null;
+  if (game === 'x01') renderX01(root);
+  else if (game === 'killer') renderKiller(root);
   else renderGame(root);
 }
 
