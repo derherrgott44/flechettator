@@ -57,7 +57,7 @@ Pour les 6 joueurs, l'alternative (6 au Killer seulement) a été écartée par 
 ## 5. Téléphone
 
 ### 5.1 Préparation
-- Sélecteur « Jeu » : Cricket, 301 / 501, **Killer**.
+- Sélecteur « Jeu » : 301 / 501, Cricket, **Killer**.
 - Nombre de joueurs : **1 à 6**. Avec Killer, « 1 » est désactivé ; si 1 était choisi, on passe à 2.
 - Réglages du Killer, mémorisés sur l'appareil : **Vies** (3 ou 5, 5 par défaut *(choix assistant : en « Tout compte », un triple élimine d'un coup à 3 vies)*) et **Touches** (Tout compte, Doubles seulement).
 - « Ordre aléatoire » marche comme aujourd'hui ; son tirage passe avant celui des numéros.

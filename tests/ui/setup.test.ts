@@ -809,7 +809,7 @@ describe('jeu', () => {
     expect(app.querySelector('fieldset')).toBe(group);
     expect(
       [...app.querySelectorAll('.game-kind-option')].map((b) => b.textContent),
-    ).toEqual([fr.gameCricket, fr.gameX01, fr.gameKiller]);
+    ).toEqual([fr.gameX01, fr.gameCricket, fr.gameKiller]);
     expect(pressed('[data-kind="cricket"]')).toBe(true);
     expect(pressed('[data-kind="x01"]')).toBe(false);
     expect(app.querySelector('fieldset.variant')).not.toBeNull();

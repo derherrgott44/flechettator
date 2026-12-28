@@ -104,8 +104,8 @@ export function startKillerGame(
 
 /** Libellés du sélecteur « Jeu », dans l'ordre d'affichage. */
 const GAME_KIND_LABELS: Record<GameKind, string> = {
-  cricket: fr.gameCricket,
   x01: fr.gameX01,
+  cricket: fr.gameCricket,
   killer: fr.gameKiller,
 };
 
