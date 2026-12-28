@@ -2,7 +2,7 @@
 
 Application web de fléchettes installable (PWA), jouable hors ligne.
 
-Jeux : **Cricket** (Standard, Cut Throat) et **301 / 501**.
+Jeux, jusqu'à 6 joueurs : **Cricket** (Standard, Cut Throat), **301 / 501** et **Killer** (à partir de 2 joueurs).
 
 ## Application
 

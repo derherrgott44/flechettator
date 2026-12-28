@@ -69,14 +69,15 @@ Après « Commencer » (et le tirage de l'ordre s'il y en a un), un panneau plei
 
 ```
 ▶ Léa · fléchette 2/3
- 8  Tom  🔪 ♥♥♥♡♡   [×1][×2][×3]
+ 8  Tom     ♥♥♥♡♡   [×1][×2][×3]
+KILLER
 15  Léa     ♥♥♥♥♥   [×1][×2][×3]
  3  Max     K.O.
 [        Joueur suivant        ]
 [Corriger] [Rétablir] [Quitter]
 ```
 
-- Une ligne par joueur, dans l'ordre de jeu, à sa couleur : numéro, nom, signe Killer, vies, touches. Le joueur actif est mis en évidence. Un éliminé est grisé, marqué « K.O. », sans touches.
+- Une ligne par joueur, dans l'ordre de jeu, à sa couleur : numéro, nom, signe Killer (numéro sur fond plein à sa couleur, « KILLER » dessous), vies, touches. Le joueur actif est mis en évidence. Un éliminé est grisé, marqué « K.O. », sans touches.
 - « Doubles seulement » : une seule touche par ligne, « Double ».
 - Tant que le joueur actif n'est pas Killer, seules les touches de **son** numéro sont actives.
 - Chaque touche vaut une fléchette. Après la 3ᵉ, la main passe seule. **« Joueur suivant »** termine la volée avant (fléchettes ratées, ou hors des numéros en jeu) ; il n'y a pas de touche « Raté », comme au 301 / 501.
@@ -111,10 +112,12 @@ Vingt et une animations, choisies par le PO sur maquettes jouables, qui font foi
 - Un cœur se brise par vie perdue, en cascade, quelle que soit l'animation.
 - **Enchaînement** : attaque (ou « se touche lui-même »), puis élimination, puis duel ou victoire ; jusqu'à 16 secondes au plus long, qu'une nouvelle touche abrège. Le duel ne vient que si la partie a commencé à 3 joueurs ou plus.
 - Une nouvelle **touche** arrête l'animation et joue la sienne. **« Joueur suivant » ne la coupe pas** : la main passe sur les cartes, et le spectacle va au bout *(choix assistant : il suit souvent de près la dernière touche, et couperait l'élimination ou le duel)*. « Corriger » arrête tout. L'écran final d'une animation est toujours celui de l'état reçu sans animation.
-- Pas d'animation après « Corriger », « Rétablir », ni à la reprise ou à la reconnexion.
+- Pas d'animation après « Corriger », « Rétablir », ni à la reprise ou à la reconnexion. Seule la fête de victoire se rejoue quand on rétablit la touche gagnante, comme aux autres jeux.
 - Animations réduites : aucune, l'état s'affiche directement.
+- **Au plus 3 flashs par seconde** en plein écran ou sur une carte, pour les personnes photosensibles *(choix assistant)* : Court-circuit et Chevaliers clignotent moins que sur la maquette.
+- Écarts avec la maquette, qui n'avait que des noms courts et 6 cartes *(choix assistant)* : trajets adaptés de 2 à 6 joueurs, yeux du Western remontés, poussée du Bras de fer moins ample, éclats des Béliers calés sur les chocs, cœur du Sabordage brisé un peu plus tôt.
 - Fluidité sur Fire Stick : déplacements, agrandissements et opacités, ou dessin image par image comme pour la victoire. La neige disparaît pendant ce qui occupe tout l'écran (tirage, « KILLER », Hara-kiri, Sabordage, élimination, duel), pas pendant les autres animations.
-- Les animations sont téléchargées à part par la télé, dès qu'un téléphone est relié. Si elles manquent, l'état s'affiche directement.
+- Les animations sont téléchargées à part par la télé, dès qu'un téléphone est relié. Si elles manquent, l'état s'affiche directement. Elles sont redemandées à la touche suivante ; si une nouvelle version a été mise en ligne entre-temps, la télé se recharge une fois, jamais pendant une partie.
 
 ### 6.2 Liaison
 - La partie de Killer est transmise comme les autres ; le tirage des numéros a son propre message.
