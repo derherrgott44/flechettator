@@ -727,6 +727,16 @@ p {
   transform: rotate(-4deg);
 }
 
+/* Cartes basses : tampon plus petit, dégagé du nom et du bas de la carte. */
+.count-4 .tv-ko,
+.count-5 .tv-ko,
+.count-6 .tv-ko {
+  margin-top: 1px;
+  border-width: 4px;
+  font-size: calc(var(--heart) * 0.85);
+  transform: rotate(-3deg);
+}
+
 /*
  * Effets de chaque saisie (src/tv/effects.ts). Seules les propriétés `transform` et
  * `opacity` bougent, sauf le trait d'une marque : la carte graphique fait le reste.
@@ -745,6 +755,17 @@ p {
   position: absolute;
   top: 0;
   left: 0;
+  will-change: transform, opacity;
+}
+
+/* Animations du Killer (src/tv/killer-show.ts) : le calque peut être secoué, pas le cadre qui le met à l'échelle. */
+.tv-scene {
+  width: 960px;
+  height: 540px;
+}
+
+.tv-scene > * {
+  position: absolute;
   will-change: transform, opacity;
 }
 

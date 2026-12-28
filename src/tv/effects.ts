@@ -164,7 +164,7 @@ function direct(container: HTMLElement, onEnd: () => void) {
 type Director = ReturnType<typeof direct>;
 
 /** Place de `el` dans le repère de `frame`, un cadre de 960 × 540 mis à l'échelle de la fenêtre. */
-function boxIn(frame: Element, el: Element) {
+export function boxIn(frame: Element, el: Element) {
   const origin = frame.getBoundingClientRect();
   const box = el.getBoundingClientRect();
   const scale = origin.width / DESIGN_WIDTH || 1;
@@ -172,7 +172,7 @@ function boxIn(frame: Element, el: Element) {
   const height = box.height / scale;
   const left = (box.left - origin.left) / scale;
   const top = (box.top - origin.top) / scale;
-  return { width, height, right: left + width, centerX: left + width / 2, centerY: top + height / 2 };
+  return { left, top, width, height, right: left + width, centerX: left + width / 2, centerY: top + height / 2 };
 }
 
 /** Point où arrive `dart` sur la cible `target`, dans le repère de `stage`. */
@@ -204,7 +204,7 @@ function ring(fx: Director, [x, y]: Point, radius: number, color: string, durati
 }
 
 /** Fléchette aux couleurs du joueur, la pointe à l'origine du repère du dessin. */
-function dartSvg(color: string): SVGSVGElement {
+export function dartSvg(color: string): SVGSVGElement {
   const svg = svgElement('svg', { viewBox: '0 -20 150 40' });
   svg.append(
     svgElement('path', { d: 'M0 0L44-1.8V1.8Z', fill: '#e4e7ec' }),

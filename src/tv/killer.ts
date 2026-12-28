@@ -8,7 +8,7 @@ const DARTS_PER_VOLLEY = 3;
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 /** Cœur d'une vie (34 × 34). */
-const HEART = { box: '0 0 34 34', path: 'M17 31C6 23 1 17 1 10A8.5 8.5 0 0 1 17 6A8.5 8.5 0 0 1 33 10C33 17 28 23 17 31Z' };
+export const HEART = { box: '0 0 34 34', path: 'M17 31C6 23 1 17 1 10A8.5 8.5 0 0 1 17 6A8.5 8.5 0 0 1 33 10C33 17 28 23 17 31Z' };
 /** Fléchette pointe en bas (24 × 60) : ailette, tige, fût, puis pointe. */
 const DART = { box: '0 0 24 60', path: 'M12 6L22 0V13L13.5 20V25H16V44H13.5L12 60L10.5 44H8V25H10.5V20L2 13V0Z' };
 

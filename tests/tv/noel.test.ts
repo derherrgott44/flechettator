@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { classicNumbers } from '../../src/cricket/numbers';
 import type { Mark } from '../../src/cricket/types';
+import type { KillerEntry } from '../../src/killer/types';
 import { SCHEMA_VERSION, type SavedGame } from '../../src/storage';
-import { TV_PROTOCOL, type DrawMessage } from '../../src/tv/protocol';
+import { loadScenes } from '../../src/tv/killer-show';
+import { TV_PROTOCOL, type DrawMessage, type NumbersMessage } from '../../src/tv/protocol';
 import { createTvScreen, type TvScreen } from '../../src/tv/screens';
 import type { Dart, X01Entry } from '../../src/x01/types';
 import { fakeAnimate, removeFakeAnimate } from './fake-animate';
@@ -65,12 +67,24 @@ function cricket(log: Mark[]): SavedGame {
   return { v: SCHEMA_VERSION, game: 'cricket', players: ['Léa', 'Tom'], log, numbers: classicNumbers(), variant: 'standard' };
 }
 
+/** Partie de Killer à 3, 5 vies ; Léa a le 8, Tom le 15, Zoé le 3. */
+function killer(log: KillerEntry[]): SavedGame {
+  const { players, numbers, settings } = NUMBERS;
+  return { v: SCHEMA_VERSION, game: 'killer', players, numbers, settings, log };
+}
+
 function dart(segment: number, multiplier: Dart['multiplier'] = 1): Dart {
   return { kind: 'dart', segment, multiplier };
 }
 
 const BULL = dart(25, 2);
 const DRAW: DrawMessage = { t: 'draw', players: ['Léa', 'Tom'], order: [1, 0], phase: 'reveal' };
+const NUMBERS: NumbersMessage = {
+  t: 'numbers',
+  players: ['Léa', 'Tom', 'Zoé'],
+  numbers: [8, 15, 3],
+  settings: { lives: 5, doublesOnly: false },
+};
 
 /** Montre la partie sans sa dernière saisie, puis cette saisie en direct. */
 function play(game: SavedGame, noel: boolean | null = true): void {
@@ -287,6 +301,45 @@ describe('neige retirée', () => {
     expect(still()).toBe(true);
     show(x01([]));
     expect(still()).toBe(false);
+  });
+
+  it.each([true, false])('numéros du Killer : reprise à la partie (animations chargées : %s)', async (loaded) => {
+    if (loaded) await loadScenes();
+    else removeFakeAnimate();
+    show(killer([]));
+    expect(still()).toBe(false);
+    tv.numbers(NUMBERS);
+    for (const elapsed of [0, 2000, 4000]) {
+      vi.advanceTimersByTime(elapsed);
+      expect(still()).toBe(true);
+    }
+    show(killer([]));
+    expect(still()).toBe(false);
+  });
+
+  it('Killer : elle tombe pendant une attaque, pas pendant l’élimination ni le duel', async () => {
+    await loadScenes();
+    play(killer([dart(8), dart(15, 3), dart(15, 2)]));
+    expect(root.querySelector('.tv-effects')).not.toBeNull();
+    expect(still()).toBe(false);
+    vi.advanceTimersByTime(1500);
+    for (let t = 0; t < 4100 + 2500; t += 100) {
+      expect(still()).toBe(true);
+      vi.advanceTimersByTime(100);
+    }
+    expect(root.querySelector('.tv-effects')).toBeNull();
+    expect(still()).toBe(false);
+  });
+
+  it('Killer, élimination interrompue : reprise aussitôt', async () => {
+    await loadScenes();
+    for (const next of [null, killer([dart(8), dart(15, 3)])]) {
+      play(killer([dart(8), dart(15, 3), dart(15, 2)]));
+      vi.advanceTimersByTime(2000);
+      expect(still()).toBe(true);
+      show(next);
+      expect(still()).toBe(false);
+    }
   });
 
   it.each<[string, SavedGame, number]>([

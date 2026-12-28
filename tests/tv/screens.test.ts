@@ -3,6 +3,7 @@ import { classicNumbers, type GameNumbers } from '../../src/cricket/numbers';
 import type { Mark, Variant } from '../../src/cricket/types';
 import type { KillerEntry, KillerSettings } from '../../src/killer/types';
 import { SCHEMA_VERSION, type SavedGame } from '../../src/storage';
+import { loadScenes } from '../../src/tv/killer-show';
 import { TV_PROTOCOL, type DrawMessage, type NumbersMessage, type StateMessage } from '../../src/tv/protocol';
 import { createTvScreen, type TvScreen } from '../../src/tv/screens';
 import { finishLabel, suggestFinishes } from '../../src/x01/finish';
@@ -571,7 +572,8 @@ describe('Killer', () => {
     expect(currentCards()).toEqual([card(0)]);
   });
 
-  it.each([true, false])('chaque saisie affiche aussitôt le nouvel état, sans animation (live : %s)', (live) => {
+  it.each([true, false])('animations absentes ou pas encore chargées : nouvel état affiché aussitôt (live : %s)', (live) => {
+    // Possibles seulement après la liaison : l'écran ne les a donc pas demandées.
     fakeAnimate();
     for (let count = 0; count <= out.length; count++) {
       const game = killer(out.slice(0, count));
@@ -625,6 +627,390 @@ describe('Killer', () => {
     tv.show(message(x01([])));
     expect(root.querySelector('.tv-card')).toBeNull();
     expect(root.querySelectorAll('.tv-player')).toHaveLength(2);
+  });
+
+  describe('animations', () => {
+    /** Durée au bout de laquelle toute suite d'animations est finie (ms). */
+    const SHOW_MS = 20_000;
+    let started: FakeAnimation[];
+
+    beforeEach(async () => {
+      started = fakeAnimate();
+      // L'écran demande les animations dès que le téléphone est relié.
+      tv.setLink('lost');
+      tv.setLink('connected');
+      await loadScenes();
+    });
+
+    const effects = (): Element | null => root.querySelector('.tv-effects');
+    const cardsHtml = (): string => root.querySelector('.tv-killer')!.outerHTML;
+
+    /** Écran de `game`, reçu directement par une autre télé. */
+    function direct(game: SavedGame): string {
+      const other = document.createElement('main');
+      document.body.append(other);
+      const fresh = createTvScreen(other);
+      fresh.setLink('connected');
+      fresh.show(message(game));
+      const html = other.querySelector('.tv-killer')!.outerHTML;
+      other.remove();
+      return html;
+    }
+
+    /** Rien ne tourne plus et l'écran est celui de `game` reçu sans animation. */
+    function expectAtRest(game: SavedGame): void {
+      expect(effects()).toBeNull();
+      expect(cardsHtml()).toBe(direct(game));
+      expect(started.filter((a) => a.state === 'running')).toEqual([]);
+      expect(vi.getTimerCount()).toBe(0);
+    }
+
+    /** Montre la partie sans sa dernière saisie, puis cette saisie en direct. */
+    function play(log: KillerEntry[], players?: string[]): SavedGame {
+      // Par l'accueil : une partie déjà vue avant une correction passerait pour un « Rétablir ».
+      tv.show(message(null));
+      tv.show(message(killer(log.slice(0, -1), {}, players)));
+      const game = killer(log, {}, players);
+      tv.show(message(game, true));
+      return game;
+    }
+
+    /** Saisies à animer, avec les joueurs. */
+    const cases: [string, KillerEntry[], number][] = [
+      ['devient Killer', [dart(8)], 3],
+      ['attaque', [dart(8), dart(15, 2)], 3],
+      ['troisième fléchette, la main passe', [dart(8), dart(15), dart(3)], 3],
+      ['sur soi', [dart(8), dart(8, 3)], 3],
+      ['élimination à 4', out, 4],
+      ['élimination à 3, puis duel', out, 3],
+      ['s’élimine, puis duel', [dart(8), dart(8, 3), dart(8, 3)], 3],
+    ];
+
+    it.each(cases)('%s : jouée, puis l’écran exact', (_, log, count) => {
+      const game = play(log, NAMES.slice(0, count));
+      expect(effects()).not.toBeNull();
+      vi.advanceTimersByTime(SHOW_MS);
+      expectAtRest(game);
+    });
+
+    it.each(cases)('%s : « Corriger » à tout instant laisse l’écran exact', (_, log, count) => {
+      const players = NAMES.slice(0, count);
+      for (const elapsed of [0, 200, 700, 1400, 1600, 2500, 4500, 6000]) {
+        play(log, players);
+        vi.advanceTimersByTime(elapsed);
+        const undone = killer(log.slice(0, -1), {}, players);
+        tv.show(message(undone));
+        expectAtRest(undone);
+        vi.advanceTimersByTime(SHOW_MS);
+        expectAtRest(undone);
+      }
+    });
+
+    it('attaque : la carte de celui qui lance reste active et les cœurs d’avant se brisent un à un', () => {
+      play([dart(8), dart(3), dart(15, 3)]);
+      expect(currentCards()).toEqual([card(0)]);
+      expect(hearts(1)).toBe(5);
+      const seen = new Set<number | null>();
+      for (let t = 0; t < 1400; t += 20) {
+        vi.advanceTimersByTime(20);
+        seen.add(hearts(1));
+        expect(currentCards()).toEqual([card(0)]);
+      }
+      expect([...seen]).toEqual([5, 4, 3, 2]);
+      vi.advanceTimersByTime(SHOW_MS);
+      expect(currentCards()).toEqual([card(1)]);
+      expect(hearts(1)).toBe(2);
+    });
+
+    it('élimination : l’état reçu est posé avant elle, puis « K.O. » et le duel', () => {
+      play(out);
+      vi.advanceTimersByTime(1499);
+      expect(isKo(1)).toBe(false);
+      vi.advanceTimersByTime(1);
+      expect(isKo(1)).toBe(true);
+      expect(currentCards()).toEqual([card(2)]);
+      vi.advanceTimersByTime(4100);
+      // Les deux survivants, dans l'ordre de jeu.
+      expect(effects()!.textContent).toContain('Léa');
+      expect(effects()!.textContent).toContain('Maximilien');
+      expect(effects()!.textContent).not.toContain('Tom');
+    });
+
+    it('élimination gagnante : pas de duel, puis la victoire est animée', () => {
+      play(won);
+      vi.advanceTimersByTime(1500 + 4100 - 1);
+      expect(celebration()).toBeNull();
+      expect(effects()).not.toBeNull();
+      vi.advanceTimersByTime(1);
+      expect(effects()).toBeNull();
+      expect(celebration()).not.toBeNull();
+      vi.advanceTimersByTime(CELEBRATION_MS);
+      expect(texts('.tv-winner')).toEqual(['Léa']);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('élimination gagnante, coupure pendant l’animation : victoire animée quand même', () => {
+      const game = play(won);
+      vi.advanceTimersByTime(100);
+      tv.setLink('lost');
+      vi.advanceTimersByTime(1500 + 4100);
+      expect(celebration()).not.toBeNull();
+      tv.setLink('connected');
+      tv.show(message(structuredClone(game)));
+      expect(celebration()).not.toBeNull();
+    });
+
+    it('nouvelle touche : l’animation s’arrête, l’état d’avant est posé, la sienne se joue', () => {
+      play([dart(8), dart(15, 2)]);
+      vi.advanceTimersByTime(500);
+      const first = effects();
+      const next = killer([dart(8), dart(15, 2), dart(3)]);
+      tv.show(message(next, true));
+      expect(effects()).not.toBeNull();
+      expect(effects()).not.toBe(first);
+      expect(root.querySelectorAll('.tv-effects')).toHaveLength(1);
+      expect([0, 1, 2].map(hearts)).toEqual([5, 3, 5]);
+      expect(currentCards()).toEqual([card(0)]);
+      vi.advanceTimersByTime(1400);
+      expect(hearts(2)).toBe(4);
+      vi.advanceTimersByTime(SHOW_MS);
+      expectAtRest(next);
+    });
+
+    describe('« Joueur suivant » pendant l’animation', () => {
+      it('seule la carte active change, aussitôt ; l’animation va au bout', () => {
+        play([dart(8), dart(15, 2)]);
+        vi.advanceTimersByTime(500);
+        const running = effects();
+        expect(hearts(1)).toBe(4);
+        const next = killer([dart(8), dart(15, 2), END]);
+        tv.show(message(next, true));
+        expect(effects()).toBe(running);
+        expect(currentCards()).toEqual([card(1)]);
+        expect([...root.querySelectorAll<HTMLElement>('.tv-card-darts')].map((el) => el.hidden)).toEqual([true, false, true]);
+        expect(hearts(1)).toBe(4);
+        vi.advanceTimersByTime(200);
+        expect(hearts(1)).toBe(3);
+        expect(effects()).toBe(running);
+        vi.advanceTimersByTime(SHOW_MS);
+        expectAtRest(next);
+      });
+
+      it.each([100, 1600, 5700])('élimination puis duel, à %i ms : rien n’est coupé, la main ne revient jamais en arrière', (elapsed) => {
+        const log = [dart(8), dart(15, 3), dart(15, 2)];
+        const players = NAMES.slice(0, 3);
+        // Avec un joueur qui passe encore la main ensuite.
+        play(log, players);
+        vi.advanceTimersByTime(elapsed);
+        const once = killer([...log, END]);
+        tv.show(message(once, true));
+        const twice = killer([...log, END, END]);
+        tv.show(message(twice, true));
+        for (let t = elapsed; t < 1500 + 4100 + 2500 - 50; t += 50) {
+          expect(effects()).not.toBeNull();
+          expect(currentCards()).toEqual([card(2)]);
+          vi.advanceTimersByTime(50);
+        }
+        vi.advanceTimersByTime(SHOW_MS);
+        expectAtRest(twice);
+      });
+
+      it('une touche ensuite : elle arrête tout et joue la sienne', () => {
+        play([dart(8), dart(15, 2)]);
+        vi.advanceTimersByTime(300);
+        tv.show(message(killer([dart(8), dart(15, 2), END]), true));
+        const next = killer([dart(8), dart(15, 2), END, dart(15)]);
+        tv.show(message(next, true));
+        expect(root.querySelectorAll('.tv-effects')).toHaveLength(1);
+        expect(hearts(1)).toBe(3);
+        expect(currentCards()).toEqual([card(1)]);
+        expect(effects()!.textContent).toContain('Killer');
+        vi.advanceTimersByTime(SHOW_MS);
+        expectAtRest(next);
+      });
+
+      it('même partie renvoyée après une coupure : rien n’est coupé', () => {
+        play([dart(8), dart(15, 2)]);
+        const next = killer([dart(8), dart(15, 2), END]);
+        tv.show(message(next, true));
+        const running = effects();
+        tv.setLink('lost');
+        tv.setLink('connected');
+        tv.show(message(structuredClone(next)));
+        expect(effects()).toBe(running);
+        vi.advanceTimersByTime(SHOW_MS);
+        expectAtRest(next);
+      });
+
+      it('reçu à la reconnexion, sans être en direct : l’animation va au bout, la carte active change', () => {
+        play([dart(8), dart(15, 2)]);
+        vi.advanceTimersByTime(300);
+        const running = effects();
+        tv.setLink('lost');
+        tv.setLink('connected');
+        const next = killer([dart(8), dart(15, 2), END]);
+        tv.show(message(next));
+        expect(effects()).toBe(running);
+        expect(currentCards()).toEqual([card(1)]);
+        vi.advanceTimersByTime(1100);
+        expect(effects()).toBe(running);
+        vi.advanceTimersByTime(SHOW_MS);
+        expectAtRest(next);
+      });
+
+      it('sans animation en cours : état affiché directement', () => {
+        const next = killer([dart(8), END]);
+        tv.show(message(killer([dart(8)])));
+        tv.show(message(next, true));
+        expectAtRest(next);
+      });
+    });
+
+    it('coupure puis retour avec la même partie : ni coupée ni rejouée', () => {
+      const game = play(out);
+      vi.advanceTimersByTime(700);
+      const running = effects();
+      const count = started.length;
+      tv.setLink('lost');
+      expect(banner()).toBe('Téléphone déconnecté');
+      tv.setLink('connected');
+      tv.show(message(structuredClone(game)));
+      expect(banner()).toBeNull();
+      expect(effects()).toBe(running);
+      expect(started).toHaveLength(count);
+      vi.advanceTimersByTime(SHOW_MS);
+      expectAtRest(game);
+      tv.show(message(structuredClone(game)));
+      expectAtRest(game);
+    });
+
+    it('reprise, reconnexion et « Rétablir » : état affiché directement', () => {
+      const game = killer(out);
+      tv.show(message(game));
+      expectAtRest(game);
+      tv.show(message(killer(out.slice(0, -1))));
+      tv.show(message(game, true));
+      expectAtRest(game);
+    });
+
+    it('fléchette sans effet dans le journal : rien à animer', () => {
+      const game = play([dart(8), dart(15), dart(20)]);
+      expectAtRest(game);
+    });
+
+    it('animations réduites : aucune, tirage des numéros compris', () => {
+      vi.stubGlobal('matchMedia', () => ({ matches: true }));
+      const game = play(out);
+      expectAtRest(game);
+      tv.numbers({ t: 'numbers', players: NAMES.slice(0, 3), numbers: NUMBERS.slice(0, 3), settings: { lives: 5, doublesOnly: false } });
+      expect(effects()).toBeNull();
+      expect(started).toEqual([]);
+    });
+
+    it('fichier d’animations absent : cœurs à jour aussitôt, partie suivante jouable', async () => {
+      vi.resetModules();
+      vi.doMock('../../src/tv/killer-scenes/index', () => {
+        throw new Error('fichier absent');
+      });
+      const screens = await import('../../src/tv/screens');
+      const show = await import('../../src/tv/killer-show');
+      root.replaceChildren();
+      tv = screens.createTvScreen(root);
+      tv.setLink('connected');
+      expect(await show.loadScenes()).toBeNull();
+      play([dart(8), dart(15, 2)]);
+      expect(effects()).toBeNull();
+      expect(hearts(1)).toBe(3);
+      play(won);
+      expect(celebration()).not.toBeNull();
+      play([dart(8)]);
+      expect(currentCards()).toEqual([card(0)]);
+      expect(effects()).toBeNull();
+      vi.doUnmock('../../src/tv/killer-scenes/index');
+      vi.resetModules();
+    });
+
+    it('chargement raté puis possible, liaison stable : une touche le redemande, une suivante est animée', async () => {
+      vi.resetModules();
+      vi.doMock('../../src/tv/killer-scenes/index', () => {
+        throw new Error('fichier absent');
+      });
+      const screens = await import('../../src/tv/screens');
+      const show = await import('../../src/tv/killer-show');
+      root.replaceChildren();
+      tv = screens.createTvScreen(root);
+      tv.setLink('connected');
+      expect(await show.loadScenes()).toBeNull();
+      vi.doUnmock('../../src/tv/killer-scenes/index');
+      const log = [dart(8), dart(15, 2), dart(3)];
+      tv.show(message(killer(log.slice(0, 1))));
+      tv.show(message(killer(log.slice(0, 2)), true));
+      expect(effects()).toBeNull();
+      expect(hearts(1)).toBe(3);
+      // Laisse finir la demande de l'écran, sans en faire une autre ici.
+      await vi.waitFor(() => {
+        play(log);
+        expect(effects()).not.toBeNull();
+      });
+      vi.resetModules();
+    });
+
+    it('animation en erreur : l’état s’affiche, la victoire aussi', () => {
+      Element.prototype.animate = () => {
+        throw new Error('animation refusée');
+      };
+      const game = play([dart(8), dart(15, 2)]);
+      vi.advanceTimersByTime(0);
+      expectAtRest(game);
+      play(won);
+      // Une erreur par animation : attaque, puis élimination.
+      vi.advanceTimersByTime(10);
+      expect(effects()).toBeNull();
+      expect(texts('.tv-winner')).toEqual(['Léa']);
+    });
+
+    describe('tirage des numéros', () => {
+      const numbers: NumbersMessage = {
+        t: 'numbers',
+        players: NAMES.slice(0, 3),
+        numbers: NUMBERS.slice(0, 3),
+        settings: { lives: 5, doublesOnly: false },
+      };
+
+      it.each([500, 4000, 6000])('partie reçue à %i ms : elle prend la place, sur les mêmes cartes', (elapsed) => {
+        tv.numbers(numbers);
+        const cards = root.querySelector('.tv-killer');
+        expect([...root.querySelectorAll<HTMLElement>('.tv-card-number')].map((el) => el.style.opacity)).toEqual(['0', '0', '0']);
+        vi.advanceTimersByTime(elapsed);
+        const game = killer([]);
+        tv.show(message(game));
+        expectAtRest(game);
+        expect(root.querySelector('.tv-killer')).toBe(cards);
+      });
+
+      it('Retour, ou autres numéros : l’animation s’arrête', () => {
+        tv.numbers(numbers);
+        vi.advanceTimersByTime(500);
+        tv.show(message(null));
+        expect(root.querySelector('.tv-effects, .tv-killer')).toBeNull();
+        expect(vi.getTimerCount()).toBe(0);
+        tv.numbers(numbers);
+        tv.numbers({ ...numbers, numbers: [1, 2, 4] });
+        expect(root.querySelectorAll('.tv-effects')).toHaveLength(1);
+        vi.advanceTimersByTime(SHOW_MS);
+        expect(effects()).toBeNull();
+        expect(texts('.tv-card-number')).toEqual(['1', '2', '4']);
+        expect(cardsHtml()).not.toContain('opacity');
+      });
+
+      it('coupure pendant le tirage : il continue', () => {
+        tv.numbers(numbers);
+        const running = effects();
+        tv.setLink('lost');
+        tv.setLink('connected');
+        expect(effects()).toBe(running);
+      });
+    });
   });
 
   describe('numéros tirés', () => {

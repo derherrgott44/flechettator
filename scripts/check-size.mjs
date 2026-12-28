@@ -1,11 +1,14 @@
 /**
  * Budgets de poids : somme des tailles gzip des fichiers de `dist/`, hors
- * `dist/icons/` (les icônes ne comptent pas), séparée en deux :
+ * `dist/icons/` (les icônes ne comptent pas), séparée en trois :
  * - l'application, code partagé avec la télé compris : moins de 50 Ko ;
- * - ce qui ne sert qu'à la télé (`tv/`, `assets/tv-*`, `assets/peer-*`) :
- *   moins de 50 Ko.
+ * - ce qui ne sert qu'à la télé (`tv/`, `assets/tv-*`, `assets/peer-*`), sans
+ *   les animations du Killer : moins de 50 Ko ;
+ * - les animations du Killer (`assets/tv-killer-*`), que la télé charge à
+ *   part : moins de 40 Ko.
  *
- * Échoue (code de sortie 1) si un budget est atteint ou dépassé, ou si un
+ * Échoue (code de sortie 1) si un budget est atteint ou dépassé, si le fichier
+ * des animations manque (il serait alors compté avec le reste), ou si un
  * fichier de la télé serait téléchargé d'office : cité par le service worker,
  * par le HTML de l'application ou par un import statique de ses scripts (les
  * `import()`, faits à la demande, sont permis).
@@ -22,9 +25,12 @@ const DIST_DIR = fileURLToPath(new URL('../dist/', import.meta.url));
 /** Budgets maximaux (exclus), en octets. */
 const APP_BUDGET = 50 * 1024;
 const TV_BUDGET = 50 * 1024;
+const KILLER_BUDGET = 40 * 1024;
 
 /** Fichiers qui ne servent qu'à la télé (chemins relatifs à `dist/`). */
 const TV_FILE = /^(tv\/|assets\/(tv|peer)-)/;
+/** Parmi eux, les animations du Killer (nom donné par vite.config.ts). */
+const KILLER_FILE = /^assets\/tv-killer-/;
 
 /** `import … from "x"`, `import "x"` et `export … from "x"`, mais pas `import("x")`. */
 const STATIC_IMPORT = /\b(?:import\s*(?:[\w$*{][^"'();.]*?\bfrom\s*)?|export\s*[*{][^"'();.]*?\bfrom\s*)["']([^"']+)["']/g;
@@ -71,7 +77,10 @@ function checkBudget(label, files, budget) {
 const files = listFiles(DIST_DIR).map((file) => relative(DIST_DIR, file).split(sep).join('/'));
 const tvFiles = files.filter((file) => TV_FILE.test(file));
 const appOk = checkBudget('Application', files.filter((file) => !TV_FILE.test(file)), APP_BUDGET);
-const tvOk = checkBudget('Télé', tvFiles, TV_BUDGET);
+const tvOk = checkBudget('Télé', tvFiles.filter((file) => !KILLER_FILE.test(file)), TV_BUDGET);
+const killerFiles = tvFiles.filter((file) => KILLER_FILE.test(file));
+const killerOk = checkBudget('Animations du Killer', killerFiles, KILLER_BUDGET);
+if (killerFiles.length === 0) console.log('Fichier assets/tv-killer-* absent — INTERDIT');
 
 const serviceWorker = readFileSync(join(DIST_DIR, 'sw.js'), 'utf8');
 const precached = tvFiles.filter((file) => serviceWorker.includes(file));
@@ -80,4 +89,5 @@ if (precached.length > 0) console.log(`Fichiers de la télé cités par sw.js : 
 const preloaded = loadedWithApp().filter((file) => TV_FILE.test(file));
 if (preloaded.length > 0) console.log(`Fichiers de la télé chargés avec l'application : ${preloaded.join(', ')} — INTERDIT`);
 
-process.exit(appOk && tvOk && precached.length === 0 && preloaded.length === 0 ? 0 : 1);
+const budgetsOk = appOk && tvOk && killerOk && killerFiles.length > 0;
+process.exit(budgetsOk && precached.length === 0 && preloaded.length === 0 ? 0 : 1);

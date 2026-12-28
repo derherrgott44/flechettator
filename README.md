@@ -44,7 +44,7 @@ Autres commandes :
 ```sh
 npm run build        # build de production dans dist/
 npm run preview      # sert le build sur http://localhost:4173/flechettator/
-npm run check-size   # budgets de poids gzip (hors icônes) : application < 50 Ko, partie télé < 50 Ko
+npm run check-size   # budgets de poids gzip (hors icônes) : application < 50 Ko, partie télé < 50 Ko, animations du Killer < 40 Ko
 ```
 
 ## Déploiement

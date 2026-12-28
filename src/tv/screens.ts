@@ -2,7 +2,7 @@ import { computeState, isDeadTarget } from '../cricket/engine';
 import { BULL, type GameState, type Mark } from '../cricket/types';
 import { fr } from '../i18n/fr';
 import { applyNoel, isNoelSeason } from '../noel';
-import { computeKiller, ranking } from '../killer/engine';
+import { computeKiller, isKillerHit, ranking } from '../killer/engine';
 import type { KillerState } from '../killer/types';
 import { SCHEMA_VERSION, type SavedCricket, type SavedGame, type SavedKiller, type SavedX01 } from '../storage';
 import { fitText } from '../ui/fit';
@@ -17,6 +17,7 @@ import { element } from './dom';
 import { showDraw } from './draw';
 import { canAnimate, landingSpot, throwDart, traceMark } from './effects';
 import { killerBody } from './killer';
+import { cuesFor, loadScenes, playShow, type Cue, type Scenes } from './killer-show';
 import { noelDecor, snowcap, wreath } from './noel';
 import type { DrawMessage, NumbersMessage, StateMessage } from './protocol';
 import { targetSvg } from './target';
@@ -262,6 +263,11 @@ function continues(longer: SavedGame, game: SavedGame): boolean {
   return sameGame(withLog(longer, game.log.length), game);
 }
 
+/** Vrai si `next` est la partie `game`, à laquelle s'ajoute une fin de volée. */
+function isNextTurn(next: SavedKiller, game: SavedGame): boolean {
+  return next.log.length === game.log.length + 1 && next.log.at(-1)!.kind === 'end' && continues(next, game);
+}
+
 /**
  * Volée de 301 / 501 terminée par la dernière saisie du journal, ou `null` :
  * le nombre de volées du joueur augmente entre le journal sans cette saisie
@@ -326,15 +332,22 @@ function fitAll(container: HTMLElement): void {
  * Cricket se trace aussi avant la victoire. L'écran final d'un effet est
  * toujours celui que donne l'état reçu sans animation.
  *
+ * Au Killer, les animations d'une saisie (src/tv/killer-show.ts) se jouent sur
+ * l'état d'avant, puis l'élimination et le duel sur l'état reçu. « Joueur
+ * suivant » ne les coupe pas : la carte active change aussitôt, le reste à la
+ * fin. Leur fichier est demandé dès qu'un téléphone est relié ; tant qu'il
+ * manque, l'état s'affiche directement.
+ *
  * Un tirage au sort (ordre de jeu, numéros du Killer) remplace la partie
  * affichée, qui est oubliée ; seul un nouvel état ou un autre tirage y met fin.
  * Une liaison coupée n'y ajoute que le bandeau.
  *
  * Thème de Noël : choix du téléphone tant qu'il est relié ou que sa partie est
  * affichée, sinon date de la télé. Son décor reste en place derrière tous les
- * écrans ; pendant le tirage et l'animation de victoire, la neige disparaît et
- * les ampoules s'arrêtent, mais pas pendant les effets de fléchette et de marque
- * ni le message de volée, qui reviennent sans cesse.
+ * écrans ; pendant le tirage, l'animation de victoire et celles du Killer qui
+ * occupent tout l'écran, la neige disparaît et les ampoules s'arrêtent, mais pas
+ * pendant les effets de fléchette et de marque ni le message de volée, qui
+ * reviennent sans cesse.
  */
 export function createTvScreen(root: HTMLElement): TvScreen {
   let link: LinkState = 'waiting';
@@ -342,6 +355,12 @@ export function createTvScreen(root: HTMLElement): TvScreen {
   let game: SavedGame | null = null;
   /** Partie en cours dont l'écran, tel quel, est en place ; `null` si autre chose est affiché. */
   let shown: SavedGame | null = null;
+  /** Partie de Killer dont les cartes sont en place, quel que soit l'état qu'elles montrent. */
+  let dealt: SavedKiller | null = null;
+  /** Animations du Killer ; `null` tant qu'elles ne sont pas chargées. */
+  let scenes: Scenes | null = null;
+  /** Une animation du Killer occupe tout l'écran. */
+  let fullscreen = false;
   /** Partie d'avant les derniers « Corriger » : la suivre à nouveau est un « Rétablir ». */
   let corrected: SavedGame | null = null;
   let closeMessage = (): void => {};
@@ -373,13 +392,14 @@ export function createTvScreen(root: HTMLElement): TvScreen {
 
   /** Remplace ce qui est affiché, sauf le décor : le retirer relancerait la neige du début. */
   const place = (...content: Element[]): void => {
+    dealt = null;
     for (const el of [...view.children]) if (el !== decor) el.remove();
     view.append(...content);
   };
 
   /** Retire ou remet la neige, arrête ou relance les ampoules, à appeler après tout début ou fin d'animation en plein écran. */
   const updateSnow = (): void => {
-    decor?.classList.toggle('still', celebrating || drawing);
+    decor?.classList.toggle('still', celebrating || drawing || fullscreen);
   };
 
   /** Pose ou retire le thème de Noël ; vrai s'il change. */
@@ -513,12 +533,23 @@ export function createTvScreen(root: HTMLElement): TvScreen {
     drawing = false;
   };
 
-  /** Met en place l'écran d'une partie en cours et renvoie ce qui est sous l'en-tête. */
+  /**
+   * Met en place l'écran d'une partie en cours et renvoie ce qui est sous
+   * l'en-tête. Cartes de la même partie de Killer déjà en place : elles sont
+   * seulement mises à jour, l'écran ne saute pas.
+   */
   const showBody = (saved: SavedGame, body: HTMLElement): HTMLElement => {
     updateBanner();
+    if (dealt && sameGame(withLog(dealt, 0), withLog(saved, 0))) {
+      const cards = view.querySelector<HTMLElement>('.tv-killer')!;
+      prepare(body, () => {});
+      morph(cards, body);
+      return cards;
+    }
     const stage = element('div', 'tv-stage', header(saved), body);
     if (decor && saved.game === 'cricket') stage.append(snowcap());
     place(stage);
+    if (saved.game === 'killer') dealt = saved;
     fitAll(stage);
     return body;
   };
@@ -533,7 +564,7 @@ export function createTvScreen(root: HTMLElement): TvScreen {
   /** Écran de la partie avant la saisie à animer ; déjà en place, il n'est pas redessiné. */
   const showBefore = (saved: SavedGame): HTMLElement =>
     sameGame(shown, saved)
-      ? view.querySelector<HTMLElement>('.tv-x01, .tv-cricket')!
+      ? view.querySelector<HTMLElement>('.tv-x01, .tv-cricket, .tv-killer')!
       : showBody(saved, bodyOf(saved));
 
   /**
@@ -605,6 +636,51 @@ export function createTvScreen(root: HTMLElement): TvScreen {
     });
   };
 
+  /** Animations `cues` du Killer sur les cartes de `body`, puis `then`. */
+  const runShow = (loaded: Scenes, body: HTMLElement, cues: Cue[], then: () => void): void => {
+    stopEffect = playShow(view, body, cues, loaded, {
+      onFullscreen(on) {
+        fullscreen = on;
+        updateSnow();
+      },
+      onEnd: then,
+    });
+  };
+
+  /**
+   * Fléchette du Killer : l'attaque se joue sur l'état d'avant, l'élimination et
+   * le duel sur l'état reçu. Celui-ci est relu à chaque fois : la main a pu
+   * passer entre-temps ({@link passTurn}).
+   */
+  const playKiller = (saved: SavedKiller, before: KillerState, loaded: Scenes): void => {
+    const { event, players, winner } = killerState(saved);
+    if (!event) return;
+    const target = event.kind === 'hit' ? event.target : event.player;
+    const alive = players.flatMap(({ lives }, player) => (lives > 0 ? [player] : []));
+    const cues = cuesFor(event, before.players[target].lives, alive);
+    const latest = (): SavedKiller => game as SavedKiller;
+    const update = (): HTMLElement => showBody(latest(), bodyOf(latest()));
+    const finish = (): void => {
+      if (winner === null) update();
+      endEffect(latest(), winner !== null);
+    };
+    const [hit, ...rest] = cues;
+    runShow(loaded, showBefore(withLog(saved, saved.log.length - 1)), [hit], () => {
+      if (rest.length > 0) runShow(loaded, update(), rest, finish);
+      else finish();
+    });
+  };
+
+  /** « Joueur suivant » pendant une animation du Killer : seule la carte active change. */
+  const passTurn = (saved: SavedKiller): void => {
+    const { current } = killerState(saved);
+    const next = bodyOf(saved);
+    view.querySelectorAll('.tv-stage > .tv-killer > .tv-card').forEach((card, player) => {
+      card.classList.toggle('current', player === current);
+      morph(card.querySelector('.tv-card-darts')!, next.children[player].querySelector('.tv-card-darts')!);
+    });
+  };
+
   /** Fin naturelle d'un effet ; `then` : l'écran suivant (message, victoire) prend la place. */
   const endEffect = (saved: SavedGame, then: boolean): void => {
     playing = false;
@@ -614,12 +690,23 @@ export function createTvScreen(root: HTMLElement): TvScreen {
 
   /**
    * Anime la dernière saisie de `saved`, déduite de son journal ; faux s'il n'y
-   * a rien à animer : saisie par volée, fin de volée, partie de Killer,
-   * animations indisponibles.
+   * a rien à animer : saisie par volée, fin de volée, fléchette sans effet,
+   * animations indisponibles ou, au Killer, pas encore chargées.
    */
   const play = (saved: SavedGame): boolean => {
-    if (saved.game === 'killer' || !canAnimate() || !showsGame() || saved.log.length === 0) return false;
-    if (saved.game === 'x01') {
+    if (!canAnimate() || !showsGame() || saved.log.length === 0) return false;
+    if (saved.game === 'killer') {
+      const entry = saved.log.at(-1)!;
+      const before = killerState(withLog(saved, saved.log.length - 1));
+      if (entry.kind !== 'dart' || !isKillerHit(before, saved.settings, entry)) return false;
+      if (!scenes) {
+        // Chargement raté ou en cours : cette touche s'affiche directement, une suivante sera animée.
+        requestScenes();
+        return false;
+      }
+      stopAll();
+      playKiller(saved, before, scenes);
+    } else if (saved.game === 'x01') {
       const entry = saved.log.at(-1)!;
       const before = x01State(withLog(saved, saved.log.length - 1));
       if (entry.kind !== 'dart' || !isValidDart(entry) || before.winner !== null) return false;
@@ -671,6 +758,11 @@ export function createTvScreen(root: HTMLElement): TvScreen {
     return false;
   };
 
+  /** Demande les animations du Killer, sans les attendre ; après un échec, l'appel suivant réessaie. */
+  const requestScenes = (): void => {
+    if (!scenes && canAnimate()) void loadScenes().then((loaded) => (scenes = loaded));
+  };
+
   render(false);
   return {
     setCode(next) {
@@ -682,6 +774,7 @@ export function createTvScreen(root: HTMLElement): TvScreen {
       const wasShown = showsGame();
       link = next;
       if (link === 'waiting') game = null;
+      if (link === 'connected') requestScenes();
       // Partie toujours à l'écran : seul le bandeau change, le message ou l'animation en cours reste.
       if (wasShown && showsGame()) updateBanner();
       else render(false);
@@ -696,6 +789,12 @@ export function createTvScreen(root: HTMLElement): TvScreen {
       const next = message.game;
       // Reconnexion : le téléphone renvoie la même partie, l'effet ou l'animation continue.
       if ((playing || celebrating) && sameGame(next, game)) return;
+      // Killer, « Joueur suivant », même reçu seulement à la reconnexion : l'animation va au bout.
+      if (playing && game && next?.game === 'killer' && isNextTurn(next, game)) {
+        game = next;
+        passTurn(next);
+        return;
+      }
       const redo = isRedo(next, message.live);
       game = next;
       if (message.live && !redo && game && play(game)) return;
@@ -716,8 +815,12 @@ export function createTvScreen(root: HTMLElement): TvScreen {
       game = shown = corrected = null;
       drawing = true;
       // Les cartes de la partie qui va commencer, sans joueur actif : la partie prend ensuite leur place.
-      const dealt: SavedKiller = { v: SCHEMA_VERSION, game: 'killer', players, numbers, settings, log: [] };
-      showBody(dealt, killerBody(players, { ...killerState(dealt), current: -1 }, settings));
+      const start: SavedKiller = { v: SCHEMA_VERSION, game: 'killer', players, numbers, settings, log: [] };
+      const body = showBody(start, killerBody(players, { ...killerState(start), current: -1 }, settings));
+      if (scenes && canAnimate()) {
+        runShow(scenes, body, [{ moment: 'draw', player: 0, target: 0, lost: 0, lives: settings.lives }], () => {});
+      }
+      requestScenes();
       updateSnow();
     },
   };

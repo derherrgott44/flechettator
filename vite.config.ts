@@ -13,6 +13,11 @@ export default defineConfig(({ command }) => ({
     rolldownOptions: {
       input: { index: 'index.html', tv: 'tv/index.html' },
       output: {
+        // Animations du Killer, que la télé charge à part (src/tv/killer-show.ts).
+        chunkFileNames: ({ facadeModuleId }) =>
+          facadeModuleId?.endsWith('/killer-scenes/index.ts')
+            ? 'assets/tv-killer-[hash].js'
+            : 'assets/[name]-[hash].js',
         // Préfixes « tv- » et « peer- » : fichiers propres à la télé, hors du précache
         // et comptés à part (scripts/check-size.mjs). La page télé donne « tv-* » à
         // son script et à ses styles.
