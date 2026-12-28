@@ -9,9 +9,11 @@ import {
 } from '../cricket/numbers';
 import { BULL, type Target, type Variant } from '../cricket/types';
 import { fr } from '../i18n/fr';
+import type { KillerLives, KillerSettings } from '../killer/types';
 import {
   forgetPlayer,
   loadGameKind,
+  loadKillerSettings,
   loadNumbersSettings,
   loadRandomOrder,
   loadRecentPlayers,
@@ -20,6 +22,8 @@ import {
   rememberPlayers,
   saveGame,
   saveGameKind,
+  saveKillerGame,
+  saveKillerSettings,
   saveNumbersSettings,
   saveRandomOrder,
   saveVariant,
@@ -27,6 +31,7 @@ import {
   saveX01Preferences,
   startFromPreferences,
   MAX_PLAYERS,
+  MIN_KILLER_PLAYERS,
   X01_PRESETS,
   type GameKind,
   type NumbersSettings,
@@ -38,6 +43,7 @@ import { onBack } from './back';
 import { boardPreview } from './board';
 import { openDialog } from './dialog';
 import { animateDraw, drawList, drawOrder, revealOrder } from './draw';
+import { announceNumbers } from './killer-numbers';
 import { MAX_NAME_LENGTH, duplicateIndices, moveItem, nameKey, normalizeNames } from './players';
 import { navigate } from './router';
 
@@ -79,6 +85,23 @@ export function startX01Game(players: string[], settings: X01Settings): void {
   navigate('game');
 }
 
+/**
+ * Lance une partie de Killer avec les réglages `settings` ; `numbers[i]` est le
+ * numéro tiré au sort pour `players[i]` ({@link announceNumbers}). Noms nettoyés,
+ * contrôlés et mémorisés comme dans {@link startGame}.
+ */
+export function startKillerGame(
+  players: string[],
+  numbers: number[],
+  settings: KillerSettings,
+): void {
+  const names = normalizeNames(players);
+  if (names.some((name) => name === '') || duplicateIndices(names).size > 0) return;
+  rememberPlayers(names);
+  saveKillerGame({ players: names, numbers, settings, log: [] });
+  navigate('game');
+}
+
 /** Libellés du sélecteur « Jeu », dans l'ordre d'affichage. */
 const GAME_KIND_LABELS: Record<GameKind, string> = {
   cricket: fr.gameCricket,
@@ -99,6 +122,14 @@ const VARIANT_LABELS: Record<Variant, string> = {
  */
 export function variantForStart(variant: Variant, playerCount: number): Variant {
   return playerCount < 2 ? 'standard' : variant;
+}
+
+/** Nombres de vies proposés au Killer. */
+const KILLER_LIVES: readonly KillerLives[] = [3, 5];
+
+/** Nombre minimal de joueurs du jeu `kind` : le Killer ne se joue pas seul. */
+function minPlayers(kind: GameKind): number {
+  return kind === 'killer' ? MIN_KILLER_PLAYERS : 1;
 }
 
 /** Libellés du sélecteur « Numéros », dans l'ordre d'affichage. */
@@ -128,7 +159,8 @@ export function numbersForStart(
  * priorité : un nom manquant (un nom fait d'espaces ne compte pas), un nom en
  * double, puis, selon le jeu, une sélection « Au choix » qui n'a pas 7 cases
  * (Cricket) ou un départ libre vide ou hors de 2 à 9999 (X01) ; `null` si tout
- * est valide.
+ * est valide. Le Killer n'ajoute aucun contrôle : ses réglages ont toujours une
+ * valeur valide, et ceux des autres jeux, mémorisés, ne le bloquent pas.
  */
 function startProblem(
   players: string[],
@@ -139,27 +171,35 @@ function startProblem(
   if (players.some((name) => name.trim() === '')) return fr.nameRequired;
   if (duplicateIndices(players).size > 0) return fr.duplicateName;
   if (kind === 'x01') return startFromPreferences(x01) === null ? fr.startScoreRequired : null;
-  if (numbers.mode === 'custom' && numbers.custom.length !== TARGET_COUNT) return fr.numbersRequired;
+  if (kind === 'cricket' && numbers.mode === 'custom' && numbers.custom.length !== TARGET_COUNT) {
+    return fr.numbersRequired;
+  }
   return null;
 }
 
 /**
- * Écran de préparation : choix du jeu (Cricket ou 301 / 501 ; évolution
- * V1.6), nombre de joueurs (1 à 6), un champ par joueur, puces des joueurs
- * récents (appui long pour en supprimer un),
+ * Écran de préparation : choix du jeu (Cricket, 301 / 501 ou Killer ;
+ * évolutions V1.6 et V1.12), nombre de joueurs (1 à 6, 2 à 6 au Killer), un
+ * champ par joueur, puces des joueurs récents (appui long pour en supprimer un),
  * réordonnancement (glisser-déposer, ↑/↓), case « Ordre aléatoire », choix
  * de la variante (Standard, Cut Throat ; évolution V1.5), choix des numéros
- * (Classique, Au choix, Aléatoire ; évolution V1.4) ou, en 301 / 501, les
- * réglages X01, et lancement de la partie.
+ * (Classique, Au choix, Aléatoire ; évolution V1.4) ou, en 301 / 501 et au
+ * Killer, les réglages du jeu, et lancement de la partie.
  *
  * Le jeu est mémorisé à chaque changement ; les joueurs (nombre, noms, ordre,
- * « Ordre aléatoire ») sont communs aux deux jeux et restent en place quand on
+ * « Ordre aléatoire ») sont communs aux jeux et restent en place quand on
  * en change. En Cricket s'affichent les blocs « Variante » et « Numéros » ; en
  * 301 / 501, à leur place, « Départ » (301, 501, 701 ou Autre, avec alors un
  * champ numérique) et les cases « Entrée double » et « Sortie double », tous
  * mémorisés à chaque changement (le mode de saisie se choisit en partie).
  * Avec « Autre », « Commencer » reste désactivé tant que le départ n'est pas un
  * entier de 2 à 9999 ; la frappe dans ce champ ne redessine pas l'écran.
+ *
+ * Au Killer s'affichent à la place « Vies » (3 ou 5) et « Touches » (Tout
+ * compte, Doubles seulement), mémorisés à chaque changement. « 1 » joueur est
+ * désactivé ; s'il était choisi, on passe à 2, et on y reste en revenant à un
+ * autre jeu. « Commencer » tire et annonce les numéros
+ * ({@link announceNumbers}), après l'ordre s'il est tiré au sort.
  *
  * « Commencer » reste désactivé tant qu'un joueur n'a pas de nom ou que deux
  * joueurs ont le même nom (champs concernés signalés, puce d'un joueur récent
@@ -183,7 +223,7 @@ function startProblem(
  * Les 6 champs sont conservés en mémoire : réduire puis augmenter le nombre de
  * joueurs ne perd pas les noms déjà saisis.
  *
- * Retour (Android) revient à l'accueil, y compris pendant le tirage au sort :
+ * Retour (Android) revient à l'accueil, y compris pendant un tirage au sort :
  * aucune partie n'est alors lancée.
  */
 export function render(root: HTMLElement): void {
@@ -193,10 +233,9 @@ export function render(root: HTMLElement): void {
   let randomOrder = loadRandomOrder();
   let numbers = loadNumbersSettings();
   let variant = loadVariant();
-  const savedKind = loadGameKind();
-  // Tâche 6 : garder le Killer mémorisé ; Cricket tant qu'il n'a pas ses réglages.
-  let gameKind: GameKind = savedKind === 'killer' ? 'cricket' : savedKind;
+  let gameKind = loadGameKind();
   let x01 = loadX01Preferences();
+  let killer = loadKillerSettings();
   /**
    * Éléments mis à jour à chaque saisie sans redessiner l'écran (le champ en
    * cours de saisie garderait sinon mal le focus) : « Commencer » et son aide,
@@ -236,7 +275,8 @@ export function render(root: HTMLElement): void {
    * « Ordre aléatoire » (et au moins 2 joueurs), après le tirage animé, montré
    * en même temps sur l'écran relié ({@link publishDraw}). Si
    * l'écran est quitté pendant le tirage, aucune partie n'est lancée. Le jeu
-   * lancé (Cricket ou 301 / 501) est celui choisi dans le sélecteur « Jeu ».
+   * lancé est celui choisi dans le sélecteur « Jeu ». L'écran est inerte dès le
+   * départ : un second toucher ne lance pas un second tirage.
    */
   const begin = async (
     screen: HTMLElement,
@@ -245,12 +285,12 @@ export function render(root: HTMLElement): void {
   ): Promise<void> => {
     const players = names.slice(0, count);
     if (startProblem(players, gameKind, numbers, x01) !== null) return;
+    screen.setAttribute('inert', '');
     if (!randomOrder || count < 2) {
-      launch(players);
+      await launch(players);
       return;
     }
     const order = drawOrder(count);
-    screen.setAttribute('inert', '');
     button.textContent = fr.drawing;
     // Les lignes de saisie (champs, poignées, flèches) cèdent la place à de simples étiquettes.
     const labelNames = normalizeNames(players);
@@ -263,15 +303,24 @@ export function render(root: HTMLElement): void {
     const drawn = order.map((i) => players[i]);
     // Le panneau va dans `root`, hors de l'écran inerte, pour rester touchable.
     if (!(await revealOrder(root, normalizeNames(drawn)))) return;
-    launch(drawn);
+    await launch(drawn);
   };
 
   /**
    * Lance la partie du jeu choisi avec `players` dans cet ordre. À n'appeler
    * qu'une fois les réglages validés ({@link startProblem}) : le départ X01
    * est alors forcément défini.
+   *
+   * Au Killer, les numéros sont d'abord tirés et annoncés ; rien n'est lancé si
+   * l'écran est quitté pendant l'annonce.
    */
-  const launch = (players: string[]): void => {
+  const launch = async (players: string[]): Promise<void> => {
+    if (gameKind === 'killer') {
+      // Dans `root`, comme l'annonce de l'ordre : hors de l'écran inerte.
+      const drawn = await announceNumbers(root, normalizeNames(players), killer);
+      if (drawn !== null) startKillerGame(players, drawn, killer);
+      return;
+    }
     if (gameKind === 'x01') {
       const { doubleIn, doubleOut } = x01;
       const startScore = startFromPreferences(x01);
@@ -315,8 +364,9 @@ export function render(root: HTMLElement): void {
   };
 
   /**
-   * Bloc « Jeu » : sélecteur Cricket / 301 / 501, mémorisé à chaque
-   * changement. Les joueurs saisis ne bougent pas.
+   * Bloc « Jeu » : sélecteur Cricket, 301 / 501 ou Killer, mémorisé à chaque
+   * changement. Les joueurs saisis ne bougent pas ; leur nombre augmente s'il
+   * ne suffit pas au jeu choisi ({@link minPlayers}).
    */
   const gameKindBlock = (): HTMLFieldSetElement => {
     const group = document.createElement('fieldset');
@@ -326,13 +376,12 @@ export function render(root: HTMLElement): void {
     const options = document.createElement('div');
     options.className = 'game-kind-options';
     for (const kind of Object.keys(GAME_KIND_LABELS) as GameKind[]) {
-      // Tâche 6 : proposer le Killer.
-      if (kind === 'killer') continue;
       const el = button(GAME_KIND_LABELS[kind], 'button game-kind-option');
       el.dataset.kind = kind;
       el.setAttribute('aria-pressed', String(kind === gameKind));
       el.addEventListener('click', () => {
         gameKind = kind;
+        count = Math.max(count, minPlayers(kind));
         saveGameKind(gameKind);
         draw();
       });
@@ -418,6 +467,60 @@ export function render(root: HTMLElement): void {
     doubles.append(doubleIn, doubleOut);
 
     return [startGroup, doubles];
+  };
+
+  /** Mémorise les réglages du Killer modifiés puis redessine l'écran. */
+  const changeKiller = (next: KillerSettings): void => {
+    killer = next;
+    saveKillerSettings(killer);
+    draw();
+  };
+
+  /** Réglage du Killer : un titre et des boutons côte à côte, un seul enfoncé. */
+  const killerGroup = (
+    className: string,
+    title: string,
+    options: HTMLButtonElement[],
+  ): HTMLFieldSetElement => {
+    const group = document.createElement('fieldset');
+    group.className = className;
+    const legend = document.createElement('legend');
+    legend.textContent = title;
+    const row = document.createElement('div');
+    row.className = 'killer-options';
+    row.append(...options);
+    group.append(legend, row);
+    return group;
+  };
+
+  /** Bouton d'un réglage du Killer, qui applique `change` au toucher. */
+  const killerOption = (label: string, change: Partial<KillerSettings>): HTMLButtonElement => {
+    const next = { ...killer, ...change };
+    const el = button(label, 'button killer-option');
+    const selected = next.lives === killer.lives && next.doublesOnly === killer.doublesOnly;
+    el.setAttribute('aria-pressed', String(selected));
+    el.addEventListener('click', () => changeKiller(next));
+    return el;
+  };
+
+  /**
+   * Réglages du Killer, à la place des blocs « Variante » et « Numéros » (les
+   * numéros sont toujours tirés au sort) : « Vies » et « Touches ».
+   */
+  const killerBlock = (): HTMLElement[] => {
+    const lives = KILLER_LIVES.map((value) => {
+      const el = killerOption(String(value), { lives: value });
+      el.dataset.lives = String(value);
+      return el;
+    });
+    const all = killerOption(fr.killerAllHits, { doublesOnly: false });
+    all.dataset.hits = 'all';
+    const doubles = killerOption(fr.killerDoublesOnly, { doublesOnly: true });
+    doubles.dataset.hits = 'doubles';
+    return [
+      killerGroup('killer-lives', fr.killerLives, lives),
+      killerGroup('killer-hits', fr.killerHits, [all, doubles]),
+    ];
   };
 
   /**
@@ -531,6 +634,7 @@ export function render(root: HTMLElement): void {
       const option = button(String(n), 'button count-option');
       option.dataset.count = String(n);
       option.setAttribute('aria-pressed', String(n === count));
+      option.disabled = n < minPlayers(gameKind);
       option.addEventListener('click', () => {
         count = n;
         draw();
@@ -586,6 +690,7 @@ export function render(root: HTMLElement): void {
     }
 
     if (gameKind === 'x01') screen.append(...x01Block());
+    else if (gameKind === 'killer') screen.append(...killerBlock());
     else screen.append(variantBlock(), numbersBlock());
 
     const startButton = button(fr.start, 'button start-game');

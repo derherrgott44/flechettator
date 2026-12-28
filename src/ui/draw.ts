@@ -110,33 +110,52 @@ function intermediateOrders(order: number[], count: number): number[][] {
 }
 
 /**
- * Annonce en grand l'ordre de jeu tiré au sort : panneau plein écran
- * « Ordre de jeu » avec les joueurs numérotés et une barre qui se vide en
- * {@link REVEAL_MS} ms. Le panneau est ajouté à `container`.
- *
- * Se résout avec `true` à la fin du délai ou dès qu'on touche le panneau (il
- * est alors retiré) ; avec `false` si le panneau a quitté le document entre
- * temps (écran quitté) : l'appelant ne doit alors pas lancer la partie.
+ * Annonce en grand l'ordre de jeu tiré au sort : panneau « Ordre de jeu » avec
+ * les joueurs numérotés, affiché {@link REVEAL_MS} ms dans `container`. Même
+ * fermeture et même résultat que {@link showReveal}.
  */
 export function revealOrder(container: HTMLElement, players: string[]): Promise<boolean> {
-  const panel = document.createElement('div');
-  panel.className = `order-reveal count-${players.length}`;
-  panel.setAttribute('role', 'dialog');
-  panel.setAttribute('aria-modal', 'true');
-  panel.setAttribute('aria-labelledby', 'order-reveal-title');
-
-  const title = document.createElement('h2');
-  title.id = 'order-reveal-title';
-  title.textContent = fr.playOrder;
   const list = document.createElement('ol');
   for (const name of players) {
     const item = document.createElement('li');
     item.textContent = name;
     list.append(item);
   }
+  return showReveal(container, fr.playOrder, list, REVEAL_MS);
+}
+
+/**
+ * Panneau plein écran annonçant un tirage (ordre de jeu, numéros du Killer) :
+ * un titre, `list` (une ligne par joueur) et une barre qui se vide en `ms`
+ * millisecondes. Le panneau est ajouté à `container` avant le retour.
+ *
+ * Se résout avec `true` à la fin du délai ou dès qu'on touche le panneau (il
+ * est alors retiré) ; avec `false` si le panneau a quitté le document entre
+ * temps (écran quitté) : l'appelant ne doit alors pas lancer la partie.
+ *
+ * Les touchers des `ignoreMs` premières millisecondes sont sans effet : à
+ * régler quand le panneau s'ouvre sous le doigt, qu'un double toucher
+ * involontaire fermerait avant qu'on l'ait lu.
+ */
+export function showReveal(
+  container: HTMLElement,
+  titleText: string,
+  list: HTMLOListElement,
+  ms: number,
+  ignoreMs = 0,
+): Promise<boolean> {
+  const panel = document.createElement('div');
+  panel.className = `order-reveal count-${list.children.length}`;
+  panel.setAttribute('role', 'dialog');
+  panel.setAttribute('aria-modal', 'true');
+  panel.setAttribute('aria-labelledby', 'order-reveal-title');
+
+  const title = document.createElement('h2');
+  title.id = 'order-reveal-title';
+  title.textContent = titleText;
   const bar = document.createElement('div');
   bar.className = 'order-reveal-bar';
-  bar.style.animationDuration = `${REVEAL_MS}ms`;
+  bar.style.animationDuration = `${ms}ms`;
   bar.setAttribute('aria-hidden', 'true');
   panel.append(title, list, bar);
   container.append(panel);
@@ -151,7 +170,10 @@ export function revealOrder(container: HTMLElement, players: string[]): Promise<
       panel.remove();
       resolve(shown);
     };
-    const timer = setTimeout(finish, REVEAL_MS);
-    panel.addEventListener('click', finish);
+    const timer = setTimeout(finish, ms);
+    const openedAt = Date.now();
+    panel.addEventListener('click', () => {
+      if (Date.now() - openedAt >= ignoreMs) finish();
+    });
   });
 }

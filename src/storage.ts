@@ -39,7 +39,7 @@ const MAX_RECENT_PLAYERS = 10;
 /** Nombre maximal de joueurs d'une partie, quel que soit le jeu. */
 export const MAX_PLAYERS = 6;
 /** Nombre minimal de joueurs d'une partie de Killer. */
-const MIN_KILLER_PLAYERS = 2;
+export const MIN_KILLER_PLAYERS = 2;
 /** Plus grand numéro d'un joueur de Killer : le bull n'appartient à personne. */
 const MAX_KILLER_NUMBER = 20;
 

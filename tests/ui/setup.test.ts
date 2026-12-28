@@ -4,6 +4,7 @@ import { fr } from '../../src/i18n/fr';
 import {
   loadGame,
   loadGameKind,
+  loadKillerSettings,
   loadNumbersSettings,
   loadRandomOrder,
   loadRecentPlayers,
@@ -808,7 +809,7 @@ describe('jeu', () => {
     expect(app.querySelector('fieldset')).toBe(group);
     expect(
       [...app.querySelectorAll('.game-kind-option')].map((b) => b.textContent),
-    ).toEqual([fr.gameCricket, fr.gameX01]);
+    ).toEqual([fr.gameCricket, fr.gameX01, fr.gameKiller]);
     expect(pressed('[data-kind="cricket"]')).toBe(true);
     expect(pressed('[data-kind="x01"]')).toBe(false);
     expect(app.querySelector('fieldset.variant')).not.toBeNull();
@@ -942,15 +943,6 @@ describe('jeu', () => {
     }
   });
 
-  // Tâche 6 : à remplacer par les réglages du Killer.
-  it('Killer mémorisé, pas encore proposé : Cricket affiché', () => {
-    saveGameKind('killer');
-    navigate('setup');
-    expect(app.querySelector('[data-kind="killer"]')).toBeNull();
-    expect(pressed('[data-kind="cricket"]')).toBe(true);
-    expect(app.querySelector('fieldset.variant')).not.toBeNull();
-  });
-
   it('changer de jeu garde les noms saisis', () => {
     navigate('setup');
     type(nameInputs()[0], 'Léa');
@@ -959,6 +951,243 @@ describe('jeu', () => {
     button('[data-kind="cricket"]').click();
     expect(loadGameKind()).toBe('cricket');
     expect(nameInputs()[0].value).toBe('Léa');
+  });
+});
+
+/** Partie de Killer lancée (échoue si aucune n'est sauvegardée). */
+function startedKiller() {
+  const saved = loadGame();
+  if (saved.status !== 'ok' || saved.game.game !== 'killer') throw new Error('aucune partie de Killer lancée');
+  return saved.game;
+}
+
+/** Titre du panneau plein écran affiché (ordre ou numéros), ou `undefined`. */
+function revealTitle(): string | null | undefined {
+  return app.querySelector('.order-reveal h2')?.textContent;
+}
+
+function reveal(): HTMLElement {
+  return app.querySelector<HTMLElement>('.order-reveal')!;
+}
+
+describe('Killer', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    onPublish(null);
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('réglages Vies et Touches à la place de ceux des autres jeux', () => {
+    navigate('setup');
+    button('[data-kind="killer"]').click();
+    expect(loadGameKind()).toBe('killer');
+    expect(pressed('[data-kind="killer"]')).toBe(true);
+    const lives = app.querySelector('fieldset.killer-lives')!;
+    expect(lives.querySelector('legend')?.textContent).toBe('Vies');
+    expect([...lives.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['3', '5']);
+    const hits = app.querySelector('fieldset.killer-hits')!;
+    expect(hits.querySelector('legend')?.textContent).toBe('Touches');
+    expect([...hits.querySelectorAll('button')].map((b) => b.textContent)).toEqual([
+      'Tout compte',
+      'Doubles seulement',
+    ]);
+    expect(pressed('[data-lives="5"]')).toBe(true);
+    expect(pressed('[data-hits="all"]')).toBe(true);
+    for (const other of ['.variant', '.numbers', '.x01-start', '.x01-doubles']) {
+      expect(app.querySelector(other)).toBeNull();
+    }
+    button('[data-kind="cricket"]').click();
+    expect(app.querySelector('.killer-lives, .killer-hits')).toBeNull();
+  });
+
+  it('réglages mémorisés à chaque changement et relus à la réouverture', () => {
+    navigate('setup');
+    button('[data-kind="killer"]').click();
+    button('[data-lives="3"]').click();
+    expect(loadKillerSettings()).toEqual({ lives: 3, doublesOnly: false });
+    button('[data-hits="doubles"]').click();
+    expect(loadKillerSettings()).toEqual({ lives: 3, doublesOnly: true });
+    navigate('home');
+    navigate('setup');
+    expect(pressed('[data-lives="3"]')).toBe(true);
+    expect(pressed('[data-lives="5"]')).toBe(false);
+    expect(pressed('[data-hits="doubles"]')).toBe(true);
+    button('[data-hits="all"]').click();
+    expect(loadKillerSettings()).toEqual({ lives: 3, doublesOnly: false });
+  });
+
+  it('1 joueur impossible : on passe à 2, et le Cricket réactive « 1 » sans y revenir', () => {
+    navigate('setup');
+    button('[data-count="1"]').click();
+    button('[data-kind="killer"]').click();
+    expect(button('[data-count="1"]').disabled).toBe(true);
+    expect(pressed('[data-count="2"]')).toBe(true);
+    expect(nameInputs()).toHaveLength(2);
+    button('[data-kind="cricket"]').click();
+    expect(button('[data-count="1"]').disabled).toBe(false);
+    expect(pressed('[data-count="2"]')).toBe(true);
+  });
+
+  it('garde un nombre de joueurs déjà suffisant', () => {
+    navigate('setup');
+    button('[data-count="6"]').click();
+    button('[data-kind="killer"]').click();
+    expect(pressed('[data-count="6"]')).toBe(true);
+  });
+
+  it('Killer mémorisé : affiché dès l’ouverture, « 1 » désactivé', () => {
+    saveGameKind('killer');
+    navigate('setup');
+    expect(pressed('[data-kind="killer"]')).toBe(true);
+    expect(app.querySelector('.killer-lives')).not.toBeNull();
+    expect(button('[data-count="1"]').disabled).toBe(true);
+    expect(pressed('[data-count="2"]')).toBe(true);
+  });
+
+  it('« Au choix » incomplet au Cricket : sans effet au Killer, de nouveau bloquant au retour', async () => {
+    twoPlayers();
+    button('[data-mode="custom"]').click();
+    const on = app.querySelector<HTMLButtonElement>('.target-chip[aria-pressed="true"]');
+    on?.click();
+    expect(loadNumbersSettings().custom.length).toBeLessThan(7);
+    expect(button('.start-game').disabled).toBe(true);
+    expect(startHint().textContent).toBe('Choisissez 7 numéros');
+
+    button('[data-kind="killer"]').click();
+    expect(button('.start-game').disabled).toBe(false);
+    expect(startHint().hidden).toBe(true);
+    expect(startHint().textContent).toBe('');
+
+    button('[data-kind="cricket"]').click();
+    expect(button('.start-game').disabled).toBe(true);
+    expect(startHint().hidden).toBe(false);
+    expect(startHint().textContent).toBe('Choisissez 7 numéros');
+
+    button('[data-kind="killer"]').click();
+    button('.start-game').click();
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(startedKiller()).toMatchObject({ players: ['Léa', 'Tom'], log: [] });
+  });
+
+  it('« Commencer » annonce les numéros, puis enregistre la partie', async () => {
+    saveGameKind('killer');
+    threePlayers();
+    type(nameInputs()[0], ' Léa ');
+    button('[data-lives="3"]').click();
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    button('.start-game').click();
+    // Écran inerte tout de suite : un second toucher ne tire pas deux fois.
+    expect(app.querySelector('.setup')?.hasAttribute('inert')).toBe(true);
+    expect(reveal().closest('[inert]')).toBeNull();
+    expect(revealTitle()).toBe('Numéros');
+    expect([...reveal().querySelectorAll('li')].map((li) => li.textContent)).toEqual([
+      'Léa → 2',
+      'Tom → 3',
+      'Max → 4',
+    ]);
+    await vi.advanceTimersByTimeAsync(3999);
+    expect(loadGame()).toEqual({ status: 'none' });
+    await vi.advanceTimersByTimeAsync(1);
+    expect(startedKiller()).toEqual({
+      v: 5,
+      game: 'killer',
+      players: ['Léa', 'Tom', 'Max'],
+      numbers: [2, 3, 4],
+      settings: { lives: 3, doublesOnly: false },
+      log: [],
+    });
+    expect(loadRecentPlayers()).toEqual(['Léa', 'Tom', 'Max']);
+    expect(currentScreen()).not.toBe('setup');
+  });
+
+  it('ordre aléatoire d’abord, numéros ensuite, dans l’ordre tiré', async () => {
+    saveGameKind('killer');
+    threePlayers();
+    check(randomOrderBox(), true);
+    const sent: string[] = [];
+    onPublish((message) => sent.push(message.t === 'draw' ? message.phase : message.t));
+    // random() = 0 : ordre [1, 2, 0] → Tom, Max, Léa.
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    button('.start-game').click();
+    await vi.advanceTimersByTimeAsync(2600);
+    expect(revealTitle()).toBe('Ordre de jeu');
+    expect(sent).toEqual(['shuffle', 'reveal']);
+
+    // Le toucher qui ferme l'ordre laisse les numéros affichés, seuls à l'écran, pour 4 secondes.
+    reveal().click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(app.querySelectorAll('.order-reveal')).toHaveLength(1);
+    expect(revealTitle()).toBe('Numéros');
+    expect(sent).toEqual(['shuffle', 'reveal', 'numbers']);
+    await vi.advanceTimersByTimeAsync(3999);
+    expect(revealTitle()).toBe('Numéros');
+    expect(loadGame()).toEqual({ status: 'none' });
+
+    reveal().click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(startedKiller()).toMatchObject({ players: ['Tom', 'Max', 'Léa'], numbers: [2, 3, 4], log: [] });
+  });
+
+  it('double toucher sur « Commencer » : les numéros restent affichés', async () => {
+    saveGameKind('killer');
+    threePlayers();
+    button('.start-game').click();
+    await vi.advanceTimersByTimeAsync(100);
+    // L'écran est inerte : le second toucher tombe sur le panneau.
+    reveal().click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(revealTitle()).toBe('Numéros');
+    expect(loadGame()).toEqual({ status: 'none' });
+  });
+
+  it('double toucher sur l’annonce de l’ordre : les numéros restent affichés', async () => {
+    saveGameKind('killer');
+    threePlayers();
+    check(randomOrderBox(), true);
+    button('.start-game').click();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(revealTitle()).toBe('Ordre de jeu');
+    reveal().click();
+    await vi.advanceTimersByTimeAsync(100);
+    reveal().click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(revealTitle()).toBe('Numéros');
+    expect(loadGame()).toEqual({ status: 'none' });
+  });
+
+  it('l’annonce de l’ordre se ferme toujours dès le premier toucher', async () => {
+    saveGameKind('killer');
+    threePlayers();
+    check(randomOrderBox(), true);
+    button('.start-game').click();
+    await vi.advanceTimersByTimeAsync(2500);
+    // Avance pas à pas jusqu'à l'ouverture du panneau, pour le toucher aussitôt.
+    while (!reveal()) await vi.advanceTimersByTimeAsync(1);
+    expect(revealTitle()).toBe('Ordre de jeu');
+    reveal().click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(revealTitle()).toBe('Numéros');
+  });
+
+  it('Retour pendant l’annonce des numéros : accueil, aucune partie lancée', async () => {
+    installCloseWatcher();
+    saveGameKind('killer');
+    threePlayers();
+    button('.start-game').click();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(revealTitle()).toBe('Numéros');
+    expect(pressBack()).toBe(true);
+    expect(currentScreen()).toBe('home');
+    await vi.runAllTimersAsync();
+    expect(currentScreen()).toBe('home');
+    expect(app.querySelector('.order-reveal')).toBeNull();
+    expect(loadGame()).toEqual({ status: 'none' });
+    expect(loadRecentPlayers()).toEqual([]);
   });
 });
 

@@ -332,12 +332,15 @@ input {
 /*
  * Choix des numéros (évolution V1.4) : sélecteur à 3 choix, puis puces ou case
  * « Bull ». Le choix de la variante (évolution V1.5), puis le choix du jeu et
- * les réglages 301 / 501 (évolution V1.6) reprennent le même sélecteur.
+ * les réglages 301 / 501 (évolution V1.6) et ceux du Killer (évolution V1.12)
+ * reprennent le même sélecteur.
  */
 .numbers,
 .variant,
 .game-kind,
-.x01-start {
+.x01-start,
+.killer-lives,
+.killer-hits {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -349,7 +352,9 @@ input {
 .numbers legend,
 .variant legend,
 .game-kind legend,
-.x01-start legend {
+.x01-start legend,
+.killer-lives legend,
+.killer-hits legend {
   margin-bottom: 8px;
   padding: 0;
 }
@@ -357,7 +362,8 @@ input {
 .numbers-modes,
 .variant-options,
 .game-kind-options,
-.x01-presets {
+.x01-presets,
+.killer-options {
   display: flex;
   gap: 8px;
 }
@@ -365,7 +371,8 @@ input {
 .numbers-mode,
 .variant-option,
 .game-kind-option,
-.x01-preset {
+.x01-preset,
+.killer-option {
   flex: 1;
   padding: 0 4px;
 }
@@ -374,6 +381,7 @@ input {
 .variant-option[aria-pressed='true'],
 .game-kind-option[aria-pressed='true'],
 .x01-preset[aria-pressed='true'],
+.killer-option[aria-pressed='true'],
 .modifier[aria-pressed='true'],
 .target-chip[aria-pressed='true'] {
   background: var(--mark);
@@ -452,7 +460,7 @@ input {
   fill: var(--mark);
 }
 
-/* Annonce de l'ordre tiré, en grand, par-dessus l'écran ; un toucher la ferme. */
+/* Annonce d'un tirage (ordre, numéros du Killer), en grand, par-dessus l'écran ; un toucher la ferme. */
 .order-reveal {
   position: fixed;
   inset: 0;
@@ -507,6 +515,40 @@ input {
 /* 5 et 6 joueurs, écran peu haut : noms plus petits, pour que le titre et le dernier nom restent visibles. */
 @media (max-height: 780px) {
   .order-reveal:is(.count-5, .count-6) li {
+    font-size: 1.75rem;
+  }
+}
+
+/*
+ * Numéros du Killer : noms, flèches et numéros en colonnes, chaque ligne à la
+ * couleur du joueur (`--color`). La taille est portée par la liste, que
+ * fitText réduit pour que chaque nom tienne sur une ligne avec son numéro.
+ */
+.order-reveal .numbers-reveal {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  gap: 12px 0.4em;
+  font-size: 2.5rem;
+}
+
+.order-reveal .numbers-reveal li {
+  display: contents;
+  color: var(--color);
+  font-size: inherit;
+  white-space: nowrap;
+}
+
+.order-reveal .numbers-reveal li::before {
+  content: none;
+}
+
+.numbers-reveal span:last-child {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+@media (max-height: 780px) {
+  .order-reveal:is(.count-5, .count-6) .numbers-reveal {
     font-size: 1.75rem;
   }
 }
