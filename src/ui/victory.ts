@@ -1,8 +1,10 @@
 import { drawTargets, type GameNumbers } from '../cricket/numbers';
 import type { GameState } from '../cricket/types';
 import { fr } from '../i18n/fr';
+import { ranking } from '../killer/engine';
+import type { KillerState } from '../killer/types';
 import { keepScreenOn, releaseScreen } from '../platform';
-import { clearGame, loadRandomOrder, saveGame, saveX01Game } from '../storage';
+import { clearGame, loadRandomOrder, saveGame, saveKillerGame, saveX01Game } from '../storage';
 import { publishDraw } from '../tv/publish';
 import type { X01State } from '../x01/types';
 import { onBack } from './back';
@@ -10,6 +12,8 @@ import { launchConfetti } from './confetti';
 import { animateDraw, drawList, drawOrder, revealOrder } from './draw';
 import type { VictoryContext } from './game';
 import { icon } from './icons';
+import type { KillerVictoryContext } from './killer-game';
+import { announceNumbers } from './killer-numbers';
 import { normalizeNames } from './players';
 import { navigate } from './router';
 import { formatAverage, type X01VictoryContext } from './x01-game';
@@ -22,10 +26,12 @@ interface VictoryPanel {
   players: string[];
   /** Indice du gagnant dans `players`. */
   winner: number;
-  /** Titre de la liste des joueurs (« Scores finaux », « Scores restants »). */
+  /** Titre de la liste des joueurs (« Scores finaux », « Scores restants », « Classement »). */
   listTitle: string;
   /** Valeurs affichées après le nom de chaque joueur (une liste par joueur, dans l'ordre de `players`). */
   values: string[][];
+  /** Indices des joueurs dans l'ordre des lignes ; celui de `players` si absent. */
+  order?: number[];
   /**
    * Étiquettes des colonnes de valeurs, affichées sur une ligne d'en-tête
    * au-dessus des joueurs ; sans en-tête si absent.
@@ -33,8 +39,13 @@ interface VictoryPanel {
   headers?: string[];
   /** Retire la saisie gagnante (« Corriger »). */
   undo: () => void;
-  /** Sauvegarde la partie relancée par « Rejouer », les joueurs dans l'ordre `players`. */
-  saveReplay: (players: string[]) => void;
+  /**
+   * Sauvegarde la partie relancée par « Rejouer », les joueurs dans l'ordre
+   * `players`. Un jeu qui a d'abord quelque chose à annoncer l'affiche dans
+   * `container` (la fenêtre de victoire) et rend une promesse : `false` si
+   * l'écran a été quitté entre-temps, sans rien sauvegarder.
+   */
+  saveReplay: (players: string[], container: HTMLElement) => void | Promise<boolean>;
 }
 
 /**
@@ -121,16 +132,56 @@ export function showX01Victory(
 }
 
 /**
+ * Écran de victoire d'une partie de Killer : même fenêtre que celle du Cricket
+ * ({@link showVictory}), avec le classement ({@link ranking}) : le gagnant,
+ * puis les autres du dernier au premier éliminé, chacun avec sa place.
+ *
+ * - « Corriger » rend ses vies au dernier éliminé et rouvre la partie.
+ * - « Rejouer » garde les joueurs et les réglages, et tire de nouveaux numéros,
+ *   annoncés comme à la préparation ({@link announceNumbers}), après l'ordre
+ *   s'il est tiré au sort. La partie gagnée n'est remplacée qu'à la fin de
+ *   l'annonce.
+ * - « Nouvelle partie », verrou d'écran, sauvegarde et confettis : comme au
+ *   Cricket.
+ */
+export function showKillerVictory(
+  state: KillerState,
+  { screen, players, settings, undo }: KillerVictoryContext,
+  live = false,
+): void {
+  if (state.winner === null) return;
+  const order = ranking(state);
+  showPanel(
+    {
+      screen,
+      players,
+      winner: state.winner,
+      listTitle: fr.ranking,
+      values: players.map((_, player) => [fr.rank(order.indexOf(player) + 1)]),
+      order,
+      undo,
+      saveReplay: async (next, container) => {
+        const numbers = await announceNumbers(container, normalizeNames(next), settings);
+        if (numbers === null) return false;
+        saveKillerGame({ players: next, numbers, settings, log: [] });
+        return true;
+      },
+    },
+    live,
+  );
+}
+
+/**
  * Affiche la fenêtre de victoire commune aux jeux (titre, gagnant, liste des
  * joueurs, Corriger / Rejouer / Nouvelle partie, confettis si `live`) et
  * relâche le verrou d'écran. Sans effet si une fenêtre de victoire est déjà
  * affichée sur l'écran.
  *
  * Retour (Android) revient à l'accueil en gardant la partie gagnée, y compris
- * pendant le tirage au sort de « Rejouer », qui ne lance alors rien.
+ * pendant les tirages au sort de « Rejouer », qui ne lance alors rien.
  */
 function showPanel(
-  { screen, players, winner, listTitle, values, headers, undo, saveReplay }: VictoryPanel,
+  { screen, players, winner, listTitle, values, order, headers, undo, saveReplay }: VictoryPanel,
   live: boolean,
 ): void {
   if (screen.querySelector('#victory')) return;
@@ -168,11 +219,11 @@ function showPanel(
     }
     scores.append(head);
   }
-  players.forEach((playerName, player) => {
+  for (const player of order ?? players.keys()) {
     const item = document.createElement('li');
     item.className = player === winner ? 'final-score winner' : 'final-score';
     const name = document.createElement('span');
-    name.textContent = playerName;
+    name.textContent = players[player];
     item.append(name);
     for (const value of values[player]) {
       const cell = document.createElement('span');
@@ -180,7 +231,7 @@ function showPanel(
       item.append(cell);
     }
     scores.append(item);
-  });
+  }
 
   const actions = document.createElement('div');
   actions.className = 'actions';
@@ -225,13 +276,19 @@ export function nextNumbers(numbers: GameNumbers, random: () => number = Math.ra
  * « Rejouer » : nouvelle partie avec les mêmes joueurs, dans le même ordre ou,
  * avec l'ordre aléatoire (et au moins 2 joueurs), dans un ordre tiré au sort
  * après l'animation, montrée en même temps sur l'écran relié ; elle est sauvegardée par `saveReplay` puis affichée.
- * Rien n'est lancé si l'écran est quitté pendant le tirage.
+ * Rien n'est lancé si l'écran est quitté pendant un tirage ou une annonce.
+ *
+ * La fenêtre est inerte dès le départ : un second toucher ne relance rien. Les
+ * annonces vont dans son parent, pour rester touchables.
  */
 async function replay(
   panel: HTMLElement,
   players: string[],
-  saveReplay: (players: string[]) => void,
+  saveReplay: VictoryPanel['saveReplay'],
 ): Promise<void> {
+  if (panel.hasAttribute('inert')) return;
+  panel.setAttribute('inert', '');
+  const container = panel.parentElement ?? panel;
   let next = players;
   if (loadRandomOrder() && players.length > 1) {
     const title = document.createElement('h2');
@@ -245,10 +302,12 @@ async function replay(
     if (!list.isConnected) return;
     publishDraw({ players: names, order, phase: 'reveal' });
     next = order.map((i) => players[i]);
-    if (!(await revealOrder(panel.parentElement ?? panel, next))) return;
+    if (!(await revealOrder(container, next))) return;
   }
+  // Attendre seulement s'il y a une annonce : sinon la partie s'ouvre dès le toucher.
+  const saved = saveReplay(next, container);
+  if (saved && !(await saved)) return;
   releaseScreen();
-  saveReplay(next);
   navigate('game');
 }
 

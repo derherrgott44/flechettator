@@ -99,6 +99,9 @@ export const fr = {
   victory: 'Victoire !',
   finalScores: 'Scores finaux',
   finalScoresX01: 'Scores restants',
+  ranking: 'Classement',
+  /** Place au classement, à partir de 1. */
+  rank: (n: number) => (n === 1 ? '1er' : `${n}e`),
   remainingShort: 'Reste',
   averageShort: 'Moy.',
   replay: 'Rejouer',

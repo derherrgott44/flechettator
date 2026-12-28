@@ -2,22 +2,26 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type GameNumbers, classicNumbers, isValidTargets } from '../../src/cricket/numbers';
 import type { Mark, Target } from '../../src/cricket/types';
 import { fr } from '../../src/i18n/fr';
+import type { KillerEntry, KillerSettings } from '../../src/killer/types';
 import { releaseScreen } from '../../src/platform';
 import {
   loadGame,
   loadX01Preferences,
   saveGame,
+  saveKillerGame,
   saveNumbersSettings,
   saveRandomOrder,
   saveVariant,
   saveX01Game,
   saveX01Preferences,
 } from '../../src/storage';
-import type { DrawMessage } from '../../src/tv/protocol';
+import type { DrawMessage, NumbersMessage } from '../../src/tv/protocol';
 import { onPublish } from '../../src/tv/publish';
 import { onVictory } from '../../src/ui/game';
+import { onKillerVictory } from '../../src/ui/killer-game';
+import { NUMBERS_MS } from '../../src/ui/killer-numbers';
 import { currentScreen, navigate } from '../../src/ui/router';
-import { nextNumbers, showVictory, showX01Victory } from '../../src/ui/victory';
+import { nextNumbers, showKillerVictory, showVictory, showX01Victory } from '../../src/ui/victory';
 import { onX01Victory } from '../../src/ui/x01-game';
 import type { X01Settings } from '../../src/x01/types';
 import { installCloseWatcher, pressBack } from './fake-close-watcher';
@@ -553,5 +557,197 @@ describe('victoire 301 / 501', () => {
       vi.useRealTimers();
       vi.restoreAllMocks();
     }
+  });
+});
+
+describe('victoire Killer', () => {
+  const PLAYERS = ['Tom', 'Léa', 'Max', 'Zoé'];
+  const NUMBERS = [8, 15, 3, 20];
+  const SETTINGS: KillerSettings = { lives: 3, doublesOnly: false };
+  /** Durée du mélange de l'ordre, pause finale comprise, arrondie au-dessus (ms). */
+  const SHUFFLE_MS = 2600;
+  const END: KillerEntry = { kind: 'end' };
+  const triple = (segment: number): KillerEntry => ({ kind: 'dart', segment, multiplier: 3 });
+  /** Léa devient Killer, élimine Max puis Tom ; Zoé passe, et Léa n'a plus qu'à éliminer Zoé. */
+  const ALMOST: KillerEntry[] = [END, triple(15), triple(3), triple(8), END];
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    fakeCanvas();
+    installCloseWatcher();
+    onKillerVictory(showKillerVictory);
+  });
+  afterEach(() => {
+    onKillerVictory(null);
+    onPublish(null);
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  /** Ouvre la partie et fait gagner Léa par une dernière touche à l'écran. */
+  function winKiller(): void {
+    saveKillerGame({ players: PLAYERS, numbers: NUMBERS, settings: SETTINGS, log: ALMOST });
+    navigate('game');
+    click('.killer-row[data-player="3"] button[data-multiplier="3"]');
+  }
+
+  function savedKiller() {
+    const saved = loadGame();
+    if (saved.status !== 'ok' || saved.game.game !== 'killer') throw new Error('aucune partie de Killer sauvegardée');
+    return saved.game;
+  }
+
+  /** Lignes « nom → numéro » de l'annonce affichée. */
+  function announced(): (string | null)[] {
+    return [...app.querySelectorAll('.numbers-reveal li')].map((li) => li.textContent);
+  }
+
+  it('affiche le gagnant puis le classement, du dernier au premier éliminé', () => {
+    winKiller();
+    const overlay = app.querySelector('#victory')!;
+    expect(overlay.querySelector('.winner-name')?.textContent).toBe('Léa');
+    expect(overlay.querySelector('h3')?.textContent).toBe('Classement');
+    const lines = [...overlay.querySelectorAll('.final-scores > li')].map((li) =>
+      [...li.children].map((el) => el.textContent).join(' '),
+    );
+    expect(lines).toEqual(['Léa 1er', 'Zoé 2e', 'Tom 3e', 'Max 4e']);
+    const winners = [...overlay.querySelectorAll('.final-score.winner')];
+    expect(winners.map((li) => li.firstElementChild?.textContent)).toEqual(['Léa']);
+    expect(overlay.querySelector('.victory-panel')!.classList).toContain('count-4');
+    expect(overlay.querySelector('#confetti')).not.toBeNull();
+  });
+
+  it('se réaffiche sans confettis à la reprise d’une partie gagnée', () => {
+    winKiller();
+    navigate('game');
+    expect(app.querySelector('#victory .winner-name')?.textContent).toBe('Léa');
+    expect(app.querySelector('#confetti')).toBeNull();
+  });
+
+  it('« Corriger » rouvre la partie, « Rétablir » rouvre la victoire', () => {
+    winKiller();
+    const won = savedKiller();
+    click('#victory-undo');
+    expect(app.querySelector('#victory')).toBeNull();
+    expect(savedKiller().log).toEqual(won.log.slice(0, -1));
+    const hit = app.querySelector<HTMLButtonElement>('.killer-row[data-player="3"] button[data-multiplier="3"]')!;
+    expect(hit.disabled).toBe(false);
+    click('#redo');
+    expect(app.querySelectorAll('#victory')).toHaveLength(1);
+    expect(savedKiller()).toEqual(won);
+  });
+
+  it('« Rejouer » annonce de nouveaux numéros puis relance avec les mêmes joueurs et réglages', async () => {
+    winKiller();
+    const won = savedKiller();
+    const sent: (NumbersMessage | string)[] = [];
+    onPublish((message) => sent.push(message.t === 'numbers' ? message : message.t));
+    // random() = 0 : Fisher-Yates sur 1 à 20 commence par 2, 3, 4, 5.
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    click('#replay');
+    expect(announced()).toEqual(['Tom → 2', 'Léa → 3', 'Max → 4', 'Zoé → 5']);
+    expect(sent).toEqual([{ t: 'numbers', players: PLAYERS, numbers: [2, 3, 4, 5], settings: SETTINGS }]);
+    await vi.advanceTimersByTimeAsync(NUMBERS_MS - 1);
+    expect(savedKiller()).toEqual(won);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(currentScreen()).toBe('game');
+    expect(app.querySelector('#victory, .order-reveal')).toBeNull();
+    expect(savedKiller()).toEqual({ ...won, numbers: [2, 3, 4, 5], log: [] });
+    expect(sent.slice(1)).toEqual(['state']);
+  });
+
+  it('« Rejouer » avec l’ordre aléatoire annonce l’ordre, puis les numéros dans cet ordre', async () => {
+    saveRandomOrder(true);
+    winKiller();
+    const sent: string[] = [];
+    onPublish((message) => sent.push(message.t === 'draw' ? message.phase : message.t));
+    // random() = 0 : Fisher-Yates sur 4 joueurs → [1, 2, 3, 0].
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    click('#replay');
+    await vi.advanceTimersByTimeAsync(SHUFFLE_MS);
+    expect(app.querySelector('#order-reveal-title')?.textContent).toBe('Ordre de jeu');
+    expect(announced()).toEqual([]);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(app.querySelectorAll('.order-reveal')).toHaveLength(1);
+    expect(announced()).toEqual(['Léa → 2', 'Max → 3', 'Zoé → 4', 'Tom → 5']);
+    await vi.advanceTimersByTimeAsync(NUMBERS_MS);
+    expect(currentScreen()).toBe('game');
+    expect(savedKiller()).toMatchObject({ players: ['Léa', 'Max', 'Zoé', 'Tom'], numbers: [2, 3, 4, 5], log: [] });
+    expect(sent).toEqual(['shuffle', 'reveal', 'numbers', 'state']);
+  });
+
+  it.each([
+    ['sans ordre aléatoire', false, ['numbers', 'state']],
+    ['avec l’ordre aléatoire', true, ['shuffle', 'reveal', 'numbers', 'state']],
+  ])('un double toucher sur « Rejouer » ne lance qu’une partie, %s', async (_, random, expected) => {
+    saveRandomOrder(random);
+    winKiller();
+    const sent: string[] = [];
+    onPublish((message) => sent.push(message.t === 'draw' ? message.phase : message.t));
+    const replay = app.querySelector<HTMLButtonElement>('#replay')!;
+    replay.click();
+    replay.click();
+    await vi.advanceTimersByTimeAsync(200);
+    replay.click();
+    await vi.runAllTimersAsync();
+    expect(sent).toEqual(expected);
+    expect(currentScreen()).toBe('game');
+    expect(savedKiller().log).toEqual([]);
+  });
+
+  it.each([
+    ['le mélange', true, 1000],
+    ['l’annonce de l’ordre', true, SHUFFLE_MS + 1000],
+    ['l’annonce des numéros', true, SHUFFLE_MS + 3000 + 1000],
+    ['l’annonce des numéros, sans ordre aléatoire', false, 1000],
+  ])('« Rejouer », Retour pendant %s : accueil, partie gagnée gardée', async (_, random, ms) => {
+    saveRandomOrder(random);
+    winKiller();
+    const won = savedKiller();
+    click('#replay');
+    await vi.advanceTimersByTimeAsync(ms);
+    pressBack();
+    expect(currentScreen()).toBe('home');
+    await vi.runAllTimersAsync();
+    expect(currentScreen()).toBe('home');
+    expect(savedKiller()).toEqual(won);
+    // La partie reprise rouvre la victoire, d'où l'on peut rejouer.
+    navigate('game');
+    click('#replay');
+    await vi.runAllTimersAsync();
+    expect(savedKiller().log).toEqual([]);
+  });
+
+  it('pendant l’annonce, la fenêtre est inerte et l’annonce reste touchable', async () => {
+    winKiller();
+    click('#replay');
+    const reveal = app.querySelector<HTMLElement>('.order-reveal')!;
+    expect(app.querySelector('#replay')!.closest('[inert]')).not.toBeNull();
+    expect(reveal.closest('[inert]')).toBeNull();
+    await vi.advanceTimersByTimeAsync(300);
+    reveal.click();
+    await flush();
+    expect(savedKiller().log).toEqual([]);
+  });
+
+  it('le verrou d’écran est relâché à la victoire et repris par la partie relancée', async () => {
+    const releases = fakeWakeLock();
+    winKiller();
+    await flush();
+    const before = releases.length;
+    expect(releases.every((release) => release.mock.calls.length > 0)).toBe(true);
+    click('#replay');
+    await vi.advanceTimersByTimeAsync(NUMBERS_MS);
+    await flush();
+    expect(releases).toHaveLength(before + 1);
+    expect(releases.at(-1)).not.toHaveBeenCalled();
+  });
+
+  it('« Nouvelle partie » efface la sauvegarde et ouvre la préparation', () => {
+    winKiller();
+    click('#new-game');
+    expect(loadGame().status).toBe('none');
+    expect(currentScreen()).toBe('setup');
   });
 });

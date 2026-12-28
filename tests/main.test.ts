@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { saveKillerGame } from '../src/storage';
 import { navigate } from '../src/ui/router';
 
 // Module virtuel de vite-plugin-pwa, présent au build seulement.
@@ -31,4 +32,19 @@ it('thème de Noël posé au démarrage, puis réévalué à chaque changement d
   vi.setSystemTime(new Date(2027, 11, 1));
   navigate('home');
   expect(themed()).toBe(true);
+});
+
+it('une partie de Killer gagnée ouvre la fenêtre de victoire', async () => {
+  await import('../src/main');
+  saveKillerGame({
+    players: ['Tom', 'Léa'],
+    numbers: [8, 15],
+    settings: { lives: 3, doublesOnly: false },
+    log: [
+      { kind: 'dart', segment: 8, multiplier: 1 },
+      { kind: 'dart', segment: 15, multiplier: 3 },
+    ],
+  });
+  navigate('game');
+  expect(document.querySelector('#victory .winner-name')?.textContent).toBe('Tom');
 });
