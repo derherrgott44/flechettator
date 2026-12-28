@@ -1,6 +1,6 @@
 # Le Fléchettator — Évolution V1.12 : Killer, et 6 joueurs partout
 
-*Rédigé le 2026-12-28, à partir de l'atelier avec le product owner. Complète les cahiers V1, Cricket, 301 / 501 et écran télé. Validé par le PO le 2026-12-28 ; versions des animations à choisir sur maquettes.*
+*Rédigé le 2026-12-28, à partir de l'atelier avec le product owner. Complète les cahiers V1, Cricket, 301 / 501 et écran télé. Validé par le PO le 2026-12-28 ; animations choisies par lui sur maquettes le même jour (§ 6.1).*
 
 ## 1. Intention
 
@@ -71,12 +71,12 @@ Après « Commencer » (et le tirage de l'ordre s'il y en a un), un panneau plei
 ▶ Léa · fléchette 2/3
  8  Tom  🔪 ♥♥♥♡♡   [×1][×2][×3]
 15  Léa     ♥♥♥♥♥   [×1][×2][×3]
- 3  Max  éliminé
+ 3  Max     K.O.
 [        Joueur suivant        ]
 [Corriger] [Rétablir] [Quitter]
 ```
 
-- Une ligne par joueur, dans l'ordre de jeu, à sa couleur : numéro, nom, signe Killer, vies, touches. Le joueur actif est mis en évidence. Un éliminé est grisé, sans touches.
+- Une ligne par joueur, dans l'ordre de jeu, à sa couleur : numéro, nom, signe Killer, vies, touches. Le joueur actif est mis en évidence. Un éliminé est grisé, marqué « K.O. », sans touches.
 - « Doubles seulement » : une seule touche par ligne, « Double ».
 - Tant que le joueur actif n'est pas Killer, seules les touches de **son** numéro sont actives.
 - Chaque touche vaut une fléchette. Après la 3ᵉ, la main passe seule. **« Joueur suivant »** termine la volée avant (fléchettes ratées, ou hors des numéros en jeu) ; il n'y a pas de touche « Raté », comme au 301 / 501.
@@ -88,27 +88,33 @@ Fenêtre commune aux jeux. Sous le gagnant, le **classement** : le gagnant, puis
 
 ## 6. Écran télé
 
-En haut : « Killer », puis le nombre de vies et « Doubles seulement » s'il y a lieu. Dessous, une **carte par joueur** à sa couleur : numéro en très grand, nom, vies en cœurs, signe Killer. Le joueur actif est mis en avant, avec ses fléchettes restantes. Un éliminé reste en place, gris et barré.
+En haut : « Killer », puis le nombre de vies et « Doubles seulement » s'il y a lieu. Dessous, une **carte par joueur** à sa couleur : numéro en très grand, nom, vies en cœurs, signe Killer. Le joueur actif est mis en avant, avec ses fléchettes restantes. Un éliminé reste en place, grisé, numéro barré, avec un tampon rouge **« K.O. »** à la place de ses cœurs *(décision PO)*.
 
 Cartes : une rangée pour 2 ou 3 joueurs, 2 × 2 pour 4, 3 × 2 pour 5 et 6.
 
 ### 6.1 Animations
 
-| Moment | Ce qu'on voit | Durée max |
-|---|---|---|
-| Tirage des numéros | Les numéros défilent comme une machine à sous et s'arrêtent un par un | 4 s |
-| Devient Killer | La carte s'embrase, « KILLER ! » en grand à la couleur du joueur | 1,8 s |
-| Attaque | Une fléchette file de la carte de l'attaquant à celle de la victime, qui tremble ; un cœur se brise par vie perdue, en cascade | 1,5 s |
-| Se touche lui-même | La fléchette part et revient en boomerang, « Aïe ! », les cœurs se brisent | 1,8 s |
-| Élimination | L'écran s'assombrit autour de la carte, qui se fissure et tombe ; « Éliminé » | 2,5 s |
-| Duel final | Les deux derniers face à face, « VS » au centre | 2,5 s |
-| Victoire | Animations actuelles, puis l'écran final avec le classement | inchangée |
+Vingt et une animations, choisies par le PO sur maquettes jouables, qui font foi pour le dessin et le rythme.
 
-- **Enchaînement** : attaque, puis élimination, puis duel ou victoire. Le duel ne vient que si la partie a commencé à 3 joueurs ou plus.
+| Moment | Animations (durée) |
+|---|---|
+| Tirage des numéros | Machine à sous (4 s) |
+| Devient Killer | Tampon (1,5 s) |
+| Attaque | Fléchette (1,5 s), Coup de lame (1,4 s), Cible verrouillée (1,7 s), Éclair (1,4 s), Laser (1,5 s), Étoiles de ninja (1,5 s), Missile (1,9 s) |
+| Se touche lui-même | Sonné (1,9 s), Court-circuit (1,7 s), Hara-kiri (4,5 s), Sabordage (4,9 s) |
+| Élimination, « K.O. » compris | Carte brisée (4,1 s), Coup de sabre (4 s) |
+| Duel final | Choc VS (2,5 s), Western (4,1 s), Bras de fer (2,9 s), Béliers (2,7 s), Jeu de combat avec portraits (6,9 s), Chevaliers (5,5 s) |
+| Victoire | Animations actuelles, puis l'écran final avec le classement |
+
+- **Tirage au hasard** quand un moment a plusieurs animations, sans jouer deux fois de suite la même *(décision PO)*.
+- **« K.O. »** : toute élimination finit par un écran sombre, le nom à la couleur du joueur et un grand tampon rouge « K.O. » *(décision PO : mot neutre, ni « éliminé » ni « hors jeu »)*.
+- Un cœur se brise par vie perdue, en cascade, quelle que soit l'animation.
+- **Enchaînement** : attaque (ou « se touche lui-même »), puis élimination, puis duel ou victoire ; jusqu'à 16 secondes au plus long, qu'une nouvelle touche abrège. Le duel ne vient que si la partie a commencé à 3 joueurs ou plus.
 - Une nouvelle **touche** arrête l'animation et joue la sienne. **« Joueur suivant » ne la coupe pas** : la main passe sur les cartes, et le spectacle va au bout *(choix assistant : il suit souvent de près la dernière touche, et couperait l'élimination ou le duel)*. « Corriger » arrête tout. L'écran final d'une animation est toujours celui de l'état reçu sans animation.
 - Pas d'animation après « Corriger », « Rétablir », ni à la reprise ou à la reconnexion.
 - Animations réduites : aucune, l'état s'affiche directement.
-- Fluidité sur Fire Stick : seuls des déplacements, agrandissements et opacités sont animés. Comme pour le tirage et la victoire, la neige disparaît pendant ce qui occupe tout l'écran (tirage, « KILLER ! », élimination, duel), pas pendant une attaque.
+- Fluidité sur Fire Stick : déplacements, agrandissements et opacités, ou dessin image par image comme pour la victoire. La neige disparaît pendant ce qui occupe tout l'écran (tirage, « KILLER », Hara-kiri, Sabordage, élimination, duel), pas pendant les autres animations.
+- Les animations sont téléchargées à part par la télé, dès qu'un téléphone est relié. Si elles manquent, l'état s'affiche directement.
 
 ### 6.2 Liaison
 - La partie de Killer est transmise comme les autres ; le tirage des numéros a son propre message.
@@ -133,7 +139,7 @@ Mesuré le 2026-12-28 sur les écrans actuels, limite portée à 6 dans une copi
 
 - Aucune nouvelle dépendance ; tout fonctionne hors ligne.
 - Une partie de Cricket ou de 301 / 501 en cours survit à la mise à jour.
-- Poids gzip : application toujours **sous 50 Ko** (34,5 aujourd'hui) ; budget de la télé porté de 40 à **50 Ko** (39,0 aujourd'hui).
+- Poids gzip : application toujours **sous 50 Ko** (34,5 aujourd'hui) ; budget de la télé porté de 40 à **50 Ko** (39,0 aujourd'hui), plus **40 Ko** pour les animations du Killer, téléchargées à part *(choix assistant : la sélection pèse environ 35 Ko)*.
 
 ## 9. Vérifications
 
@@ -152,4 +158,4 @@ Les trois étapes se font sur une branche et sont mises en ligne **ensemble**, a
 
 ## 11. Laissé au développeur
 
-Dessin exact des cartes, des flammes et de la fissure ; tons exacts des deux couleurs ; organisation des fichiers, en suivant celle du 301 / 501.
+Dessin exact des cartes, adaptation des animations de la maquette aux dispositions de 2 à 6 cartes ; tons exacts des deux couleurs ; organisation des fichiers, en suivant celle du 301 / 501.
