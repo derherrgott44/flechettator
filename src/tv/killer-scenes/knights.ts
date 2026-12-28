@@ -471,7 +471,7 @@ function sparksFrom([x, y]: Point, born: number, count: number, seconds: number,
   });
 }
 
-/** Toutes les étincelles du duel dans un seul canvas, au lieu d'un par gerbe (`sparks`) : jusqu'à sept à la fois. */
+/** Toutes les étincelles du duel dans un seul canvas, au lieu d'un par gerbe : jusqu'à sept à la fois. */
 function allSparks(stage: SceneStage): void {
   const first = HIT_TIMES[0];
   const bits = HITS.flatMap(({ time, at }) =>

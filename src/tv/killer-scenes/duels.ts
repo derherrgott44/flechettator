@@ -199,7 +199,8 @@ export const rams: SceneInfo = {
         ring(stage, [CLASH_X, CLASH_Y], '#fff', 230, 400);
       });
     }
-    stage.at(1700, () => cry(stage, fr.faceToFace, 104, 'left:0;top:50px;width:960px;color:#ffd23f', 650));
+    // Effacé quand les cartes repartent : celles du haut passent à cet endroit.
+    stage.at(1600, () => cry(stage, fr.faceToFace, 104, 'left:0;top:50px;width:960px;color:#ffd23f', 570));
     fade(stage, night, 2350);
   },
 };

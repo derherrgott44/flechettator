@@ -1,7 +1,40 @@
 /// <reference types="vitest/config" />
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { appVersion } from './scripts/version.mjs';
+
+/** Point d'entrée des animations du Killer, que la télé charge à part (src/tv/killer-show.ts). */
+const KILLER_SCENES = 'src/tv/killer-scenes/index.ts';
+
+/**
+ * Module `virtual:killer-scenes-url` : adresse du fichier des animations du
+ * Killer, que l'`import()` ne donne pas ; la télé en a besoin pour réessayer.
+ * À la construction, elle n'est connue qu'une fois tous les fichiers nommés :
+ * un repère tient sa place jusque-là. Le nom du script de la télé reste juste,
+ * car il dépend déjà de cette adresse par l'`import()`.
+ */
+function killerScenesUrl(): Plugin {
+  const id = 'virtual:killer-scenes-url';
+  const mark = '__KILLER_SCENES_URL__';
+  let base = '/';
+  let url = mark;
+  return {
+    name: 'killer-scenes-url',
+    configResolved(config) {
+      base = config.base;
+      if (config.command === 'serve') url = base + KILLER_SCENES;
+    },
+    resolveId: (source) => (source === id ? `\0${id}` : null),
+    load: (source) => (source === `\0${id}` ? `export default ${JSON.stringify(url)}` : null),
+    generateBundle(_options, bundle) {
+      const chunks = Object.values(bundle).filter((file) => file.type === 'chunk');
+      const scenes = chunks.find(({ facadeModuleId }) => facadeModuleId?.endsWith(`/${KILLER_SCENES}`));
+      const users = chunks.filter(({ code }) => code.includes(mark));
+      if (!scenes || users.length === 0) this.error('Adresse des animations du Killer introuvable');
+      for (const chunk of users) chunk.code = chunk.code.replaceAll(mark, base + scenes.fileName);
+    },
+  };
+}
 
 // Serveur de développement (et tests) : « -dev », le code peut différer du commit.
 export default defineConfig(({ command }) => ({
@@ -15,7 +48,7 @@ export default defineConfig(({ command }) => ({
       output: {
         // Animations du Killer, que la télé charge à part (src/tv/killer-show.ts).
         chunkFileNames: ({ facadeModuleId }) =>
-          facadeModuleId?.endsWith('/killer-scenes/index.ts')
+          facadeModuleId?.endsWith(`/${KILLER_SCENES}`)
             ? 'assets/tv-killer-[hash].js'
             : 'assets/[name]-[hash].js',
         // Préfixes « tv- » et « peer- » : fichiers propres à la télé, hors du précache
@@ -31,6 +64,7 @@ export default defineConfig(({ command }) => ({
     },
   },
   plugins: [
+    killerScenesUrl(),
     VitePWA({
       // Mise à jour à la demande : l'application décide quand recharger (src/pwa.ts).
       registerType: 'prompt',

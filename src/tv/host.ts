@@ -1,5 +1,6 @@
 import { loadTvHostCode, saveTvHostCode } from '../storage';
 import { SILENCE_MS, TV_PROTOCOL, isTvCode, parsePhoneMessage, type TvMessage } from './protocol';
+import { armReload, disarmReload } from './reload';
 import type { LinkState, TvScreen } from './screens';
 import { peerTransport, type Channel, type Transport, type TransportError } from './transport';
 
@@ -26,25 +27,6 @@ function ownCode(): string {
   const code = newCode();
   saveTvHostCode(code);
   return code;
-}
-
-/** Vrai si le rechargement est permis ; faux s'il a déjà eu lieu ou ne peut pas être noté. */
-function armReload(): boolean {
-  try {
-    if (sessionStorage.getItem(RELOADED_KEY) !== null) return false;
-    sessionStorage.setItem(RELOADED_KEY, '1');
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function disarmReload(): void {
-  try {
-    sessionStorage.removeItem(RELOADED_KEY);
-  } catch {
-    // sessionStorage inaccessible : rien n'y a été noté.
-  }
 }
 
 /** Téléphone qui a la main. */
@@ -120,12 +102,12 @@ export function startTvHost(
     }
     phoneSeen = true;
     if (message.v !== TV_PROTOCOL) {
-      if (armReload()) return reload();
+      if (armReload(RELOADED_KEY)) return reload();
       from.link = 'outdated';
       setLink('outdated');
       return;
     }
-    disarmReload();
+    disarmReload(RELOADED_KEY);
     from.link = 'connected';
     setLink('connected');
     screen.show(message);

@@ -1,3 +1,4 @@
+import scenesUrl from 'virtual:killer-scenes-url';
 import type { KillerEvent } from '../killer/types';
 import { svgElement } from '../ui/board';
 import { element } from './dom';
@@ -80,17 +81,48 @@ export function pickScene(
 }
 
 let loading: Promise<Scenes | null> | null = null;
+let failedLoads = 0;
+let missing = false;
 
-/** Charge les animations une seule fois ; après un échec (`null`), le prochain appel réessaie. */
+/**
+ * Charge les animations une seule fois ; après un échec (`null`), le prochain
+ * appel réessaie. Chrome garde l'échec d'un `import()` jusqu'au rechargement de
+ * la page : l'adresse change alors, pour interroger vraiment le réseau. Le code
+ * partagé avec la page n'est pas chargé une seconde fois : le fichier le
+ * demande toujours à la même adresse.
+ */
 export function loadScenes(): Promise<Scenes | null> {
-  loading ??= import('./killer-scenes/index').then(
-    ({ scenes }) => scenes,
+  if (loading) return loading;
+  const url = failedLoads > 0 ? `${scenesUrl}?${failedLoads}` : scenesUrl;
+  const file: Promise<typeof import('./killer-scenes/index')> =
+    failedLoads > 0 ? import(/* @vite-ignore */ url) : import('./killer-scenes/index');
+  loading = file.then(
+    ({ scenes }) => {
+      missing = false;
+      return scenes;
+    },
     () => {
+      missing = isMissing(url);
+      failedLoads++;
       loading = null;
       return null;
     },
   );
   return loading;
+}
+
+/**
+ * Vrai si, au dernier chargement, le serveur a répondu que le fichier n'existe
+ * pas : une nouvelle version a été mise en ligne depuis l'ouverture de la page.
+ */
+export function scenesMissing(): boolean {
+  return missing;
+}
+
+/** Réponse 404 à la demande de `url` ; faux si le réseau est coupé ou si le navigateur ne le dit pas. */
+function isMissing(url: string): boolean {
+  const entry = performance.getEntriesByName?.(new URL(url, location.href).href, 'resource').at(-1);
+  return (entry as PerformanceResourceTiming | undefined)?.responseStatus === 404;
 }
 
 /**

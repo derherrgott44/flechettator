@@ -307,44 +307,6 @@ export function ring(stage: SceneStage, [x, y]: Point, color: string, radius = 1
   removeAfter(stage.animate(box, frames, ms), box);
 }
 
-/** Gerbe d'étincelles qui retombent, pendant `seconds` s ; `speed` en px/s. */
-export function sparks(stage: SceneStage, [x, y]: Point, count = 60, seconds = 0.9, speed = 620): void {
-  const bits = Array.from({ length: count }, () => {
-    const angle = random(0, 2 * Math.PI);
-    const v = speed * random(0.2, 1);
-    return {
-      x,
-      y,
-      vx: Math.cos(angle) * v,
-      vy: Math.sin(angle) * v - 120,
-      life: random(0.35, 1) * seconds,
-      width: random(1.5, 4),
-    };
-  });
-  stage.paint(
-    seconds,
-    (ctx, t, dt) => {
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.lineCap = 'round';
-      for (const bit of bits) {
-        if (t > bit.life) continue;
-        bit.vy += 1100 * dt;
-        bit.x += bit.vx * dt;
-        bit.y += bit.vy * dt;
-        const age = t / bit.life;
-        ctx.globalAlpha = 1 - age;
-        ctx.strokeStyle = age < 0.35 ? '#fff6cf' : age < 0.7 ? '#ffc23a' : '#ff6a14';
-        ctx.lineWidth = bit.width;
-        ctx.beginPath();
-        ctx.moveTo(bit.x, bit.y);
-        ctx.lineTo(bit.x - bit.vx * 0.035, bit.y - bit.vy * 0.035);
-        ctx.stroke();
-      }
-    },
-    0.6,
-  );
-}
-
 /** Fléchette qui file de `from` à `to`, la pointe en avant. */
 export function flyDart(stage: SceneStage, color: string, from: Point, to: Point, ms = 420): HTMLElement {
   const angle = (Math.atan2(to[1] - from[1], to[0] - from[0]) * 180) / Math.PI + 180;

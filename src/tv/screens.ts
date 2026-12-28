@@ -17,9 +17,10 @@ import { element } from './dom';
 import { showDraw } from './draw';
 import { canAnimate, landingSpot, throwDart, traceMark } from './effects';
 import { killerBody } from './killer';
-import { cuesFor, loadScenes, playShow, type Cue, type Scenes } from './killer-show';
+import { cuesFor, loadScenes, playShow, scenesMissing, type Cue, type Scenes } from './killer-show';
 import { noelDecor, snowcap, wreath } from './noel';
 import type { DrawMessage, NumbersMessage, StateMessage } from './protocol';
+import { armReload, disarmReload } from './reload';
 import { targetSvg } from './target';
 
 /**
@@ -62,6 +63,9 @@ function logo(): HTMLElement {
   img.alt = fr.appName;
   return img;
 }
+
+/** Indicateur de session : la page a déjà été rechargée pour retrouver les animations du Killer. */
+const SCENES_RELOADED_KEY = 'flechettator.tvReloadedScenes';
 
 /** Jeu et variante de la partie, affichés en haut de l'écran. */
 function gameTitle(game: SavedGame): { title: string; tags: string[] } {
@@ -336,7 +340,9 @@ function fitAll(container: HTMLElement): void {
  * l'état d'avant, puis l'élimination et le duel sur l'état reçu. « Joueur
  * suivant » ne les coupe pas : la carte active change aussitôt, le reste à la
  * fin. Leur fichier est demandé dès qu'un téléphone est relié ; tant qu'il
- * manque, l'état s'affiche directement.
+ * manque, l'état s'affiche directement. S'il n'existe plus sur le serveur
+ * (nouvelle version mise en ligne), la page se recharge une fois (`reload`),
+ * mais jamais tant qu'une partie ou un tirage est affiché.
  *
  * Un tirage au sort (ordre de jeu, numéros du Killer) remplace la partie
  * affichée, qui est oubliée ; seul un nouvel état ou un autre tirage y met fin.
@@ -349,7 +355,7 @@ function fitAll(container: HTMLElement): void {
  * pendant les effets de fléchette et de marque ni le message de volée, qui
  * reviennent sans cesse.
  */
-export function createTvScreen(root: HTMLElement): TvScreen {
+export function createTvScreen(root: HTMLElement, reload: () => void = () => location.reload()): TvScreen {
   let link: LinkState = 'waiting';
   let code = '';
   let game: SavedGame | null = null;
@@ -732,6 +738,8 @@ export function createTvScreen(root: HTMLElement): TvScreen {
     const result = game && finalResult(game);
     if (!game || !showsGame()) {
       place(noticeFor());
+      // Écran libre : le fichier est redemandé, pour ne recharger la page que si le serveur répond.
+      if (scenesMissing()) requestScenes();
     } else if (result) {
       updateBanner();
       showVictory(game, result, live);
@@ -758,9 +766,19 @@ export function createTvScreen(root: HTMLElement): TvScreen {
     return false;
   };
 
-  /** Demande les animations du Killer, sans les attendre ; après un échec, l'appel suivant réessaie. */
+  /**
+   * Demande les animations du Killer, sans les attendre ; après un échec, l'appel
+   * suivant interroge de nouveau le réseau. Fichier disparu du serveur et écran
+   * libre : la page se recharge, une seule fois tant qu'elles n'ont pas été
+   * obtenues.
+   */
   const requestScenes = (): void => {
-    if (!scenes && canAnimate()) void loadScenes().then((loaded) => (scenes = loaded));
+    if (scenes || !canAnimate()) return;
+    void loadScenes().then((loaded) => {
+      scenes = loaded;
+      if (loaded) disarmReload(SCENES_RELOADED_KEY);
+      else if (scenesMissing() && !showsGame() && armReload(SCENES_RELOADED_KEY)) reload();
+    });
   };
 
   render(false);

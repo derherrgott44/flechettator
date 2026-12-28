@@ -955,6 +955,89 @@ describe('Killer', () => {
       vi.resetModules();
     });
 
+    describe('fichier disparu du serveur (404)', () => {
+      let reload: ReturnType<typeof vi.fn<() => void>>;
+      let show: typeof import('../../src/tv/killer-show');
+
+      /** Page télé neuve, dont le fichier d'animations n'existe plus. */
+      async function open(): Promise<void> {
+        vi.resetModules();
+        const screens = await import('../../src/tv/screens');
+        show = await import('../../src/tv/killer-show');
+        root.replaceChildren();
+        tv = screens.createTvScreen(root, reload);
+        tv.setLink('connected');
+      }
+
+      /** Attend la réponse à la demande en cours, ou en fait une. */
+      const answered = async (): Promise<void> => {
+        await show.loadScenes();
+        await Promise.resolve();
+      };
+
+      beforeEach(() => {
+        sessionStorage.clear();
+        reload = vi.fn<() => void>();
+        const missing = 'data:text/javascript,throw new Error("fichier absent")//';
+        vi.doMock('virtual:killer-scenes-url', () => ({ default: missing }));
+        vi.doMock('../../src/tv/killer-scenes/index', () => {
+          throw new Error('fichier absent');
+        });
+        performance.getEntriesByName = () => [{ responseStatus: 404 }] as unknown as PerformanceEntryList;
+      });
+
+      afterEach(() => {
+        delete (performance as Partial<Performance>).getEntriesByName;
+        vi.doUnmock('virtual:killer-scenes-url');
+        vi.doUnmock('../../src/tv/killer-scenes/index');
+        vi.resetModules();
+        sessionStorage.clear();
+      });
+
+      it('écran libre : la page se recharge, une seule fois', async () => {
+        await open();
+        tv.show(message(null));
+        await answered();
+        expect(reload).toHaveBeenCalledTimes(1);
+        await open(); // page rechargée
+        tv.show(message(null));
+        await answered();
+        tv.show(message(null));
+        await answered();
+        expect(reload).toHaveBeenCalledTimes(1);
+      });
+
+      it('partie ou tirage affiché, même liaison perdue : seulement une fois l’écran libre', async () => {
+        await open();
+        tv.show(message(killer([dart(8)])));
+        await answered();
+        play([dart(8), dart(15, 2)]);
+        expect(hearts(1)).toBe(3);
+        await answered();
+        tv.setLink('lost');
+        tv.setLink('connected');
+        await answered();
+        tv.numbers({ t: 'numbers', players: NAMES.slice(0, 3), numbers: NUMBERS.slice(0, 3), settings: { lives: 5, doublesOnly: false } });
+        await answered();
+        play(won);
+        await answered();
+        expect(reload).not.toHaveBeenCalled();
+        tv.show(message(null));
+        await answered();
+        expect(reload).toHaveBeenCalledTimes(1);
+      });
+
+      it('réseau coupé quand l’écran se libère : pas de rechargement', async () => {
+        await open();
+        tv.show(message(killer([dart(8)])));
+        await answered();
+        performance.getEntriesByName = () => [{ responseStatus: 0 }] as unknown as PerformanceEntryList;
+        tv.show(message(null));
+        await answered();
+        expect(reload).not.toHaveBeenCalled();
+      });
+    });
+
     it('animation en erreur : l’état s’affiche, la victoire aussi', () => {
       Element.prototype.animate = () => {
         throw new Error('animation refusée');

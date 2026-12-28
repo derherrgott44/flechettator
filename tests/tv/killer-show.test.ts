@@ -114,7 +114,72 @@ describe('tirage de l’animation', () => {
 describe('chargement', () => {
   afterEach(() => {
     vi.doUnmock('../../src/tv/killer-scenes/index');
+    vi.doUnmock('virtual:killer-scenes-url');
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
     vi.resetModules();
+  });
+
+  /** Tests qui ont appelé {@link failingLoads}. */
+  let pages = 0;
+
+  /**
+   * Fichier des animations absent. Chrome garde l'échec d'une adresse, ce que
+   * `vi.doMock` n'imite pas : les essais suivants chargent un module `data:`, que
+   * Node garde de même, et qui note son adresse dans `asked`. Le `//` final
+   * neutralise le « ?1 » ajouté après un échec ; le numéro qui le suit distingue
+   * les tests, qui partagent la mémoire de Node.
+   */
+  async function failingLoads() {
+    const asked: string[] = [];
+    const server = { up: false };
+    vi.stubGlobal('askScenes', (url: string) => {
+      asked.push(url.slice(url.lastIndexOf('?')));
+      if (!server.up) throw new Error('hors ligne');
+      return { found: {} };
+    });
+    vi.resetModules();
+    vi.doMock('../../src/tv/killer-scenes/index', () => {
+      throw new Error('hors ligne');
+    });
+    vi.doMock('virtual:killer-scenes-url', () => ({
+      default: 'data:text/javascript,export const scenes=globalThis.askScenes(import.meta.url)//' + ++pages,
+    }));
+    return { asked, server, ...(await import('../../src/tv/killer-show')) };
+  }
+
+  it('après un échec, l’adresse change à chaque essai, un seul à la fois', async () => {
+    const { asked, server, loadScenes } = await failingLoads();
+    expect(await loadScenes()).toBeNull();
+    expect(asked).toEqual([]);
+    const second = loadScenes();
+    expect(loadScenes()).toBe(second);
+    expect(await second).toBeNull();
+    expect(asked).toEqual(['?1']);
+    server.up = true;
+    expect(await loadScenes()).toEqual({ found: {} });
+    expect(asked).toEqual(['?1', '?2']);
+    await loadScenes();
+    expect(asked).toHaveLength(2);
+  });
+
+  it('fichier disparu du serveur (404), à distinguer d’une coupure', async () => {
+    const { server, loadScenes, scenesMissing } = await failingLoads();
+    let status = 404;
+    const entries = vi.fn(() => [{ responseStatus: status }] as unknown as PerformanceEntryList);
+    vi.stubGlobal('performance', { now: () => 0, getEntriesByName: entries });
+    expect(scenesMissing()).toBe(false);
+    await loadScenes();
+    expect(scenesMissing()).toBe(true);
+    status = 0;
+    await loadScenes();
+    expect(scenesMissing()).toBe(false);
+    status = 404;
+    await loadScenes();
+    expect(scenesMissing()).toBe(true);
+    server.up = true;
+    await loadScenes();
+    expect(scenesMissing()).toBe(false);
   });
 
   it('une seule fois ; après un échec, le prochain appel réessaie', async () => {

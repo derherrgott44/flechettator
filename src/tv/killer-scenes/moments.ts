@@ -28,6 +28,8 @@ import {
 /** Arrêt du premier rouleau, puis écart entre deux arrêts (ms) : à 6 joueurs, le dernier s'arrête à 3,2 s. */
 const FIRST_REEL_MS = 1100;
 const REEL_STEP_MS = 420;
+/** Hauteur visible d'un rouleau, en part de celle d'une ligne. */
+const REEL_WINDOW = 0.92;
 
 /**
  * Machine à sous : les numéros défilent et s'arrêtent un par un. Le vrai numéro
@@ -51,7 +53,8 @@ export const slotMachine: SceneInfo = {
       strip.style.cssText = `font-size:${step}px;line-height:${step}px;font-weight:900;white-space:pre;will-change:transform`;
       const reel = el(
         stage,
-        `left:${left}px;top:${top}px;width:${step * 1.3}px;height:${step}px;overflow:hidden`,
+        // Un peu moins haut que la ligne : les chiffres qui défilent ne mordent pas sur le nom.
+        `left:${left}px;top:${top}px;width:${step * 1.3}px;height:${step * REEL_WINDOW}px;overflow:hidden`,
         strip,
       );
       numbers[player].style.opacity = '0';
@@ -95,9 +98,12 @@ export const stamp: SceneInfo = {
     // Agrandi sur les cartes les plus grandes (à 2 joueurs), sans en dépasser la largeur.
     const size = Math.max(1, Math.min(card.width / 380, card.height / 210));
     const [width, height] = [380 * size, 110 * size];
+    // Penché, il déborde des cartes du bord : décalé pour rester entier à l'écran.
+    const margin = (width + height * 0.2) / 2 + 4;
+    const boxX = Math.min(960 - margin, Math.max(margin, x));
     const box = el(
       stage,
-      `left:${x - width / 2}px;top:${y - height / 2}px;width:${width}px;height:${height}px;` +
+      `left:${boxX - width / 2}px;top:${y - height / 2}px;width:${width}px;height:${height}px;` +
         `border:${12 * size}px solid #e0102a;border-radius:14px;color:#e0102a;background:#fffffff0;` +
         `font-size:${88 * size}px;line-height:${86 * size}px;font-weight:900;text-align:center;` +
         'text-transform:uppercase;white-space:nowrap',
@@ -116,7 +122,7 @@ export const stamp: SceneInfo = {
       burst(stage, [x, y], '#e0102a', { count: 18, distance: 240, ms: 650, size: 14 });
     });
     stage.at(1150, () => {
-      const to = `translate(${place.centerX - x}px, ${place.centerY - y}px) scale(${place.width / width || 0.2})`;
+      const to = `translate(${place.centerX - boxX}px, ${place.centerY - y}px) scale(${place.width / width || 0.2})`;
       stage.animate(box, [landed, { transform: to, opacity: 0 }], 300);
     });
   },
