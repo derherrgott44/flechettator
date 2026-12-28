@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { classicNumbers, type GameNumbers } from '../../src/cricket/numbers';
 import type { Mark, Variant } from '../../src/cricket/types';
+import type { KillerEntry, KillerSettings } from '../../src/killer/types';
 import { SCHEMA_VERSION, type SavedGame } from '../../src/storage';
-import { TV_PROTOCOL, type DrawMessage, type StateMessage } from '../../src/tv/protocol';
+import { TV_PROTOCOL, type DrawMessage, type NumbersMessage, type StateMessage } from '../../src/tv/protocol';
 import { createTvScreen, type TvScreen } from '../../src/tv/screens';
 import { finishLabel, suggestFinishes } from '../../src/x01/finish';
 import type { Dart, X01Entry, X01Settings } from '../../src/x01/types';
@@ -55,6 +56,14 @@ function cricket(
   return { v: SCHEMA_VERSION, game: 'cricket', players, log, numbers, variant };
 }
 
+/** Numéros du Killer, dans l'ordre de `NAMES`. */
+const NUMBERS = [8, 15, 3, 19, 11, 6];
+
+function killer(log: KillerEntry[], settings: Partial<KillerSettings> = {}, players = NAMES.slice(0, 3)): SavedGame {
+  const all: KillerSettings = { lives: 5, doublesOnly: false, ...settings };
+  return { v: SCHEMA_VERSION, game: 'killer', players, numbers: NUMBERS.slice(0, players.length), settings: all, log };
+}
+
 function dart(segment: number, multiplier: Dart['multiplier'] = 1): Dart {
   return { kind: 'dart', segment, multiplier };
 }
@@ -104,32 +113,14 @@ function banner(): string | null {
   return el && !el.hidden ? el.textContent : null;
 }
 
-// Tâche 9 : à remplacer par l'écran du Killer.
-it('partie de Killer : écran d’attente, puis la partie suivante s’affiche', () => {
-  const killer: SavedGame = {
-    v: SCHEMA_VERSION,
-    game: 'killer',
-    players: ['Léa', 'Tom'],
-    numbers: [8, 15],
-    settings: { lives: 5, doublesOnly: false },
-    log: [dart(8)],
-  };
-  tv.show(message(x01([])));
-  for (const live of [false, true]) {
-    tv.show(message(killer, live));
-    expect(root.textContent).toContain('Lancez une partie');
-    expect(root.querySelector('.tv-player')).toBeNull();
-  }
-  tv.show(message(x01([])));
-  expect(root.querySelectorAll('.tv-player')).toHaveLength(2);
-});
-
 describe('jeu et variante', () => {
   it.each<[string, SavedGame, string, string[]]>([
     ['501, sortie double', x01([]), '501', ['Sortie double']],
     ['501, entrée et sortie doubles', x01([], { doubleIn: true }), '501', ['Entrée double', 'Sortie double']],
     ['301 sans option', x01([], { start: 301, doubleOut: false }), '301', []],
     ['Cricket Standard', cricket([]), 'Cricket', ['Standard']],
+    ['Killer', killer([]), 'Killer', ['5 vies']],
+    ['Killer, doubles seulement', killer([], { lives: 3, doublesOnly: true }), 'Killer', ['3 vies', 'Doubles seulement']],
     ['Cut Throat', cricket([], { variant: 'cutthroat' }), 'Cricket', ['Cut Throat', 'le plus bas gagne']],
   ])('%s', (_, game, title, tags) => {
     tv.show(message(game));
@@ -550,6 +541,160 @@ describe('Cricket', () => {
     tv.show(message(cricket(marks(0, [20], 1)), true));
     expect(root.querySelector('.current')).toBeNull();
     expect(volleyMessage()).toBeNull();
+  });
+});
+
+describe('Killer', () => {
+  const END: KillerEntry = { kind: 'end' };
+  /** Léa devient Killer, élimine Tom (5 vies), puis la main passe à Maximilien. */
+  const out = [dart(8), dart(15, 3), dart(15, 2)];
+  /** Tour suivant : Maximilien passe, Léa l'élimine et gagne. */
+  const won = [...out, END, dart(3, 3), dart(3, 2)];
+
+  function card(player: number): HTMLElement {
+    return root.querySelector<HTMLElement>(`.tv-card[data-player="${player}"]`)!;
+  }
+  /** Vies affichées du joueur, ou `null` si ses cœurs sont cachés. */
+  function hearts(player: number): number | null {
+    const el = card(player).querySelector<HTMLElement>('.tv-hearts')!;
+    return el.hidden ? null : el.querySelectorAll('.tv-heart:not(.lost)').length;
+  }
+  const isKo = (player: number): boolean => !card(player).querySelector<HTMLElement>('.tv-ko')!.hidden;
+  const currentCards = (): Element[] => [...root.querySelectorAll('.tv-card.current')];
+
+  it.each([2, 3, 4, 5, 6])('%i joueurs : une carte chacun, dans l’ordre de jeu', (count) => {
+    const players = NAMES.slice(0, count);
+    tv.show(message(killer([], {}, players)));
+    expect(texts('.tv-card .tv-name')).toEqual(players);
+    expect(texts('.tv-card-number')).toEqual(NUMBERS.slice(0, count).map(String));
+    expect(root.querySelector(`.tv-killer.count-${count}`)).not.toBeNull();
+    expect(currentCards()).toEqual([card(0)]);
+  });
+
+  it.each([true, false])('chaque saisie affiche aussitôt le nouvel état, sans animation (live : %s)', (live) => {
+    fakeAnimate();
+    for (let count = 0; count <= out.length; count++) {
+      const game = killer(out.slice(0, count));
+      tv.show(message(game, live));
+      expect(root.querySelector('.tv-effects, .tv-message, .tv-celebration')).toBeNull();
+      expect(vi.getTimerCount()).toBe(0);
+    }
+    expect([0, 1, 2].map(hearts)).toEqual([5, null, 5]);
+    expect(isKo(1)).toBe(true);
+    expect(currentCards()).toEqual([card(2)]);
+  });
+
+  it('« Corriger » une élimination : cœurs rendus, plus de K.O. ; « Rétablir » la remet', () => {
+    tv.show(message(killer(out), true));
+    tv.show(message(killer(out.slice(0, -1))));
+    expect(isKo(1)).toBe(false);
+    expect(card(1).classList.contains('out')).toBe(false);
+    expect(hearts(1)).toBe(2);
+    expect(currentCards()).toEqual([card(0)]);
+    tv.show(message(killer(out), true));
+    expect(isKo(1)).toBe(true);
+  });
+
+  it('victoire : animation commune, puis classement aux couleurs des joueurs', () => {
+    tv.show(message(killer(won.slice(0, -1)), true));
+    tv.show(message(killer(won), true));
+    // Maximilien a passé son tour : Léa est de nouveau active et gagne.
+    expect(celebration()!.querySelector('.tv-celebration-text')!.textContent).toBe('Victoire !Léa');
+    vi.advanceTimersByTime(CELEBRATION_MS);
+    expect(celebration()).toBeNull();
+    expect(texts('.tv-winner')).toEqual(['Léa']);
+    expect(texts('.tv-final-title')).toEqual(['Classement']);
+    expect(texts('.tv-final-name')).toEqual(['Léa', 'Maximilien', 'Tom']);
+    expect(texts('.tv-final-score')).toEqual(['1er', '2e', '3e']);
+    const colors = [...root.querySelectorAll<HTMLElement>('.tv-final')].map((el) => el.style.getPropertyValue('--color'));
+    expect(colors).toEqual([COLORS[0], COLORS[2], COLORS[1]]);
+  });
+
+  it('« Corriger » la dernière élimination : la partie reprend, le K.O. disparaît', () => {
+    tv.show(message(killer(won), true));
+    tv.show(message(killer(won.slice(0, -1))));
+    expect(celebration()).toBeNull();
+    expect(root.querySelector('.tv-victory')).toBeNull();
+    expect([isKo(1), isKo(2)]).toEqual([true, false]);
+    expect(hearts(2)).toBe(2);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('partie d’un autre jeu ensuite : affichée normalement', () => {
+    tv.show(message(killer(out)));
+    tv.show(message(x01([])));
+    expect(root.querySelector('.tv-card')).toBeNull();
+    expect(root.querySelectorAll('.tv-player')).toHaveLength(2);
+  });
+
+  describe('numéros tirés', () => {
+    const numbers: NumbersMessage = {
+      t: 'numbers',
+      players: NAMES.slice(0, 3),
+      numbers: NUMBERS.slice(0, 3),
+      settings: { lives: 3, doublesOnly: true },
+    };
+    const showsNumbers = (): boolean => root.querySelector('.tv-killer') !== null && currentCards().length === 0;
+
+    it('cartes à pleine vie, sans joueur actif, puis la partie', () => {
+      tv.show(message(null));
+      tv.numbers(numbers);
+      expect(texts('.tv-tag')).toEqual(['3 vies', 'Doubles seulement']);
+      expect(texts('.tv-card-number')).toEqual(['8', '15', '3']);
+      expect([0, 1, 2].map(hearts)).toEqual([3, 3, 3]);
+      expect(showsNumbers()).toBe(true);
+      vi.advanceTimersByTime(60_000);
+      expect(showsNumbers()).toBe(true);
+      tv.show(message(killer([], numbers.settings)));
+      expect(currentCards()).toEqual([card(0)]);
+    });
+
+    it('Retour pendant l’annonce : l’état sans partie quitte les numéros', () => {
+      tv.numbers(numbers);
+      tv.show(message(null));
+      expect(root.querySelector('.tv-killer')).toBeNull();
+      expect(root.textContent).toContain('Lancez une partie');
+    });
+
+    it('« Rejouer » : écran final, ordre, numéros, puis partie', () => {
+      tv.show(message(killer(won), true));
+      tv.draw({ t: 'draw', players: numbers.players, order: [2, 0, 1], phase: 'reveal' });
+      expect(root.querySelector('.tv-victory')).toBeNull();
+      expect(texts('.tv-draw h1')).toEqual(['Ordre de jeu']);
+      tv.numbers(numbers);
+      expect(root.querySelector('.tv-draw')).toBeNull();
+      expect(showsNumbers()).toBe(true);
+      tv.show(message(killer([], numbers.settings)));
+      expect(currentCards()).toEqual([card(0)]);
+    });
+
+    it('pendant l’animation de victoire : elle s’arrête', () => {
+      tv.show(message(killer(won), true));
+      vi.advanceTimersByTime(3000);
+      tv.numbers(numbers);
+      expect(celebration()).toBeNull();
+      expect(showsNumbers()).toBe(true);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('liaison perdue : seul le bandeau change', () => {
+      tv.numbers(numbers);
+      const before = root.querySelector('.tv-killer');
+      tv.setLink('lost');
+      expect(banner()).toBe('Téléphone déconnecté');
+      expect(root.querySelector('.tv-killer')).toBe(before);
+      tv.setLink('connected');
+      expect(banner()).toBeNull();
+      expect(root.querySelector('.tv-killer')).toBe(before);
+    });
+
+    it.each(['waiting', 'outdated'] as const)('liaison « %s » : numéros oubliés', (link) => {
+      tv.numbers(numbers);
+      tv.setLink(link);
+      expect(root.querySelector('.tv-killer')).toBeNull();
+      tv.setLink('connected');
+      expect(root.textContent).toContain('Lancez une partie');
+    });
   });
 });
 

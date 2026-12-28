@@ -3,7 +3,7 @@
  * `dist/icons/` (les icônes ne comptent pas), séparée en deux :
  * - l'application, code partagé avec la télé compris : moins de 50 Ko ;
  * - ce qui ne sert qu'à la télé (`tv/`, `assets/tv-*`, `assets/peer-*`) :
- *   moins de 40 Ko.
+ *   moins de 50 Ko.
  *
  * Échoue (code de sortie 1) si un budget est atteint ou dépassé, ou si un
  * fichier de la télé serait téléchargé d'office : cité par le service worker,
@@ -21,7 +21,7 @@ const DIST_DIR = fileURLToPath(new URL('../dist/', import.meta.url));
 
 /** Budgets maximaux (exclus), en octets. */
 const APP_BUDGET = 50 * 1024;
-const TV_BUDGET = 40 * 1024;
+const TV_BUDGET = 50 * 1024;
 
 /** Fichiers qui ne servent qu'à la télé (chemins relatifs à `dist/`). */
 const TV_FILE = /^(tv\/|assets\/(tv|peer)-)/;

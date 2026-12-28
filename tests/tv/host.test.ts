@@ -16,6 +16,7 @@ const screen: TvScreen = {
   setLink: (link) => void calls.push(['link', link]),
   show: (message) => void calls.push(['show', message]),
   draw: (message) => void calls.push(['draw', message]),
+  numbers: (message) => void calls.push(['numbers', message]),
 };
 
 const GAME: SavedGame = {
@@ -238,12 +239,35 @@ describe('tirage au sort', () => {
   });
 });
 
-// Tâche 9 : à remplacer par la transmission à l'écran.
-it('numéros du Killer : ignorés, la liaison reste', () => {
-  const phone = linkPhone();
-  calls = [];
-  phone.receive({ t: 'numbers', players: ['Léa', 'Tom'], numbers: [8, 15], settings: { lives: 5, doublesOnly: false } });
-  expect(calls).toEqual([]);
+describe('numéros du Killer', () => {
+  const numbers = { t: 'numbers', players: ['Léa', 'Tom'], numbers: [8, 15], settings: { lives: 5, doublesOnly: false } };
+
+  it('transmis à l’écran ; refusés s’ils sont invalides', () => {
+    const phone = linkPhone(state(null));
+    calls = [];
+    phone.receive(numbers);
+    phone.receive({ ...numbers, numbers: [8, 8] });
+    expect(calls).toEqual([['numbers', numbers]]);
+  });
+
+  it('reçus après un silence : liaison rétablie avant les numéros', () => {
+    const phone = linkPhone(state(null));
+    vi.advanceTimersByTime(8000);
+    calls = [];
+    phone.receive(numbers);
+    expect(calls).toEqual([['link', 'connected'], ['numbers', numbers]]);
+  });
+
+  it('ignorés d’un téléphone d’une autre version, ou qui n’a pas encore envoyé d’état', () => {
+    const phone = new FakeChannel();
+    host().on.channel(phone);
+    phone.receive(numbers);
+    phone.receive(state(null, false, 99));
+    start(); // page rechargée
+    linkPhone(state(null, false, 99)).receive(numbers);
+    expect(last('numbers')).toBeUndefined();
+    expect(link()).toBe('outdated');
+  });
 });
 
 describe('service de mise en relation', () => {

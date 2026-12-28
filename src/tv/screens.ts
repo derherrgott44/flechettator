@@ -2,7 +2,9 @@ import { computeState, isDeadTarget } from '../cricket/engine';
 import { BULL, type GameState, type Mark } from '../cricket/types';
 import { fr } from '../i18n/fr';
 import { applyNoel, isNoelSeason } from '../noel';
-import type { SavedCricket, SavedX01 } from '../storage';
+import { computeKiller, ranking } from '../killer/engine';
+import type { KillerState } from '../killer/types';
+import { SCHEMA_VERSION, type SavedCricket, type SavedGame, type SavedKiller, type SavedX01 } from '../storage';
 import { fitText } from '../ui/fit';
 import { PLAYER_COLORS } from '../ui/player-colors';
 import { VOLLEY_MESSAGE_MS } from '../ui/volley-message';
@@ -14,12 +16,10 @@ import { celebrate, pickCelebration } from './celebrations';
 import { element } from './dom';
 import { showDraw } from './draw';
 import { canAnimate, landingSpot, throwDart, traceMark } from './effects';
+import { killerBody } from './killer';
 import { noelDecor, snowcap, wreath } from './noel';
-import type { DrawMessage, StateMessage } from './protocol';
+import type { DrawMessage, NumbersMessage, StateMessage } from './protocol';
 import { targetSvg } from './target';
-
-/** Tâche 9 : reprendre celui de `storage`, avec le Killer, que la télé ne sait pas encore afficher. */
-type SavedGame = SavedCricket | SavedX01;
 
 /**
  * État de la liaison : aucun téléphone (`waiting`), relié, perdu, service de
@@ -36,6 +36,8 @@ export interface TvScreen {
   show(message: StateMessage): void;
   /** Affiche l'étape du tirage au sort, à la place de tout le reste, jusqu'au prochain état. */
   draw(message: DrawMessage): void;
+  /** Affiche les numéros tirés pour une partie de Killer, à la place de tout le reste, jusqu'au prochain état. */
+  numbers(message: NumbersMessage): void;
 }
 
 /** Dimensions pour lesquelles les écrans sont dessinés (px CSS du Fire Stick). */
@@ -68,6 +70,10 @@ function gameTitle(game: SavedGame): { title: string; tags: string[] } {
       title: fr.gameCricket,
       tags: cutThroat ? [fr.variantCutThroat, fr.tvLowestWins] : [fr.variantStandard],
     };
+  }
+  if (game.game === 'killer') {
+    const { lives, doublesOnly } = game.settings;
+    return { title: fr.gameKiller, tags: [fr.livesLeft(lives), ...(doublesOnly ? [fr.killerDoublesOnly] : [])] };
   }
   const { start, doubleIn, doubleOut } = game.settings;
   return {
@@ -121,6 +127,10 @@ function x01State(game: SavedX01): X01State {
 
 function cricketState(game: SavedCricket): GameState {
   return computeState(game.players.length, game.log, game.numbers.targets, game.variant);
+}
+
+function killerState(game: SavedKiller): KillerState {
+  return computeKiller(game.numbers, game.settings, game.log);
 }
 
 /**
@@ -209,14 +219,33 @@ function cricketBody(game: SavedCricket, state: GameState): HTMLElement {
   return element('div', `tv-cricket count-${game.players.length}`, head, ...rows);
 }
 
-/** Gagnant et score final de chaque joueur, ou `null` si la partie n'est pas finie. */
-function finalResult(game: SavedGame): { winner: number; scores: number[]; title: string } | null {
+/** Fin de partie : gagnant, titre des cartes, et dans leur ordre le joueur et le texte (score ou place) de chacune. */
+interface FinalResult {
+  winner: number;
+  title: string;
+  cards: { player: number; text: string }[];
+}
+
+/**
+ * Résultat à montrer à l'écran final, ou `null` si la partie n'est pas finie :
+ * scores dans l'ordre de jeu, ou classement du premier au dernier au Killer.
+ */
+function finalResult(game: SavedGame): FinalResult | null {
+  if (game.game === 'killer') {
+    const state = killerState(game);
+    if (state.winner === null) return null;
+    const cards = ranking(state).map((player, i) => ({ player, text: fr.rank(i + 1) }));
+    return { winner: state.winner, title: fr.ranking, cards };
+  }
   if (game.game === 'x01') {
     const { winner, players } = x01State(game);
-    return winner === null ? null : { winner, scores: players.map((p) => p.remaining), title: fr.finalScoresX01 };
+    if (winner === null) return null;
+    const cards = players.map((p, player) => ({ player, text: String(p.remaining) }));
+    return { winner, title: fr.finalScoresX01, cards };
   }
   const { winner, players } = cricketState(game);
-  return winner === null ? null : { winner, scores: players.map((p) => p.score), title: fr.finalScores };
+  if (winner === null) return null;
+  return { winner, title: fr.finalScores, cards: players.map((p, player) => ({ player, text: String(p.score) })) };
 }
 
 /** Même partie, avec les `count` premières saisies seulement. */
@@ -297,8 +326,9 @@ function fitAll(container: HTMLElement): void {
  * Cricket se trace aussi avant la victoire. L'écran final d'un effet est
  * toujours celui que donne l'état reçu sans animation.
  *
- * Un tirage au sort remplace la partie affichée, qui est oubliée ; seul un
- * nouvel état y met fin. Une liaison coupée n'y ajoute que le bandeau.
+ * Un tirage au sort (ordre de jeu, numéros du Killer) remplace la partie
+ * affichée, qui est oubliée ; seul un nouvel état ou un autre tirage y met fin.
+ * Une liaison coupée n'y ajoute que le bandeau.
  *
  * Thème de Noël : choix du téléphone tant qu'il est relié ou que sa partie est
  * affichée, sinon date de la télé. Son décor reste en place derrière tous les
@@ -398,13 +428,13 @@ export function createTvScreen(root: HTMLElement): TvScreen {
   };
 
   /** Écran final de victoire : nom du gagnant et bande à gauche à sa couleur, sur fond sombre. */
-  const victory = (saved: SavedGame, { winner, scores, title }: NonNullable<ReturnType<typeof finalResult>>) => {
-    const cards = saved.players.map((name, player) => {
+  const victory = (saved: SavedGame, { winner, title, cards: finals }: FinalResult): HTMLElement => {
+    const cards = finals.map(({ player, text }) => {
       const card = element(
         'div',
         'tv-final',
-        element('div', 'tv-final-name tv-fit', name),
-        element('div', 'tv-final-score', String(scores[player])),
+        element('div', 'tv-final-name tv-fit', saved.players[player]),
+        element('div', 'tv-final-score', text),
       );
       card.style.setProperty('--color', PLAYER_COLORS[player]);
       return card;
@@ -452,7 +482,7 @@ export function createTvScreen(root: HTMLElement): TvScreen {
   };
 
   /** Écran final et, si la victoire vient d'être obtenue, animation par-dessus. */
-  const showVictory = (saved: SavedGame, result: NonNullable<ReturnType<typeof finalResult>>, live: boolean): void => {
+  const showVictory = (saved: SavedGame, result: FinalResult, live: boolean): void => {
     const el = victory(saved, result);
     // À la même place que dans l'en-tête, mais devant l'animation.
     const top = element('div', 'tv-stage', element('div', 'tv-header tv-victory-banner', banner));
@@ -493,8 +523,12 @@ export function createTvScreen(root: HTMLElement): TvScreen {
     return body;
   };
 
-  const bodyOf = (saved: SavedGame): HTMLElement =>
-    saved.game === 'x01' ? x01Body(saved, x01State(saved), decor !== null) : cricketBody(saved, cricketState(saved));
+  const bodyOf = (saved: SavedGame): HTMLElement => {
+    if (saved.game === 'killer') return killerBody(saved.players, killerState(saved), saved.settings);
+    return saved.game === 'x01'
+      ? x01Body(saved, x01State(saved), decor !== null)
+      : cricketBody(saved, cricketState(saved));
+  };
 
   /** Écran de la partie avant la saisie à animer ; déjà en place, il n'est pas redessiné. */
   const showBefore = (saved: SavedGame): HTMLElement =>
@@ -580,10 +614,11 @@ export function createTvScreen(root: HTMLElement): TvScreen {
 
   /**
    * Anime la dernière saisie de `saved`, déduite de son journal ; faux s'il n'y
-   * a rien à animer : saisie par volée, fin de volée, animations indisponibles.
+   * a rien à animer : saisie par volée, fin de volée, partie de Killer,
+   * animations indisponibles.
    */
   const play = (saved: SavedGame): boolean => {
-    if (!canAnimate() || !showsGame() || saved.log.length === 0) return false;
+    if (saved.game === 'killer' || !canAnimate() || !showsGame() || saved.log.length === 0) return false;
     if (saved.game === 'x01') {
       const entry = saved.log.at(-1)!;
       const before = x01State(withLog(saved, saved.log.length - 1));
@@ -658,8 +693,7 @@ export function createTvScreen(root: HTMLElement): TvScreen {
         stopAll();
         shown = null;
       }
-      // Tâche 9 : afficher le Killer ; écran d'attente en attendant.
-      const next = message.game?.game === 'killer' ? null : message.game;
+      const next = message.game;
       // Reconnexion : le téléphone renvoie la même partie, l'effet ou l'animation continue.
       if ((playing || celebrating) && sameGame(next, game)) return;
       const redo = isRedo(next, message.live);
@@ -675,6 +709,15 @@ export function createTvScreen(root: HTMLElement): TvScreen {
       // Cadre du seul bandeau : le tirage se pose par-dessus, sans fond, pour le laisser voir.
       place(element('div', 'tv-stage', element('div', 'tv-header', banner)));
       stopDraw = showDraw(view, message, PLAYER_COLORS);
+      updateSnow();
+    },
+    numbers({ players, numbers, settings }) {
+      stopAll();
+      game = shown = corrected = null;
+      drawing = true;
+      // Les cartes de la partie qui va commencer, sans joueur actif : la partie prend ensuite leur place.
+      const dealt: SavedKiller = { v: SCHEMA_VERSION, game: 'killer', players, numbers, settings, log: [] };
+      showBody(dealt, killerBody(players, { ...killerState(dealt), current: -1 }, settings));
       updateSnow();
     },
   };
