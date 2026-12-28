@@ -97,6 +97,7 @@ export function startTvHost(
     if (message?.t !== 'state') {
       if (from.link) setLink(from.link);
       if (message?.t === 'draw' && from.link === 'connected') screen.draw(message);
+      if (message?.t === 'setup' && from.link === 'connected') screen.setup(message);
       if (message?.t === 'numbers' && from.link === 'connected') screen.numbers(message);
       return;
     }

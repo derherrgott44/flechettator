@@ -189,6 +189,28 @@ describe('parsePhoneMessage : numéros du Killer', () => {
   });
 });
 
+describe('parsePhoneMessage : partie en préparation', () => {
+  const setup = { t: 'setup', kind: 'x01', options: ['Départ 501'], players: ['Léa', ''] };
+
+  it('relit les noms, même vides, sans les champs inconnus', () => {
+    expect(parsePhoneMessage({ ...setup, extra: 1 })).toEqual(setup);
+    expect(parsePhoneMessage({ ...setup, options: [], players: [''] })).not.toBeNull();
+  });
+
+  it.each([
+    ['jeu inconnu', { kind: 'belote' }],
+    ['réglages absents', { options: undefined }],
+    ['trop de réglages', { options: Array(5).fill('a') }],
+    ['réglage trop long', { options: ['a'.repeat(41)] }],
+    ['aucun joueur', { players: [] }],
+    ['7 joueurs', { players: Array(7).fill('') }],
+    ['nom trop long', { players: ['a'.repeat(16)] }],
+    ['nom qui n’est pas un texte', { players: [3] }],
+  ])('refuse : %s', (_, change) => {
+    expect(parsePhoneMessage({ ...setup, ...change })).toBeNull();
+  });
+});
+
 describe('parseTvMessage', () => {
   it('relit les messages de la télé, y compris d’une autre version', () => {
     for (const message of [{ t: 'hello', v: 1 }, { t: 'hello', v: 99 }, { t: 'pong' }, { t: 'replaced' }]) {

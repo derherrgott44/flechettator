@@ -48,6 +48,12 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+it('télé reliée pendant la préparation : l’état, puis la préparation', () => {
+  start();
+  navigate('setup');
+  expect(open().sent).toMatchObject([{ t: 'state', game: null }, { t: 'setup', players: ['', ''] }]);
+});
+
 describe('sans télé enregistrée', () => {
   it('le transport ne sert jamais', () => {
     start(null);

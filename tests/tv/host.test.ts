@@ -17,6 +17,7 @@ const screen: TvScreen = {
   show: (message) => void calls.push(['show', message]),
   draw: (message) => void calls.push(['draw', message]),
   numbers: (message) => void calls.push(['numbers', message]),
+  setup: (message) => void calls.push(['setup', message]),
 };
 
 const GAME: SavedGame = {
@@ -267,6 +268,21 @@ describe('numéros du Killer', () => {
     linkPhone(state(null, false, 99)).receive(numbers);
     expect(last('numbers')).toBeUndefined();
     expect(link()).toBe('outdated');
+  });
+});
+
+describe('partie en préparation', () => {
+  const setup = { t: 'setup', kind: 'killer', options: ['5 vies'], players: ['Léa', ''] };
+
+  it('transmise à l’écran ; refusée si elle est invalide ou d’un téléphone d’une autre version', () => {
+    const phone = linkPhone(state(null));
+    calls = [];
+    phone.receive(setup);
+    phone.receive({ ...setup, kind: 'belote' });
+    expect(calls).toEqual([['setup', setup]]);
+    start();
+    linkPhone(state(null, false, 99)).receive(setup);
+    expect(last('setup')).toBeUndefined();
   });
 });
 

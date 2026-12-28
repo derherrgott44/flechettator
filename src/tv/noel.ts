@@ -111,6 +111,19 @@ export function snowcap(): SVGSVGElement {
   return svg;
 }
 
+/** Bonnet du Père Noël, accroché au jeu choisi pendant la préparation (placé par `tv.css`). */
+export function santaHat(): SVGSVGElement {
+  const svg = svgElement('svg', { class: 'tv-hat', viewBox: '0 0 80 64' });
+  svg.setAttribute('aria-hidden', 'true');
+  svg.append(
+    fill('M12 48Q16 8 46 6Q66 8 72 30Q58 24 56 30L62 48Z', '#d3122b'),
+    fill('M46 6Q66 8 72 30Q58 24 56 30L62 48H50Q52 24 46 6', '#9c0c20'),
+    line('M12 52H62', '#fff', 14),
+    disc(71, 34, 8, '#fff'),
+  );
+  return svg;
+}
+
 /** Fond de l'animation du traîneau : lune, sol enneigé et guirlande arrêtée. */
 export function sleighBackdrop(): HTMLElement {
   const moon = svgElement('svg', { class: 'tv-moon', viewBox: '-74 -74 148 148' });

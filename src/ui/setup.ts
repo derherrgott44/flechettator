@@ -38,7 +38,7 @@ import {
   type X01Preferences,
 } from '../storage';
 import type { X01Settings } from '../x01/types';
-import { publishDraw } from '../tv/publish';
+import { publishDraw, publishSetup } from '../tv/publish';
 import { onBack } from './back';
 import { boardPreview } from './board';
 import { openDialog } from './dialog';
@@ -123,6 +123,13 @@ const VARIANT_LABELS: Record<Variant, string> = {
 export function variantForStart(variant: Variant, playerCount: number): Variant {
   return playerCount < 2 ? 'standard' : variant;
 }
+
+/** Réglage « Numéros », en toutes lettres pour la télé. */
+const TV_NUMBERS_LABELS: Record<NumbersMode, string> = {
+  classic: fr.tvNumbersClassic,
+  custom: fr.tvNumbersCustom,
+  random: fr.tvNumbersRandom,
+};
 
 /** Nombres de vies proposés au Killer. */
 const KILLER_LIVES: readonly KillerLives[] = [3, 5];
@@ -247,7 +254,30 @@ export function render(root: HTMLElement): void {
   let inputs: HTMLInputElement[] = [];
   let chipButtons: HTMLButtonElement[] = [];
 
+  /** Réglages du jeu choisi, en toutes lettres pour la télé. */
+  const optionLabels = (): string[] => {
+    const order = randomOrder && count > 1 ? [fr.tvRandomOrder] : [];
+    if (gameKind === 'killer') {
+      return [fr.livesLeft(killer.lives), killer.doublesOnly ? fr.killerDoublesOnly : fr.killerAllHits, ...order];
+    }
+    if (gameKind === 'cricket') {
+      return [VARIANT_LABELS[variantForStart(variant, count)], TV_NUMBERS_LABELS[numbers.mode], ...order];
+    }
+    const score = startFromPreferences(x01);
+    const doubles = [...(x01.doubleIn ? [fr.doubleIn] : []), ...(x01.doubleOut ? [fr.doubleOut] : [])];
+    return [
+      score === null ? fr.tvStartUnset : fr.tvStartAt(score),
+      ...(doubles.length > 0 ? doubles : [fr.tvNoDouble]),
+      ...order,
+    ];
+  };
+
+  /** Montre la préparation sur l'écran relié. */
+  const showOnTv = (): void =>
+    publishSetup({ kind: gameKind, options: optionLabels(), players: normalizeNames(names.slice(0, count)) });
+
   const updateValidity = (): void => {
+    showOnTv();
     const players = names.slice(0, count);
     const problem = startProblem(players, gameKind, numbers, x01);
     if (start) start.disabled = problem !== null;
@@ -364,7 +394,7 @@ export function render(root: HTMLElement): void {
   };
 
   /**
-   * Bloc « Jeu » : sélecteur Cricket, 301 / 501 ou Killer, mémorisé à chaque
+   * Bloc « Jeu » : sélecteur 301 / 501, Cricket ou Killer, mémorisé à chaque
    * changement. Les joueurs saisis ne bougent pas ; leur nombre augmente s'il
    * ne suffit pas au jeu choisi ({@link minPlayers}).
    */
@@ -660,6 +690,7 @@ export function render(root: HTMLElement): void {
     randomBox.addEventListener('change', () => {
       randomOrder = randomBox.checked;
       saveRandomOrder(randomOrder);
+      showOnTv();
     });
     randomLabel.append(randomBox, fr.randomOrder);
     screen.append(randomLabel);

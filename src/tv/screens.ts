@@ -19,8 +19,9 @@ import { canAnimate, landingSpot, throwDart, traceMark } from './effects';
 import { killerBody } from './killer';
 import { cuesFor, loadScenes, playShow, scenesMissing, type Cue, type Scenes } from './killer-show';
 import { noelDecor, snowcap, wreath } from './noel';
-import type { DrawMessage, NumbersMessage, StateMessage } from './protocol';
+import type { DrawMessage, NumbersMessage, SetupMessage, StateMessage } from './protocol';
 import { armReload, disarmReload } from './reload';
+import { createPoster, type Poster } from './setup-poster';
 import { targetSvg } from './target';
 
 /**
@@ -40,6 +41,8 @@ export interface TvScreen {
   draw(message: DrawMessage): void;
   /** Affiche les numéros tirés pour une partie de Killer, à la place de tout le reste, jusqu'au prochain état. */
   numbers(message: NumbersMessage): void;
+  /** Affiche la partie en préparation, mise à jour sur place, jusqu'au prochain état ou tirage. */
+  setup(message: SetupMessage): void;
 }
 
 /** Dimensions pour lesquelles les écrans sont dessinés (px CSS du Fire Stick). */
@@ -344,6 +347,9 @@ function fitAll(container: HTMLElement): void {
  * (nouvelle version mise en ligne), la page se recharge une fois (`reload`),
  * mais jamais tant qu'une partie ou un tirage est affiché.
  *
+ * Une partie en préparation s'affiche à la place du message d'attente, tant que
+ * le téléphone est relié.
+ *
  * Un tirage au sort (ordre de jeu, numéros du Killer) remplace la partie
  * affichée, qui est oubliée ; seul un nouvel état ou un autre tirage y met fin.
  * Une liaison coupée n'y ajoute que le bandeau.
@@ -375,6 +381,9 @@ export function createTvScreen(root: HTMLElement, reload: () => void = () => loc
   let celebrating = false;
   let stopCelebration = (): void => {};
   let drawing = false;
+  /** Partie en préparation sur le téléphone, et son affiche si elle est en place. */
+  let setup: SetupMessage | null = null;
+  let poster: Poster | null = null;
   let stopDraw = (): void => {};
   /** Thème de Noël voulu par le téléphone ; `undefined` s'il ne le dit pas (version antérieure au thème). */
   let noel: boolean | undefined;
@@ -399,6 +408,7 @@ export function createTvScreen(root: HTMLElement, reload: () => void = () => loc
   /** Remplace ce qui est affiché, sauf le décor : le retirer relancerait la neige du début. */
   const place = (...content: Element[]): void => {
     dealt = null;
+    poster = null;
     for (const el of [...view.children]) if (el !== decor) el.remove();
     view.append(...content);
   };
@@ -736,7 +746,12 @@ export function createTvScreen(root: HTMLElement, reload: () => void = () => loc
     shown = null;
     updateNoel();
     const result = game && finalResult(game);
-    if (!game || !showsGame()) {
+    if (setup && link === 'connected') {
+      const next = createPoster(logo(), decor !== null);
+      place(next.el);
+      next.update(setup);
+      poster = next;
+    } else if (!game || !showsGame()) {
       place(noticeFor());
       // Écran libre : le fichier est redemandé, pour ne recharger la page que si le serveur répond.
       if (scenesMissing()) requestScenes();
@@ -791,7 +806,7 @@ export function createTvScreen(root: HTMLElement, reload: () => void = () => loc
       if (next === link) return;
       const wasShown = showsGame();
       link = next;
-      if (link === 'waiting') game = null;
+      if (link === 'waiting') game = setup = null;
       if (link === 'connected') requestScenes();
       // Partie toujours à l'écran : seul le bandeau change, le message ou l'animation en cours reste.
       if (wasShown && showsGame()) updateBanner();
@@ -799,6 +814,7 @@ export function createTvScreen(root: HTMLElement, reload: () => void = () => loc
     },
     show(message) {
       noel = message.noel;
+      setup = null;
       if (updateNoel()) {
         // Thème changé : l'écran en place n'est plus le bon, rien ne continue.
         stopAll();
@@ -820,7 +836,7 @@ export function createTvScreen(root: HTMLElement, reload: () => void = () => loc
     },
     draw(message) {
       stopAll();
-      game = shown = corrected = null;
+      game = shown = corrected = setup = null;
       drawing = true;
       updateBanner();
       // Cadre du seul bandeau : le tirage se pose par-dessus, sans fond, pour le laisser voir.
@@ -830,7 +846,7 @@ export function createTvScreen(root: HTMLElement, reload: () => void = () => loc
     },
     numbers({ players, numbers, settings }) {
       stopAll();
-      game = shown = corrected = null;
+      game = shown = corrected = setup = null;
       drawing = true;
       // Les cartes de la partie qui va commencer, sans joueur actif : la partie prend ensuite leur place.
       const start: SavedKiller = { v: SCHEMA_VERSION, game: 'killer', players, numbers, settings, log: [] };
@@ -840,6 +856,12 @@ export function createTvScreen(root: HTMLElement, reload: () => void = () => loc
       }
       requestScenes();
       updateSnow();
+    },
+    setup(message) {
+      setup = message;
+      game = corrected = null;
+      if (poster) poster.update(message);
+      else render(false);
     },
   };
 }

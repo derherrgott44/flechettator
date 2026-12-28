@@ -1,5 +1,12 @@
 import type { KillerSettings } from '../killer/types';
-import { MAX_PLAYERS, isKillerNumbers, parseSavedGame, readKillerSettings, type SavedGame } from '../storage';
+import {
+  MAX_PLAYERS,
+  isKillerNumbers,
+  parseSavedGame,
+  readKillerSettings,
+  type GameKind,
+  type SavedGame,
+} from '../storage';
 import { MAX_NAME_LENGTH } from '../ui/players';
 
 /**
@@ -44,8 +51,24 @@ export interface NumbersMessage {
   settings: KillerSettings;
 }
 
+/**
+ * Partie en préparation sur le téléphone. `options` : réglages en toutes
+ * lettres, tels qu'ils s'affichent. `players` : noms dans l'ordre de jeu, vides
+ * tant qu'ils ne sont pas saisis. Une télé plus ancienne ignore ce message.
+ */
+export interface SetupMessage {
+  t: 'setup';
+  kind: GameKind;
+  options: string[];
+  players: string[];
+}
+
+/** Bornes des réglages d'une préparation : nombre, et longueur de chacun. */
+const MAX_OPTIONS = 4;
+const MAX_OPTION_LENGTH = 40;
+
 /** Messages du téléphone vers la télé. */
-export type PhoneMessage = StateMessage | DrawMessage | NumbersMessage | { t: 'ping' };
+export type PhoneMessage = StateMessage | DrawMessage | NumbersMessage | SetupMessage | { t: 'ping' };
 
 /** Messages de la télé vers le téléphone ; `replaced` : un autre téléphone a pris la main. */
 export type TvMessage = { t: 'hello'; v: number } | { t: 'pong' } | { t: 'replaced' };
@@ -56,12 +79,7 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 
 /** Noms d'un tirage (ordre ou numéros) : 2 à 6 textes de la longueur permise. */
 function isDrawPlayers(value: unknown): value is string[] {
-  return (
-    Array.isArray(value) &&
-    value.length >= 2 &&
-    value.length <= MAX_PLAYERS &&
-    value.every((name) => typeof name === 'string' && name.length <= MAX_NAME_LENGTH)
-  );
+  return isTexts(value, 2, MAX_PLAYERS, MAX_NAME_LENGTH);
 }
 
 /** Tirage au sort relu de `record`, ou `null` s'il est invalide. */
@@ -81,6 +99,24 @@ function parseNumbers({ players, numbers, settings }: Record<string, unknown>): 
   return { t: 'numbers', players, numbers, settings: read };
 }
 
+/** Liste de `min` à `max` textes d'au plus `length` caractères. */
+function isTexts(value: unknown, min: number, max: number, length: number): value is string[] {
+  return (
+    Array.isArray(value) &&
+    value.length >= min &&
+    value.length <= max &&
+    value.every((text) => typeof text === 'string' && text.length <= length)
+  );
+}
+
+/** Préparation relue de `record`, ou `null` si elle est invalide. */
+function parseSetup({ kind, options, players }: Record<string, unknown>): SetupMessage | null {
+  if (kind !== 'x01' && kind !== 'cricket' && kind !== 'killer') return null;
+  if (!isTexts(options, 0, MAX_OPTIONS, MAX_OPTION_LENGTH)) return null;
+  if (!isTexts(players, 1, MAX_PLAYERS, MAX_NAME_LENGTH)) return null;
+  return { t: 'setup', kind, options, players };
+}
+
 /**
  * Message du téléphone reçu par la télé, ou `null` s'il est invalide (type
  * inconnu, partie mal formée…).
@@ -95,6 +131,7 @@ export function parsePhoneMessage(data: unknown): PhoneMessage | null {
   if (record?.t === 'ping') return { t: 'ping' };
   if (record?.t === 'draw') return parseDraw(record);
   if (record?.t === 'numbers') return parseNumbers(record);
+  if (record?.t === 'setup') return parseSetup(record);
   if (record?.t !== 'state') return null;
   const { v, live } = record;
   if (typeof v !== 'number') return null;

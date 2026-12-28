@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { currentState, onPublish, publishDraw, publishGame, publishNumbers } from '../../src/tv/publish';
+import { currentSetup, currentState, onPublish, publishDraw, publishGame, publishNumbers } from '../../src/tv/publish';
 import { TV_PROTOCOL, type StateMessage } from '../../src/tv/protocol';
 import { classicNumbers } from '../../src/cricket/numbers';
 import type { Mark, Target } from '../../src/cricket/types';
@@ -263,6 +263,71 @@ describe('publishNumbers', () => {
       throw new Error('liaison fermée');
     });
     expect(() => publishNumbers(numbers)).not.toThrow();
+  });
+});
+
+describe('partie en préparation', () => {
+  let all: unknown[];
+  const flush = () => Promise.resolve();
+  const setups = () => all.filter((m) => (m as { t: string }).t === 'setup');
+
+  beforeEach(() => {
+    navigate('home');
+    all = [];
+    onPublish((message) => void all.push(message));
+  });
+
+  it('à l’ouverture : après l’état sans partie, qui l’effacerait', async () => {
+    navigate('setup');
+    await flush();
+    expect(all).toMatchObject([
+      { t: 'state', game: null },
+      { t: 'setup', kind: 'cricket', options: ['Standard', 'Numéros classiques'], players: ['', ''] },
+    ]);
+  });
+
+  it('suit le jeu, les réglages, le nombre de joueurs, les noms et l’ordre au sort', async () => {
+    navigate('setup');
+    const last = async () => {
+      await flush();
+      const { kind, options, players } = setups().at(-1) as { kind: string; options: string[]; players: string[] };
+      return [kind, ...options, players.join('/')];
+    };
+    click('[data-kind="x01"]');
+    expect(await last()).toEqual(['x01', 'Départ 501', 'Sortie double', '/']);
+    click('.double-out');
+    expect(await last()).toEqual(['x01', 'Départ 501', 'Sans double', '/']);
+    click('[data-preset="custom"]');
+    expect(await last()).toEqual(['x01', 'Départ à choisir', 'Sans double', '/']);
+    click('[data-kind="killer"]');
+    click('[data-count="3"]');
+    click('[data-hits="doubles"]');
+    const input = document.querySelector<HTMLInputElement>('.player-name')!;
+    input.value = ' Léa';
+    input.dispatchEvent(new Event('input'));
+    expect(await last()).toEqual(['killer', '5 vies', 'Doubles seulement', 'Léa//']);
+    click('.random-order');
+    expect(await last()).toEqual(['killer', '5 vies', 'Doubles seulement', 'Ordre au sort', 'Léa//']);
+    click('[data-move="down"][data-index="0"]');
+    expect((await last()).at(-1)).toBe('/Léa/');
+  });
+
+  it('modifiée juste avant un tirage : n’arrive pas après lui', async () => {
+    navigate('setup');
+    await flush();
+    all = [];
+    click('[data-kind="killer"]');
+    publishDraw({ players: ['Léa', 'Tom'], order: [1, 0], phase: 'reveal' });
+    await flush();
+    expect(all).toMatchObject([{ t: 'draw' }]);
+  });
+
+  it('plus rien une fois l’écran quitté', async () => {
+    navigate('setup');
+    navigate('home');
+    await flush();
+    expect(setups()).toEqual([]);
+    expect(currentSetup()).toBeNull();
   });
 });
 

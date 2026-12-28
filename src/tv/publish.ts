@@ -1,13 +1,17 @@
 import { isNoelOn } from '../noel';
 import { loadGame } from '../storage';
 import { currentScreen, onNavigate } from '../ui/router';
-import { TV_PROTOCOL, type DrawMessage, type NumbersMessage, type StateMessage } from './protocol';
+import { TV_PROTOCOL, type DrawMessage, type NumbersMessage, type SetupMessage, type StateMessage } from './protocol';
 
-type Recipient = (message: StateMessage | DrawMessage | NumbersMessage) => void;
+type Recipient = (message: StateMessage | DrawMessage | NumbersMessage | SetupMessage) => void;
 
 let recipient: Recipient | null = null;
 /** Les changements d'écran sont déjà suivis (`onNavigate` ne permet pas de se désabonner). */
 let followsScreens = false;
+/** Dernière préparation annoncée ; ne vaut que sur l'écran de préparation, et plus dès qu'un tirage commence. */
+let setup: SetupMessage | null = null;
+/** Un envoi de la préparation est déjà prévu. */
+let setupQueued = false;
 
 /**
  * Enregistre le destinataire des états et des tirages (ordre, numéros) ; null
@@ -47,6 +51,7 @@ export function publishGame(live: boolean): void {
  */
 export function publishDraw(message: Omit<DrawMessage, 't'>): void {
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  setup = null;
   if (message.phase === 'shuffle' && reduced) return;
   deliver({ t: 'draw', ...message });
 }
@@ -57,7 +62,29 @@ export function publishDraw(message: Omit<DrawMessage, 't'>): void {
  * (`normalizeNames`).
  */
 export function publishNumbers(message: Omit<NumbersMessage, 't'>): void {
+  setup = null;
   deliver({ t: 'numbers', ...message });
+}
+
+/**
+ * Annonce à la télé la partie en préparation, à appeler à chaque changement ;
+ * ne lève jamais. Envoyée juste après le code en cours : l'arrivée sur l'écran
+ * envoie d'abord un état sans partie, qui l'effacerait.
+ */
+export function publishSetup(message: Omit<SetupMessage, 't'>): void {
+  setup = { t: 'setup', ...message };
+  if (setupQueued) return;
+  setupQueued = true;
+  queueMicrotask(() => {
+    setupQueued = false;
+    const current = currentSetup();
+    if (current) deliver(current);
+  });
+}
+
+/** Préparation affichée par le téléphone, à renvoyer à une télé qui vient d'être reliée ; `null` hors de cet écran ou pendant un tirage. */
+export function currentSetup(): SetupMessage | null {
+  return currentScreen() === 'setup' ? setup : null;
 }
 
 function deliver(message: Parameters<Recipient>[0]): void {

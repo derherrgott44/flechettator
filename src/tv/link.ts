@@ -1,6 +1,6 @@
 import { loadTvCode, saveTvCode } from '../storage';
 import { SILENCE_MS, isTvCode, parseTvMessage, type PhoneMessage } from './protocol';
-import { currentState, onPublish } from './publish';
+import { currentSetup, currentState, onPublish } from './publish';
 import { peerTransport, type Channel, type Transport, type TransportError } from './transport';
 
 /**
@@ -151,6 +151,8 @@ function connected(opened: Channel): void {
   onPublish(send);
   pingTimer = setInterval(() => send({ t: 'ping' }), PING_MS);
   send(currentState(false));
+  const setup = currentSetup();
+  if (setup) send(setup);
 }
 
 function receive(data: unknown): void {

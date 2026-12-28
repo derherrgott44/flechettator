@@ -477,7 +477,10 @@ describe('tirage au sort annoncé à l’écran relié', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0);
     sent = [];
     threePlayers();
-    onPublish((message) => sent.push(message.t === 'draw' ? message : 'état'));
+    // L'affiche de la préparation a ses propres tests (tests/tv/publish.test.ts).
+    onPublish((message) => {
+      if (message.t !== 'setup') sent.push(message.t === 'draw' ? message : 'état');
+    });
   });
 
   afterEach(() => {
