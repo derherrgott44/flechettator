@@ -48,6 +48,12 @@ describe('écran de préparation', () => {
     expect(nameInputs().every((i) => i.maxLength === 15)).toBe(true);
   });
 
+  it('propose 1 à 6 joueurs', () => {
+    navigate('setup');
+    const options = [...app.querySelectorAll('.count-option')];
+    expect(options.map((option) => option.textContent)).toEqual(['1', '2', '3', '4', '5', '6']);
+  });
+
   it('prépare et lance une partie à 3 joueurs', () => {
     localStorage.setItem('flechettator.recentPlayers', JSON.stringify(['Tom', 'Zoé']));
     navigate('setup');
@@ -156,6 +162,19 @@ describe('écran de préparation', () => {
     type(nameInputs()[0], 'Léa');
     button('[data-count="4"]').click();
     expect(nameInputs().map((i) => i.value)).toEqual(['Léa', '', '', '']);
+  });
+
+  it('garde les 6 noms quand on réduit puis augmente, et lance la partie à 6', () => {
+    const names = ['Léa', 'Tom', 'Max', 'Zoé', 'Ana', 'Noé'];
+    navigate('setup');
+    button('[data-count="6"]').click();
+    names.forEach((name, i) => type(nameInputs()[i], name));
+    button('[data-count="2"]').click();
+    expect(nameInputs().map((i) => i.value)).toEqual(names.slice(0, 2));
+    button('[data-count="6"]').click();
+    expect(nameInputs().map((i) => i.value)).toEqual(names);
+    button('.start-game').click();
+    expect(loadGame()).toMatchObject({ status: 'ok', game: { players: names } });
   });
 
   it('désactive ↑ sur le premier joueur et ↓ sur le dernier', () => {

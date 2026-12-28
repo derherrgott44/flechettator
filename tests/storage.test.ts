@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { CLASSIC_TARGETS, type GameNumbers, classicNumbers } from '../src/cricket/numbers';
 import type { Mark } from '../src/cricket/types';
 import {
+  SCHEMA_VERSION,
   clearGame,
   forgetPlayer,
   loadGame,
@@ -14,6 +15,7 @@ import {
   loadTvHostCode,
   loadVariant,
   loadX01Preferences,
+  parseSavedGame,
   rememberPlayers,
   saveNoel,
   saveNumbersSettings,
@@ -66,14 +68,23 @@ describe('sauvegarde de la partie', () => {
     expect(loadGame()).toEqual({ status: 'none' });
   });
 
-  it('renvoie none quand le nombre de joueurs n’est pas entre 1 et 4', () => {
+  it('renvoie none quand le nombre de joueurs n’est pas entre 1 et 6', () => {
     localStorage.setItem('flechettator.game', JSON.stringify({ v: 1, players: [], log: [] }));
     expect(loadGame()).toEqual({ status: 'none' });
     localStorage.setItem(
       'flechettator.game',
-      JSON.stringify({ v: 1, players: ['A', 'B', 'C', 'D', 'E'], log: [] }),
+      JSON.stringify({ v: 1, players: ['A', 'B', 'C', 'D', 'E', 'F', 'G'], log: [] }),
     );
     expect(loadGame()).toEqual({ status: 'none' });
+  });
+
+  it.each<[string, Record<string, unknown>]>([
+    ['X01', { v: SCHEMA_VERSION, game: 'x01', settings: X, log: [] }],
+    ['Cricket', { v: SCHEMA_VERSION, game: 'cricket', numbers, variant: 'standard', log: [] }],
+  ])('relit une partie à 6 joueurs, refuse 7 : %s', (_, game) => {
+    const names = (count: number) => Array.from({ length: count }, (_, i) => `Joueur ${i + 1}`);
+    expect(parseSavedGame({ ...game, players: names(6) })).toEqual({ ...game, players: names(6) });
+    expect(parseSavedGame({ ...game, players: names(7) })).toBeNull();
   });
 
   it('écarte les entrées du journal qui ne sont pas des objets', () => {

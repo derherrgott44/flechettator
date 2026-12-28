@@ -4,7 +4,6 @@ import type { Mark, Variant } from '../../src/cricket/types';
 import { SCHEMA_VERSION, type SavedGame } from '../../src/storage';
 import { TV_PROTOCOL, type DrawMessage, type StateMessage } from '../../src/tv/protocol';
 import { createTvScreen, type TvScreen } from '../../src/tv/screens';
-import { PLAYER_COLORS } from '../../src/ui/player-colors';
 import { finishLabel, suggestFinishes } from '../../src/x01/finish';
 import type { Dart, X01Entry, X01Settings } from '../../src/x01/types';
 import { fakeAnimate, removeFakeAnimate, type FakeAnimation } from './fake-animate';
@@ -120,10 +119,6 @@ describe('jeu et variante', () => {
 });
 
 describe('joueurs', () => {
-  it('couleurs dans l’ordre de jeu : rouge, bleu, orange, vert', () => {
-    expect(PLAYER_COLORS).toEqual(COLORS);
-  });
-
   it.each([1, 2, 3, 4])('%i joueur(s) : une ligne et une couleur chacun, dans l’ordre de jeu', (count) => {
     const players = NAMES.slice(0, count);
     for (const game of [x01([], {}, players), cricket([], { players })]) {

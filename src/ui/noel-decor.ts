@@ -3,6 +3,8 @@ import { PLAYER_COLORS } from './player-colors';
 
 /** Vert sapin du fil et des culots de la guirlande. */
 const WIRE_COLOR = '#1c5a38';
+/** Couleurs des ampoules : celles des quatre premiers joueurs, une par ampoule d'un feston. */
+const BULB_COLORS = PLAYER_COLORS.slice(0, 4);
 /** Place des ampoules sur un feston (0 à 1). */
 const BULBS = [0.12, 0.37, 0.63, 0.88];
 /** Place prise sous le fil par une ampoule et son halo (px). */
@@ -54,7 +56,7 @@ export function garland(width: number, swags: number, dip: number): SVGSVGElemen
       const index = i * BULBS.length + k;
       const cx = (i + u) * swag;
       const y = 4 * dip * u * (1 - u);
-      const fill = PLAYER_COLORS[index % PLAYER_COLORS.length];
+      const fill = BULB_COLORS[index % BULB_COLORS.length];
       groups[index % 2].append(
         svgElement('circle', { cx, cy: y + 8, r: 11, fill, opacity: 0.22 }),
         svgElement('ellipse', { cx, cy: y + 8, rx: 4.4, ry: 6.4, fill }),

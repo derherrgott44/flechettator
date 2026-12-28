@@ -1,4 +1,4 @@
-import { parseSavedGame, type SavedGame } from '../storage';
+import { MAX_PLAYERS, parseSavedGame, type SavedGame } from '../storage';
 import { MAX_NAME_LENGTH } from '../ui/players';
 
 /**
@@ -48,7 +48,7 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 /** Tirage au sort relu de `record`, ou `null` s'il est invalide. */
 function parseDraw({ players, order, phase }: Record<string, unknown>): DrawMessage | null {
   if (phase !== 'shuffle' && phase !== 'reveal') return null;
-  if (!Array.isArray(players) || players.length < 2 || players.length > 4) return null;
+  if (!Array.isArray(players) || players.length < 2 || players.length > MAX_PLAYERS) return null;
   if (!players.every((name) => typeof name === 'string' && name.length <= MAX_NAME_LENGTH)) return null;
   if (!Array.isArray(order) || order.length !== players.length) return null;
   // Même longueur et chaque indice présent : une permutation.

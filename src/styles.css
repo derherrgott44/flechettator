@@ -195,6 +195,7 @@ input {
   gap: 12px;
 }
 
+/* 6 touches de 48 px et leurs espaces : toute la largeur utile d'un écran de 360 px. */
 .player-count {
   display: flex;
   gap: 8px;

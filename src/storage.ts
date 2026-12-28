@@ -33,7 +33,8 @@ const TV_HOST_CODE_KEY = 'flechettator.tvHostCode';
 const TV_CELEBRATION_KEY = 'flechettator.tvCelebration';
 const NOEL_KEY = 'flechettator.noel';
 const MAX_RECENT_PLAYERS = 10;
-const MAX_PLAYERS = 4;
+/** Nombre maximal de joueurs d'une partie, quel que soit le jeu. */
+export const MAX_PLAYERS = 6;
 
 /** Jeu d'une partie : Cricket ou X01 (301, 501, 701 ou départ libre). */
 export type GameKind = 'cricket' | 'x01';
@@ -268,7 +269,7 @@ function toCurrentFormat(record: Record<string, unknown>): Record<string, unknow
  * Relit la partie sauvegardée.
  *
  * - rien de stocké, JSON illisible ou structure invalide (`players` qui n'est pas
- *   un tableau de 1 à 4 chaînes, `log` qui n'est pas un tableau) → `none` ;
+ *   un tableau de 1 à 6 chaînes, `log` qui n'est pas un tableau) → `none` ;
  * - versions 1 à 3 (avant l'évolution 301 / 501, sans jeu) → partie de
  *   Cricket, renvoyée au format courant ;
  * - version 1 (avant l'évolution V1.4, sans numéros) → partie Classique en

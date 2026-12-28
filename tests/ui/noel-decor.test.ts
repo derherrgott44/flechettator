@@ -10,6 +10,14 @@ describe('garland', () => {
     expect(groups.map((group) => group.querySelectorAll('ellipse').length)).toEqual([12, 12]);
   });
 
+  it('quatre couleurs en boucle, les mêmes sur chaque feston', () => {
+    const [even, odd] = [...garland(960, 6, 9).querySelectorAll('.bulbs')].map((group) =>
+      [...group.querySelectorAll('ellipse')].map((bulb) => bulb.getAttribute('fill')),
+    );
+    expect(even).toEqual(Array(6).fill(['#ff5a68', '#ffb52e']).flat());
+    expect(odd).toEqual(Array(6).fill(['#4da3ff', '#3ecf8e']).flat());
+  });
+
   it('aucune ampoule coupée par les bords du dessin', () => {
     const svg = garland(360, 3, 20);
     const height = Number(svg.getAttribute('height'));

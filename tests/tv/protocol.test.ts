@@ -31,6 +31,13 @@ describe('parsePhoneMessage', () => {
     }
   });
 
+  it('relit un état avec une partie à 6 joueurs', () => {
+    const players = ['A', 'B', 'C', 'D', 'E', 'F'];
+    for (const game of [{ ...X01, players }, { ...CRICKET, players }]) {
+      expect(parsePhoneMessage(state(game))).toEqual(state(game));
+    }
+  });
+
   it.each([true, false])('relit le thème de Noël du téléphone : %s', (noel) => {
     for (const game of [X01, null]) {
       expect(parsePhoneMessage({ ...state(game), noel })).toEqual({ ...state(game), noel });
@@ -81,7 +88,7 @@ describe('parsePhoneMessage', () => {
     ['jeu inconnu', state({ ...X01, game: 'golf' })],
     ['aucun joueur', state({ ...X01, players: [] })],
     ['joueurs absents', state({ ...X01, players: undefined })],
-    ['plus de 4 joueurs', state({ ...X01, players: ['A', 'B', 'C', 'D', 'E'] })],
+    ['plus de 6 joueurs', state({ ...X01, players: ['A', 'B', 'C', 'D', 'E', 'F', 'G'] })],
     ['nom qui n’est pas un texte', state({ ...X01, players: ['A', 2] })],
     ['journal qui n’est pas un tableau', state({ ...X01, log: {} })],
     ['réglages X01 invalides', state({ ...X01, settings: { start: 501 } })],
@@ -102,7 +109,7 @@ describe('parsePhoneMessage : tirage au sort', () => {
   it.each([
     ['mélange à 3 joueurs', draw],
     ['annonce à 2 joueurs', { ...draw, players: ['Léa', 'Tom'], order: [0, 1], phase: 'reveal' }],
-    ['4 joueurs, noms de 15 caractères', { ...draw, players: Array(4).fill('W'.repeat(15)), order: [3, 2, 1, 0] }],
+    ['6 joueurs, noms de 15 caractères', { ...draw, players: Array(6).fill('W'.repeat(15)), order: [5, 4, 3, 2, 1, 0] }],
   ])('relit : %s', (_, data) => {
     expect(parsePhoneMessage(JSON.parse(JSON.stringify(data)))).toEqual(data);
   });
@@ -115,7 +122,7 @@ describe('parsePhoneMessage : tirage au sort', () => {
     ['joueurs absents', { players: undefined }],
     ['joueurs qui ne sont pas une liste', { players: 'abc' }],
     ['1 joueur', { players: ['Léa'], order: [0] }],
-    ['5 joueurs', { players: ['A', 'B', 'C', 'D', 'E'], order: [0, 1, 2, 3, 4] }],
+    ['7 joueurs', { players: ['A', 'B', 'C', 'D', 'E', 'F', 'G'], order: [0, 1, 2, 3, 4, 5, 6] }],
     ['nom qui n’est pas un texte', { players: ['Léa', 2, 'Zoé'] }],
     ['nom trop long', { players: ['Léa', 'x'.repeat(16), 'Zoé'] }],
     ['ordre absent', { order: undefined }],

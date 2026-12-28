@@ -26,6 +26,7 @@ import {
   saveX01Game,
   saveX01Preferences,
   startFromPreferences,
+  MAX_PLAYERS,
   X01_PRESETS,
   type GameKind,
   type NumbersSettings,
@@ -40,7 +41,6 @@ import { animateDraw, drawList, drawOrder, revealOrder } from './draw';
 import { MAX_NAME_LENGTH, duplicateIndices, moveItem, nameKey, normalizeNames } from './players';
 import { navigate } from './router';
 
-const MAX_PLAYERS = 4;
 const DEFAULT_PLAYER_COUNT = 2;
 /** Durée d'appui sur une puce de joueur récent avant de proposer sa suppression. */
 const LONG_PRESS_MS = 500;
@@ -144,7 +144,7 @@ function startProblem(
 
 /**
  * Écran de préparation : choix du jeu (Cricket ou 301 / 501 ; évolution
- * V1.6), nombre de joueurs (1 à 4), un champ par joueur, puces des joueurs
+ * V1.6), nombre de joueurs (1 à 6), un champ par joueur, puces des joueurs
  * récents (appui long pour en supprimer un),
  * réordonnancement (glisser-déposer, ↑/↓), case « Ordre aléatoire », choix
  * de la variante (Standard, Cut Throat ; évolution V1.5), choix des numéros
@@ -179,7 +179,7 @@ function startProblem(
  * la partie se lance en Standard ; le réglage mémorisé n'est pas modifié et
  * réapparaît dès qu'on repasse à 2 joueurs ou plus ({@link variantForStart}).
  *
- * Les 4 champs sont conservés en mémoire : réduire puis augmenter le nombre de
+ * Les 6 champs sont conservés en mémoire : réduire puis augmenter le nombre de
  * joueurs ne perd pas les noms déjà saisis.
  *
  * Retour (Android) revient à l'accueil, y compris pendant le tirage au sort :
