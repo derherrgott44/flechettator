@@ -10,6 +10,7 @@ import {
   loadVariant,
   loadX01Preferences,
   saveGame,
+  saveGameKind,
   saveVariant,
 } from '../../src/storage';
 import type { DrawMessage } from '../../src/tv/protocol';
@@ -72,7 +73,7 @@ describe('écran de préparation', () => {
     button('.start-game').click();
     expect(loadGame()).toEqual({
       status: 'ok',
-      game: { v: 4, game: 'cricket', players: ['Tom', 'Léa', 'Max'], log: [], numbers: classicNumbers(), variant: 'standard' },
+      game: { v: 5, game: 'cricket', players: ['Tom', 'Léa', 'Max'], log: [], numbers: classicNumbers(), variant: 'standard' },
     });
     expect(currentScreen()).toBe('game');
     expect(loadRecentPlayers()).toEqual(['Tom', 'Léa', 'Max', 'Zoé']);
@@ -367,7 +368,7 @@ describe('ordre aléatoire', () => {
     threePlayers();
     button('.start-game').click();
     expect(currentScreen()).toBe('game');
-    expect(loadGame()).toEqual({ status: 'ok', game: { v: 4, game: 'cricket', players: ['Léa', 'Tom', 'Max'], log: [], numbers: classicNumbers(), variant: 'standard' } });
+    expect(loadGame()).toEqual({ status: 'ok', game: { v: 5, game: 'cricket', players: ['Léa', 'Tom', 'Max'], log: [], numbers: classicNumbers(), variant: 'standard' } });
   });
 
   it('cochée : tire l’ordre au sort avec une animation, puis démarre la partie', async () => {
@@ -411,7 +412,7 @@ describe('ordre aléatoire', () => {
     await vi.advanceTimersByTimeAsync(100);
     expect(currentScreen()).toBe('game');
     expect(app.querySelector('.order-reveal')).toBeNull();
-    expect(loadGame()).toEqual({ status: 'ok', game: { v: 4, game: 'cricket', players: ['Tom', 'Max', 'Léa'], log: [], numbers: classicNumbers(), variant: 'standard' } });
+    expect(loadGame()).toEqual({ status: 'ok', game: { v: 5, game: 'cricket', players: ['Tom', 'Max', 'Léa'], log: [], numbers: classicNumbers(), variant: 'standard' } });
   });
 
   it('un toucher sur l’ordre affiché lance la partie sans attendre', async () => {
@@ -460,7 +461,7 @@ describe('ordre aléatoire', () => {
     expect(app.querySelector('.order-reveal')).not.toBeNull();
     await vi.advanceTimersByTimeAsync(3000);
     expect(currentScreen()).toBe('game');
-    expect(loadGame()).toEqual({ status: 'ok', game: { v: 4, game: 'cricket', players: ['Tom', 'Max', 'Léa'], log: [], numbers: classicNumbers(), variant: 'standard' } });
+    expect(loadGame()).toEqual({ status: 'ok', game: { v: 5, game: 'cricket', players: ['Tom', 'Max', 'Léa'], log: [], numbers: classicNumbers(), variant: 'standard' } });
   });
 });
 
@@ -939,6 +940,15 @@ describe('jeu', () => {
       vi.useRealTimers();
       vi.restoreAllMocks();
     }
+  });
+
+  // Tâche 6 : à remplacer par les réglages du Killer.
+  it('Killer mémorisé, pas encore proposé : Cricket affiché', () => {
+    saveGameKind('killer');
+    navigate('setup');
+    expect(app.querySelector('[data-kind="killer"]')).toBeNull();
+    expect(pressed('[data-kind="cricket"]')).toBe(true);
+    expect(app.querySelector('fieldset.variant')).not.toBeNull();
   });
 
   it('changer de jeu garde les noms saisis', () => {

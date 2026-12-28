@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { classicNumbers } from '../../src/cricket/numbers';
-import { SCHEMA_VERSION, type SavedCricket, type SavedX01 } from '../../src/storage';
+import { SCHEMA_VERSION, type SavedCricket, type SavedKiller, type SavedX01 } from '../../src/storage';
 import { TV_PROTOCOL, isTvCode, parsePhoneMessage, parseTvMessage } from '../../src/tv/protocol';
 
 const X01: SavedX01 = {
@@ -18,6 +18,14 @@ const CRICKET: SavedCricket = {
   numbers: classicNumbers(),
   variant: 'cutthroat',
 };
+const KILLER: SavedKiller = {
+  v: SCHEMA_VERSION,
+  game: 'killer',
+  players: ['Léa', 'Tom'],
+  numbers: [8, 15],
+  settings: { lives: 5, doublesOnly: false },
+  log: [{ kind: 'dart', segment: 8, multiplier: 1 }],
+};
 
 /** Message d'état portant `game`, tel que reçu du réseau. */
 function state(game: unknown) {
@@ -25,15 +33,15 @@ function state(game: unknown) {
 }
 
 describe('parsePhoneMessage', () => {
-  it('relit un état avec une partie X01, une partie de Cricket ou sans partie', () => {
-    for (const game of [X01, CRICKET, null]) {
+  it('relit un état avec une partie X01, de Cricket, de Killer ou sans partie', () => {
+    for (const game of [X01, CRICKET, KILLER, null]) {
       expect(parsePhoneMessage(JSON.parse(JSON.stringify(state(game))))).toEqual(state(game));
     }
   });
 
   it('relit un état avec une partie à 6 joueurs', () => {
     const players = ['A', 'B', 'C', 'D', 'E', 'F'];
-    for (const game of [{ ...X01, players }, { ...CRICKET, players }]) {
+    for (const game of [{ ...X01, players }, { ...CRICKET, players }, { ...KILLER, players, numbers: [1, 2, 3, 4, 5, 20] }]) {
       expect(parsePhoneMessage(state(game))).toEqual(state(game));
     }
   });
@@ -93,6 +101,8 @@ describe('parsePhoneMessage', () => {
     ['journal qui n’est pas un tableau', state({ ...X01, log: {} })],
     ['réglages X01 invalides', state({ ...X01, settings: { start: 501 } })],
     ['numéros de Cricket invalides', state({ ...CRICKET, numbers: { mode: 'classic' } })],
+    ['numéros de Killer invalides', state({ ...KILLER, numbers: [8, 8] })],
+    ['réglages de Killer invalides', state({ ...KILLER, settings: { lives: 4, doublesOnly: false } })],
     ['variante de Cricket inconnue', state({ ...CRICKET, variant: 'autre' })],
   ])('refuse un état invalide : %s', (_, data) => {
     expect(parsePhoneMessage(data)).toBeNull();
@@ -138,6 +148,44 @@ describe('parsePhoneMessage : tirage au sort', () => {
     ['phase inconnue', { phase: 'fin' }],
   ])('refuse : %s', (_, change) => {
     expect(parsePhoneMessage({ ...draw, ...change })).toBeNull();
+  });
+});
+
+describe('parsePhoneMessage : numéros du Killer', () => {
+  const numbers = {
+    t: 'numbers',
+    players: ['Léa', 'Tom', 'Zoé'],
+    numbers: [8, 15, 20],
+    settings: { lives: 3, doublesOnly: true },
+  };
+
+  it.each([
+    ['3 joueurs', numbers],
+    ['2 joueurs', { ...numbers, players: ['Léa', 'Tom'], numbers: [1, 2] }],
+    ['6 joueurs, noms de 15 caractères', { ...numbers, players: Array(6).fill('W'.repeat(15)), numbers: [1, 2, 3, 4, 5, 6] }],
+  ])('relit : %s', (_, data) => {
+    expect(parsePhoneMessage(JSON.parse(JSON.stringify(data)))).toEqual(data);
+  });
+
+  it('ne garde que les champs connus', () => {
+    const settings = { ...numbers.settings, autre: 1 };
+    expect(parsePhoneMessage({ ...numbers, settings, autre: 1 })).toEqual(numbers);
+  });
+
+  it.each([
+    ['joueurs absents', { players: undefined }],
+    ['1 joueur', { players: ['Léa'], numbers: [8] }],
+    ['7 joueurs', { players: ['A', 'B', 'C', 'D', 'E', 'F', 'G'], numbers: [1, 2, 3, 4, 5, 6, 7] }],
+    ['nom qui n’est pas un texte', { players: ['Léa', 2, 'Zoé'] }],
+    ['nom trop long', { players: ['Léa', 'x'.repeat(16), 'Zoé'] }],
+    ['numéros absents', { numbers: undefined }],
+    ['pas un numéro par joueur', { numbers: [8, 15] }],
+    ['numéro en double', { numbers: [8, 15, 8] }],
+    ['numéro hors limites', { numbers: [8, 15, 21] }],
+    ['réglages absents', { settings: undefined }],
+    ['nombre de vies inconnu', { settings: { lives: 4, doublesOnly: true } }],
+  ])('refuse : %s', (_, change) => {
+    expect(parsePhoneMessage({ ...numbers, ...change })).toBeNull();
   });
 });
 

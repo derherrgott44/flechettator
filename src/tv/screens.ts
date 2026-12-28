@@ -2,7 +2,7 @@ import { computeState, isDeadTarget } from '../cricket/engine';
 import { BULL, type GameState, type Mark } from '../cricket/types';
 import { fr } from '../i18n/fr';
 import { applyNoel, isNoelSeason } from '../noel';
-import type { SavedCricket, SavedGame, SavedX01 } from '../storage';
+import type { SavedCricket, SavedX01 } from '../storage';
 import { fitText } from '../ui/fit';
 import { PLAYER_COLORS } from '../ui/player-colors';
 import { VOLLEY_MESSAGE_MS } from '../ui/volley-message';
@@ -17,6 +17,9 @@ import { canAnimate, landingSpot, throwDart, traceMark } from './effects';
 import { noelDecor, snowcap, wreath } from './noel';
 import type { DrawMessage, StateMessage } from './protocol';
 import { targetSvg } from './target';
+
+/** Tâche 9 : reprendre celui de `storage`, avec le Killer, que la télé ne sait pas encore afficher. */
+type SavedGame = SavedCricket | SavedX01;
 
 /**
  * État de la liaison : aucun téléphone (`waiting`), relié, perdu, service de
@@ -655,10 +658,12 @@ export function createTvScreen(root: HTMLElement): TvScreen {
         stopAll();
         shown = null;
       }
+      // Tâche 9 : afficher le Killer ; écran d'attente en attendant.
+      const next = message.game?.game === 'killer' ? null : message.game;
       // Reconnexion : le téléphone renvoie la même partie, l'effet ou l'animation continue.
-      if ((playing || celebrating) && sameGame(message.game, game)) return;
-      const redo = isRedo(message.game, message.live);
-      game = message.game;
+      if ((playing || celebrating) && sameGame(next, game)) return;
+      const redo = isRedo(next, message.live);
+      game = next;
       if (message.live && !redo && game && play(game)) return;
       render(message.live);
     },

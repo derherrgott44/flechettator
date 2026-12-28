@@ -238,6 +238,14 @@ describe('tirage au sort', () => {
   });
 });
 
+// Tâche 9 : à remplacer par la transmission à l'écran.
+it('numéros du Killer : ignorés, la liaison reste', () => {
+  const phone = linkPhone();
+  calls = [];
+  phone.receive({ t: 'numbers', players: ['Léa', 'Tom'], numbers: [8, 15], settings: { lives: 5, doublesOnly: false } });
+  expect(calls).toEqual([]);
+});
+
 describe('service de mise en relation', () => {
   it('injoignable → « offline », nouvelle tentative, puis retour au code', () => {
     host().on.error('network');
@@ -295,6 +303,22 @@ describe('versions', () => {
     expect(link()).toBe('outdated');
     phone.receive({ t: 'ping' });
     expect(link()).toBe('outdated');
+  });
+
+  it('téléphone resté en version 1 : un seul rechargement, puis « outdated »', () => {
+    const old = { t: 'state', v: 1, game: { ...GAME, v: 4 }, live: true };
+    const connect = (): void => {
+      const phone = new FakeChannel();
+      host().on.channel(phone);
+      phone.receive(old);
+    };
+    connect();
+    expect(reload).toHaveBeenCalledTimes(1);
+    start(); // page rechargée
+    connect();
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(link()).toBe('outdated');
+    expect(last('show')).toBeUndefined();
   });
 
   it('une version égale réarme le rechargement', () => {

@@ -104,6 +104,26 @@ function banner(): string | null {
   return el && !el.hidden ? el.textContent : null;
 }
 
+// Tâche 9 : à remplacer par l'écran du Killer.
+it('partie de Killer : écran d’attente, puis la partie suivante s’affiche', () => {
+  const killer: SavedGame = {
+    v: SCHEMA_VERSION,
+    game: 'killer',
+    players: ['Léa', 'Tom'],
+    numbers: [8, 15],
+    settings: { lives: 5, doublesOnly: false },
+    log: [dart(8)],
+  };
+  tv.show(message(x01([])));
+  for (const live of [false, true]) {
+    tv.show(message(killer, live));
+    expect(root.textContent).toContain('Lancez une partie');
+    expect(root.querySelector('.tv-player')).toBeNull();
+  }
+  tv.show(message(x01([])));
+  expect(root.querySelectorAll('.tv-player')).toHaveLength(2);
+});
+
 describe('jeu et variante', () => {
   it.each<[string, SavedGame, string, string[]]>([
     ['501, sortie double', x01([]), '501', ['Sortie double']],

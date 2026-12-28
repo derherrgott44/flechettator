@@ -5,8 +5,10 @@ import {
   SCHEMA_VERSION,
   clearGame,
   forgetPlayer,
+  isKillerNumbers,
   loadGame,
   loadGameKind,
+  loadKillerSettings,
   loadNoel,
   loadNumbersSettings,
   loadRandomOrder,
@@ -16,12 +18,15 @@ import {
   loadVariant,
   loadX01Preferences,
   parseSavedGame,
+  readKillerSettings,
   rememberPlayers,
   saveNoel,
   saveNumbersSettings,
   saveRandomOrder,
   saveGame,
   saveGameKind,
+  saveKillerGame,
+  saveKillerSettings,
   saveTvCode,
   saveTvHostCode,
   saveVariant,
@@ -32,6 +37,19 @@ import {
 
 const numbers = classicNumbers();
 const X = { start: 501, doubleIn: false, doubleOut: true };
+const KILLER = {
+  v: 5,
+  game: 'killer',
+  players: ['Tom', 'Léa'],
+  numbers: [8, 15],
+  settings: { lives: 3, doublesOnly: true },
+  log: [{ kind: 'dart', segment: 8, multiplier: 2 }, { kind: 'end' }],
+};
+
+/** Écrit `game` telle quelle à la place de la partie en cours. */
+function store(game: unknown): void {
+  localStorage.setItem('flechettator.game', JSON.stringify(game));
+}
 
 beforeEach(() => {
   localStorage.clear();
@@ -45,7 +63,7 @@ describe('sauvegarde de la partie', () => {
       { player: 1, target: 25 },
     ];
     saveGame({ players, log, numbers });
-    expect(loadGame()).toEqual({ status: 'ok', game: { v: 4, game: 'cricket', players, log, numbers, variant: 'standard' } });
+    expect(loadGame()).toEqual({ status: 'ok', game: { v: 5, game: 'cricket', players, log, numbers, variant: 'standard' } });
   });
 
   it('renvoie none quand rien n’est stocké', () => {
@@ -95,7 +113,7 @@ describe('sauvegarde de la partie', () => {
     );
     expect(loadGame()).toEqual({
       status: 'ok',
-      game: { v: 4, game: 'cricket', players: ['Léa'], log: [mark, mark], numbers, variant: 'standard' },
+      game: { v: 5, game: 'cricket', players: ['Léa'], log: [mark, mark], numbers, variant: 'standard' },
     });
   });
 
@@ -110,7 +128,7 @@ describe('sauvegarde de la partie', () => {
     saveGame({ players: ['Léa'], log: [], numbers: drawn });
     expect(loadGame()).toEqual({
       status: 'ok',
-      game: { v: 4, game: 'cricket', players: ['Léa'], log: [], numbers: drawn, variant: 'standard' },
+      game: { v: 5, game: 'cricket', players: ['Léa'], log: [], numbers: drawn, variant: 'standard' },
     });
   });
 
@@ -121,7 +139,7 @@ describe('sauvegarde de la partie', () => {
     );
     expect(loadGame()).toEqual({
       status: 'ok',
-      game: { v: 4, game: 'cricket', players: ['A', 'B'], log: [{ player: 0, target: 20 }], numbers, variant: 'standard' },
+      game: { v: 5, game: 'cricket', players: ['A', 'B'], log: [{ player: 0, target: 20 }], numbers, variant: 'standard' },
     });
   });
 
@@ -144,7 +162,7 @@ describe('sauvegarde de la partie', () => {
     saveGame({ players: ['Léa', 'Tom'], log: [], numbers: classicNumbers(), variant: 'cutthroat' });
     expect(loadGame()).toEqual({
       status: 'ok',
-      game: { v: 4, game: 'cricket', players: ['Léa', 'Tom'], log: [], numbers: classicNumbers(), variant: 'cutthroat' },
+      game: { v: 5, game: 'cricket', players: ['Léa', 'Tom'], log: [], numbers: classicNumbers(), variant: 'cutthroat' },
     });
   });
 
@@ -160,7 +178,7 @@ describe('sauvegarde de la partie', () => {
     );
     expect(loadGame()).toEqual({
       status: 'ok',
-      game: { v: 4, game: 'cricket', players: ['A', 'B'], log: [{ player: 0, target: 20 }], numbers, variant: 'standard' },
+      game: { v: 5, game: 'cricket', players: ['A', 'B'], log: [{ player: 0, target: 20 }], numbers, variant: 'standard' },
     });
   });
 
@@ -213,7 +231,7 @@ describe('joueurs récents', () => {
     expect(loadRecentPlayers()).toEqual(['Léa', 'Max']);
     expect(loadGame()).toEqual({
       status: 'ok',
-      game: { v: 4, game: 'cricket', players: ['Tom', 'Léa'], log: [{ player: 0, target: 20 }], numbers, variant: 'standard' },
+      game: { v: 5, game: 'cricket', players: ['Tom', 'Léa'], log: [{ player: 0, target: 20 }], numbers, variant: 'standard' },
     });
   });
 
@@ -291,12 +309,12 @@ describe('réglage de la variante', () => {
   });
 });
 
-describe('partie X01 et réglages (format v4)', () => {
+describe('partie X01 et réglages (depuis le format v4)', () => {
   it('enregistre et relit une partie X01', () => {
     saveX01Game({ players: ['Léa', 'Tom'], settings: X, log: [{ kind: 'volley', total: 60 }] });
     expect(loadGame()).toEqual({
       status: 'ok',
-      game: { v: 4, game: 'x01', players: ['Léa', 'Tom'], settings: X, log: [{ kind: 'volley', total: 60 }] },
+      game: { v: 5, game: 'x01', players: ['Léa', 'Tom'], settings: X, log: [{ kind: 'volley', total: 60 }] },
     });
   });
 
@@ -312,7 +330,7 @@ describe('partie X01 et réglages (format v4)', () => {
         JSON.stringify({ v: 4, game: 'x01', players: ['A'], settings: { ...X, input }, log: [] }),
       );
       const saved = loadGame();
-      expect(saved).toEqual({ status: 'ok', game: { v: 4, game: 'x01', players: ['A'], settings: X, log: [] } });
+      expect(saved).toEqual({ status: 'ok', game: { v: 5, game: 'x01', players: ['A'], settings: X, log: [] } });
     }
   });
 
@@ -321,14 +339,16 @@ describe('partie X01 et réglages (format v4)', () => {
       'flechettator.game',
       JSON.stringify({ v: 3, players: ['A', 'B'], log: [], numbers: classicNumbers(), variant: 'cutthroat' }),
     );
-    expect(loadGame()).toMatchObject({ status: 'ok', game: { v: 4, game: 'cricket', variant: 'cutthroat' } });
+    expect(loadGame()).toMatchObject({ status: 'ok', game: { v: 5, game: 'cricket', variant: 'cutthroat' } });
   });
 
   it('X01 avec un départ hors bornes → none, sauvegarde conservée', () => {
-    const raw = JSON.stringify({ v: 4, game: 'x01', players: ['A'], settings: { ...X, start: 1 }, log: [] });
-    localStorage.setItem('flechettator.game', raw);
-    expect(loadGame()).toEqual({ status: 'none' });
-    expect(localStorage.getItem('flechettator.game')).toBe(raw);
+    for (const v of [4, 5]) {
+      const raw = JSON.stringify({ v, game: 'x01', players: ['A'], settings: { ...X, start: 1 }, log: [] });
+      localStorage.setItem('flechettator.game', raw);
+      expect(loadGame()).toEqual({ status: 'none' });
+      expect(localStorage.getItem('flechettator.game')).toBe(raw);
+    }
   });
 
   it('réglages X01 : défauts, mémorisation, nettoyage', () => {
@@ -353,6 +373,116 @@ describe('partie X01 et réglages (format v4)', () => {
     expect(loadGameKind()).toBe('cricket');
     saveGameKind('x01');
     expect(loadGameKind()).toBe('x01');
+    saveGameKind('killer');
+    expect(loadGameKind()).toBe('killer');
+    localStorage.setItem('flechettator.gameKind', '"golf"');
+    expect(loadGameKind()).toBe('cricket');
+  });
+});
+
+describe('reprise d’une partie en cours après une mise à jour', () => {
+  const players = ['Tom', 'Léa'];
+  const marks: Mark[] = [{ player: 0, target: 20 }, { player: 1, target: 25 }];
+  const drawn: GameNumbers = { mode: 'random', includeBull: false, targets: [19, 12, 8, 7, 5, 2, 1] };
+  const cricket = { players, log: marks, numbers: drawn, variant: 'cutthroat' };
+  const x01 = {
+    game: 'x01',
+    players,
+    settings: X,
+    log: [{ kind: 'volley', total: 60 }, { kind: 'dart', segment: 20, multiplier: 3 }, { kind: 'end' }],
+  };
+
+  it.each<[string, object, object]>([
+    ['v1', { v: 1, players, log: marks }, { game: 'cricket', players, log: marks, numbers, variant: 'standard' }],
+    ['v2', { v: 2, players, log: marks, numbers: drawn }, { game: 'cricket', ...cricket, variant: 'standard' }],
+    ['v3', { v: 3, ...cricket }, { game: 'cricket', ...cricket }],
+    ['v4, Cricket Cut Throat', { v: 4, game: 'cricket', ...cricket }, { game: 'cricket', ...cricket }],
+    ['v4, 301 / 501', { v: 4, ...x01 }, x01],
+  ])('%s : rendue au format courant, rien de perdu', (_, saved, expected) => {
+    store(saved);
+    const before = localStorage.getItem('flechettator.game');
+    expect(loadGame()).toEqual({ status: 'ok', game: { ...expected, v: 5 } });
+    expect(localStorage.getItem('flechettator.game')).toBe(before);
+  });
+
+  it('v4 d’un jeu inconnu ou absent → none, sauvegarde conservée', () => {
+    for (const game of ['golf', undefined]) {
+      store({ v: 4, ...cricket, game });
+      expect(loadGame()).toEqual({ status: 'none' });
+      expect(localStorage.getItem('flechettator.game')).not.toBeNull();
+    }
+  });
+
+  it.each([0, 6, 1.5, '4', null])('version %j inconnue → incompatible', (v) => {
+    store({ ...x01, v });
+    expect(loadGame()).toEqual({ status: 'incompatible' });
+  });
+});
+
+describe('partie de Killer', () => {
+  it('enregistre et relit la partie', () => {
+    saveKillerGame({
+      players: ['Tom', 'Léa'],
+      numbers: [8, 15],
+      settings: { lives: 3, doublesOnly: true },
+      log: [{ kind: 'dart', segment: 8, multiplier: 2 }, { kind: 'end' }],
+    });
+    expect(JSON.parse(localStorage.getItem('flechettator.game')!)).toEqual(KILLER);
+    expect(loadGame()).toEqual({ status: 'ok', game: KILLER });
+  });
+
+  it('relit une partie à 6 joueurs, refuse 7', () => {
+    const six = { ...KILLER, players: ['A', 'B', 'C', 'D', 'E', 'F'], numbers: [1, 20, 3, 4, 5, 6] };
+    expect(parseSavedGame(six)).toEqual(six);
+    expect(parseSavedGame({ ...six, players: [...six.players, 'G'], numbers: [...six.numbers, 7] })).toBeNull();
+  });
+
+  it.each([[[8, 8]], [[8]], [[8, 15, 3]], [[0, 15]], [[8, 21]], [[8, 25]], [[8, 1.5]], [[8, '15']], ['8,15'], [null]])(
+    'refuse les numéros %j, sauvegarde conservée',
+    (bad) => {
+      store({ ...KILLER, numbers: bad });
+      expect(loadGame()).toEqual({ status: 'none' });
+      expect(localStorage.getItem('flechettator.game')).not.toBeNull();
+    },
+  );
+
+  it.each([
+    ['1 joueur', { players: ['Tom'], numbers: [8] }],
+    ['4 vies', { settings: { lives: 4, doublesOnly: true } }],
+    ['`doublesOnly` absent', { settings: { lives: 3 } }],
+    ['`doublesOnly` non booléen', { settings: { lives: 3, doublesOnly: 'oui' } }],
+    ['réglages absents', { settings: undefined }],
+    ['journal absent', { log: undefined }],
+  ])('refuse : %s', (_, change) => {
+    store({ ...KILLER, ...change });
+    expect(loadGame()).toEqual({ status: 'none' });
+  });
+
+  it('écarte les entrées du journal qui ne sont pas des objets', () => {
+    store({ ...KILLER, log: [null, 3, ...KILLER.log, 'x'] });
+    expect(loadGame()).toEqual({ status: 'ok', game: KILLER });
+  });
+
+  it('isKillerNumbers et readKillerSettings', () => {
+    expect(isKillerNumbers([1, 20, 7], 3)).toBe(true);
+    expect(isKillerNumbers([1, 20, 7], 2)).toBe(false);
+    expect(readKillerSettings({ lives: 5, doublesOnly: false, autre: 1 })).toEqual({ lives: 5, doublesOnly: false });
+    expect(readKillerSettings({ lives: '5', doublesOnly: false })).toBeNull();
+    expect(readKillerSettings(null)).toBeNull();
+  });
+
+  it('réglages : défauts, mémorisation, nettoyage champ par champ', () => {
+    expect(loadKillerSettings()).toEqual({ lives: 5, doublesOnly: false });
+    saveKillerSettings({ lives: 3, doublesOnly: true });
+    expect(loadKillerSettings()).toEqual({ lives: 3, doublesOnly: true });
+    localStorage.setItem('flechettator.killer', JSON.stringify({ lives: 4, doublesOnly: true }));
+    expect(loadKillerSettings()).toEqual({ lives: 5, doublesOnly: true });
+    localStorage.setItem('flechettator.killer', JSON.stringify({ lives: 3, doublesOnly: 'oui' }));
+    expect(loadKillerSettings()).toEqual({ lives: 3, doublesOnly: false });
+    for (const invalid of ['{', 'null', '3']) {
+      localStorage.setItem('flechettator.killer', invalid);
+      expect(loadKillerSettings()).toEqual({ lives: 5, doublesOnly: false });
+    }
   });
 });
 

@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { currentState, onPublish, publishDraw, publishGame } from '../../src/tv/publish';
+import { currentState, onPublish, publishDraw, publishGame, publishNumbers } from '../../src/tv/publish';
 import { TV_PROTOCOL, type StateMessage } from '../../src/tv/protocol';
 import { classicNumbers } from '../../src/cricket/numbers';
 import type { Mark, Target } from '../../src/cricket/types';
+import type { KillerSettings } from '../../src/killer/types';
 import { loadGame, loadX01Preferences, saveGame, saveNoel, saveX01Game, saveX01Preferences } from '../../src/storage';
 import { onVictory } from '../../src/ui/game';
 import { navigate } from '../../src/ui/router';
@@ -237,6 +238,31 @@ describe('publishDraw', () => {
       throw new Error('liaison fermée');
     });
     expect(() => publishDraw({ ...draw, phase: 'reveal' })).not.toThrow();
+  });
+});
+
+describe('publishNumbers', () => {
+  const settings: KillerSettings = { lives: 5, doublesOnly: false };
+  const numbers = { players: ['Léa', 'Tom'], numbers: [8, 15], settings };
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('transmet les numéros, même si le téléphone réduit les animations', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    const send = vi.fn();
+    onPublish(send);
+    publishNumbers(numbers);
+    expect(send.mock.calls).toEqual([[{ t: 'numbers', ...numbers }]]);
+  });
+
+  it('sans destinataire, ou si l’envoi échoue : aucune erreur', () => {
+    expect(() => publishNumbers(numbers)).not.toThrow();
+    onPublish(() => {
+      throw new Error('liaison fermée');
+    });
+    expect(() => publishNumbers(numbers)).not.toThrow();
   });
 });
 

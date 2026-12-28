@@ -201,7 +201,7 @@ describe('écran de victoire', () => {
     await flush();
     expect(releases).toHaveLength(3);
     expect(releases[2]).not.toHaveBeenCalled();
-    expect(savedGame()).toEqual({ v: 4, game: 'cricket', players: ['Léa', 'Tom'], log: [], numbers: classicNumbers(), variant: 'standard' });
+    expect(savedGame()).toEqual({ v: 5, game: 'cricket', players: ['Léa', 'Tom'], log: [], numbers: classicNumbers(), variant: 'standard' });
     expect(currentScreen()).toBe('game');
     expect(app.querySelector('#victory')).toBeNull();
     expect(app.querySelectorAll('button.cell')).toHaveLength(14);
@@ -230,7 +230,7 @@ describe('écran de victoire', () => {
       await vi.runAllTimersAsync();
       expect(currentScreen()).toBe('game');
       expect(app.querySelector('#victory')).toBeNull();
-      expect(savedGame()).toEqual({ v: 4, game: 'cricket', players: ['Tom', 'Léa'], log: [], numbers: classicNumbers(), variant: 'standard' });
+      expect(savedGame()).toEqual({ v: 5, game: 'cricket', players: ['Tom', 'Léa'], log: [], numbers: classicNumbers(), variant: 'standard' });
     } finally {
       vi.useRealTimers();
       vi.restoreAllMocks();
@@ -280,7 +280,7 @@ describe('écran de victoire', () => {
       startAlmostWon();
       win();
       const won = savedGame();
-      onPublish((message) => sent.push(message.t === 'draw' ? message.phase : message.game));
+      onPublish((message) => sent.push(message.t === 'draw' ? message.phase : message.t === 'state' && message.game));
       click('#replay');
       await vi.advanceTimersByTimeAsync(ms);
       pressBack();
@@ -320,7 +320,7 @@ describe('écran de victoire', () => {
     saveGame({ players: ['Léa', 'Tom'], log, numbers: custom });
     navigate('game');
     click('#replay');
-    expect(savedGame()).toEqual({ v: 4, game: 'cricket', players: ['Léa', 'Tom'], log: [], numbers: custom, variant: 'standard' });
+    expect(savedGame()).toEqual({ v: 5, game: 'cricket', players: ['Léa', 'Tom'], log: [], numbers: custom, variant: 'standard' });
   });
 
   it('reprise et Rejouer gardent la variante de la partie (évolution V1.5)', () => {
@@ -338,7 +338,7 @@ describe('écran de victoire', () => {
     expect(app.querySelector('#victory')).not.toBeNull();
     click('#replay');
     expect(savedGame()).toEqual({
-      v: 4,
+      v: 5,
       game: 'cricket',
       players: ['Léa', 'Tom'],
       log: [],
@@ -533,7 +533,7 @@ describe('victoire 301 / 501', () => {
     click('#replay');
     expect(currentScreen()).toBe('game');
     expect(app.querySelector('#victory')).toBeNull();
-    expect(savedX01()).toEqual({ v: 4, game: 'x01', players: ['Léa', 'Tom'], settings: SETTINGS, log: [] });
+    expect(savedX01()).toEqual({ v: 5, game: 'x01', players: ['Léa', 'Tom'], settings: SETTINGS, log: [] });
   });
 
   it('Rejouer avec ordre aléatoire tire un nouvel ordre', async () => {
@@ -548,7 +548,7 @@ describe('victoire 301 / 501', () => {
       await vi.runAllTimersAsync();
       expect(currentScreen()).toBe('game');
       expect(app.querySelector('#victory')).toBeNull();
-      expect(savedX01()).toEqual({ v: 4, game: 'x01', players: ['Tom', 'Léa'], settings: SETTINGS, log: [] });
+      expect(savedX01()).toEqual({ v: 5, game: 'x01', players: ['Tom', 'Léa'], settings: SETTINGS, log: [] });
     } finally {
       vi.useRealTimers();
       vi.restoreAllMocks();

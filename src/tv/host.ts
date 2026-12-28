@@ -114,6 +114,7 @@ export function startTvHost(
     if (message?.t === 'ping') send(from.channel, { t: 'pong' });
     if (message?.t !== 'state') {
       if (from.link) setLink(from.link);
+      // Tâche 9 : transmettre `numbers` à l'écran ; ignoré en attendant.
       if (message?.t === 'draw' && from.link === 'connected') screen.draw(message);
       return;
     }

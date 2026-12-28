@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CLASSIC_TARGETS, classicNumbers } from '../../src/cricket/numbers';
 import type { GameState, Mark } from '../../src/cricket/types';
-import { loadGame, saveGame, saveNumbersSettings, saveX01Game } from '../../src/storage';
+import { loadGame, saveGame, saveKillerGame, saveNumbersSettings, saveX01Game } from '../../src/storage';
 import { fr } from '../../src/i18n/fr';
 import { onVictory, symbolFor } from '../../src/ui/game';
 import { currentScreen, navigate } from '../../src/ui/router';
@@ -56,6 +56,15 @@ describe('écran de partie', () => {
     navigate('game');
     expect(app.querySelector('.x01')).not.toBeNull();
     expect(app.querySelector('table.board')).toBeNull();
+  });
+
+  // Tâche 7 : à remplacer par l'ouverture de l'écran du Killer.
+  it('partie de Killer sauvegardée : retour à l’accueil, sauvegarde conservée', () => {
+    saveKillerGame({ players: ['Léa', 'Tom'], numbers: [8, 15], settings: { lives: 5, doublesOnly: false }, log: [] });
+    navigate('game');
+    expect(currentScreen()).toBe('home');
+    expect(app.querySelector('.home')).not.toBeNull();
+    expect(loadGame().status).toBe('ok');
   });
 
   it('affiche une colonne par joueur et une ligne par numéro', () => {

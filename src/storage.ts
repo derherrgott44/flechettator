@@ -10,6 +10,7 @@ import {
   type NumbersMode,
 } from './cricket/numbers';
 import { VARIANTS, type Mark, type Target, type Variant } from './cricket/types';
+import type { KillerEntry, KillerLives, KillerSettings } from './killer/types';
 import { MAX_START, MIN_START } from './x01/engine';
 import { X01_INPUTS, type X01Entry, type X01Input, type X01Settings } from './x01/types';
 
@@ -18,8 +19,9 @@ import { X01_INPUTS, type X01Entry, type X01Input, type X01Settings } from './x0
  * v2 (évolution V1.4) : ajout des numéros de la partie (`numbers`).
  * v3 (évolution V1.5) : ajout de la variante de la partie (`variant`).
  * v4 (évolution 301 / 501) : ajout du jeu de la partie (`game`), Cricket ou X01.
+ * v5 (évolution Killer) : ajout du jeu Killer ; Cricket et X01 inchangés.
  */
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 const GAME_KEY = 'flechettator.game';
 const RECENT_PLAYERS_KEY = 'flechettator.recentPlayers';
@@ -28,6 +30,7 @@ const NUMBERS_KEY = 'flechettator.numbers';
 const VARIANT_KEY = 'flechettator.variant';
 const GAME_KIND_KEY = 'flechettator.gameKind';
 const X01_KEY = 'flechettator.x01';
+const KILLER_KEY = 'flechettator.killer';
 const TV_CODE_KEY = 'flechettator.tvCode';
 const TV_HOST_CODE_KEY = 'flechettator.tvHostCode';
 const TV_CELEBRATION_KEY = 'flechettator.tvCelebration';
@@ -35,9 +38,13 @@ const NOEL_KEY = 'flechettator.noel';
 const MAX_RECENT_PLAYERS = 10;
 /** Nombre maximal de joueurs d'une partie, quel que soit le jeu. */
 export const MAX_PLAYERS = 6;
+/** Nombre minimal de joueurs d'une partie de Killer. */
+const MIN_KILLER_PLAYERS = 2;
+/** Plus grand numéro d'un joueur de Killer : le bull n'appartient à personne. */
+const MAX_KILLER_NUMBER = 20;
 
-/** Jeu d'une partie : Cricket ou X01 (301, 501, 701 ou départ libre). */
-export type GameKind = 'cricket' | 'x01';
+/** Jeu d'une partie : Cricket, X01 (301, 501, 701 ou départ libre) ou Killer. */
+export type GameKind = 'cricket' | 'x01' | 'killer';
 
 /**
  * Partie de Cricket telle que stockée : noms des joueurs, journal des marques,
@@ -61,8 +68,21 @@ export interface SavedX01 {
   log: X01Entry[];
 }
 
+/**
+ * Partie de Killer telle que stockée : noms des joueurs, numéro de chacun (dans
+ * le même ordre), réglages et journal de la partie.
+ */
+export interface SavedKiller {
+  v: number;
+  game: 'killer';
+  players: string[];
+  numbers: number[];
+  settings: KillerSettings;
+  log: KillerEntry[];
+}
+
 /** Partie en cours telle que stockée ; `game` indique le jeu. */
-export type SavedGame = SavedCricket | SavedX01;
+export type SavedGame = SavedCricket | SavedX01 | SavedKiller;
 
 /**
  * Réglages X01 mémorisés sur l'appareil : départ proposé (301, 501, 701 ou
@@ -178,6 +198,27 @@ function readX01Settings(value: unknown): X01Settings | null {
   return { start, doubleIn, doubleOut };
 }
 
+function isKillerLives(value: unknown): value is KillerLives {
+  return value === 3 || value === 5;
+}
+
+/** Réglages d'une partie de Killer relus de `value`, ou `null` s'ils sont invalides. */
+export function readKillerSettings(value: unknown): KillerSettings | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const { lives, doublesOnly } = value as Record<string, unknown>;
+  return isKillerLives(lives) && typeof doublesOnly === 'boolean' ? { lives, doublesOnly } : null;
+}
+
+/** Numéros d'une partie de Killer valides : un par joueur, différents, entiers de 1 à 20. */
+export function isKillerNumbers(value: unknown, playerCount: number): value is number[] {
+  return (
+    Array.isArray(value) &&
+    value.length === playerCount &&
+    new Set(value).size === playerCount &&
+    value.every((n) => Number.isInteger(n) && n >= 1 && n <= MAX_KILLER_NUMBER)
+  );
+}
+
 /** Garde les entrées du journal qui sont des objets (`null`, nombres… écartés). */
 function objectEntries<T>(log: unknown[]): T[] {
   return log.filter((entry): entry is T => typeof entry === 'object' && entry !== null);
@@ -226,6 +267,19 @@ export function saveX01Game(game: Omit<SavedX01, 'v' | 'game'>): void {
   writeItem(GAME_KEY, JSON.stringify(saved));
 }
 
+/** Enregistre la partie de Killer en cours en y ajoutant la version du schéma et le jeu. */
+export function saveKillerGame(game: Omit<SavedKiller, 'v' | 'game'>): void {
+  const saved: SavedKiller = {
+    v: SCHEMA_VERSION,
+    game: 'killer',
+    players: game.players,
+    numbers: game.numbers,
+    settings: game.settings,
+    log: game.log,
+  };
+  writeItem(GAME_KEY, JSON.stringify(saved));
+}
+
 /**
  * Partie au format courant ({@link SCHEMA_VERSION}), ou `null` si sa version
  * ou sa structure est invalide. Sans effet sur la sauvegarde : sert à
@@ -244,6 +298,12 @@ export function parseSavedGame(value: unknown): SavedGame | null {
     const settings = readX01Settings(record.settings);
     return settings && { v, game, players, settings, log: objectEntries<X01Entry>(log) };
   }
+  if (game === 'killer') {
+    const settings = readKillerSettings(record.settings);
+    const { numbers } = record;
+    if (!settings || players.length < MIN_KILLER_PLAYERS || !isKillerNumbers(numbers, players.length)) return null;
+    return { v, game, players, numbers, settings, log: objectEntries<KillerEntry>(log) };
+  }
   if (game !== 'cricket') return null;
   const numbers = readGameNumbers(record.numbers);
   if (!numbers || !isVariant(record.variant)) return null;
@@ -252,14 +312,16 @@ export function parseSavedGame(value: unknown): SavedGame | null {
 }
 
 /**
- * Complète une sauvegarde des versions 1 à 3 pour la mettre au format courant
+ * Complète une sauvegarde des versions 1 à 4 pour la mettre au format courant
  * (règles dans {@link loadGame}), sans la valider ; la version courante est
- * renvoyée telle quelle.
+ * renvoyée telle quelle. La version 4 indique déjà son jeu, qui est gardé ; les
+ * précédentes ne connaissaient que le Cricket.
  */
 function toCurrentFormat(record: Record<string, unknown>): Record<string, unknown> {
   const { v } = record;
   if (v === SCHEMA_VERSION) return record;
-  const current: Record<string, unknown> = { ...record, v: SCHEMA_VERSION, game: 'cricket' };
+  const current: Record<string, unknown> = { ...record, v: SCHEMA_VERSION };
+  if (v !== 4) current.game = 'cricket';
   if (v === 1) current.numbers = classicNumbers();
   if (v === 1 || v === 2) current.variant = 'standard';
   return current;
@@ -277,27 +339,31 @@ function toCurrentFormat(record: Record<string, unknown>): Record<string, unknow
  *   cours à la mise à jour ;
  * - version 2 (avant l'évolution V1.5, sans variante) → partie Standard,
  *   renvoyée au format courant ;
- * - Cricket en version 2 à 4 dont les numéros sont invalides, ou en version 3
- *   ou 4 dont la variante est inconnue → `none` (sauvegarde conservée) ;
+ * - version 4 (avant l'évolution Killer) → même partie, Cricket ou X01,
+ *   renvoyée au format courant ;
+ * - Cricket en version 2 à 5 dont les numéros sont invalides, ou en version 3
+ *   à 5 dont la variante est inconnue → `none` (sauvegarde conservée) ;
  * - partie à 1 joueur → toujours Standard, même si `cutthroat` est stocké
  *   (le Cut Throat n'a pas de sens sans adversaire) ;
- * - version 4 en X01 dont les réglages sont invalides (départ qui n'est pas un
- *   entier de 2 à 9999, entrée ou sortie double non booléenne), ou version 4
- *   d'un jeu inconnu → `none` (sauvegarde conservée) ; un mode de saisie
+ * - version 4 ou 5 en X01 dont les réglages sont invalides (départ qui n'est
+ *   pas un entier de 2 à 9999, entrée ou sortie double non booléenne), ou d'un
+ *   jeu inconnu → `none` (sauvegarde conservée) ; un mode de saisie
  *   (`settings.input`) encore présent est ignoré ;
+ * - Killer à 1 joueur, dont les numéros ({@link isKillerNumbers}) ou les
+ *   réglages sont invalides → `none` (sauvegarde conservée) ;
  * - autre version → `incompatible`, et la sauvegarde est effacée (l'appel
  *   suivant renvoie donc `none`).
  *
  * Les entrées du journal qui ne sont pas des objets (`null`, nombres…) sont
- * écartées ; le contenu des autres n'est pas validé : le moteur (Cricket ou
- * X01) ignore déjà les entrées invalides en le rejouant.
+ * écartées ; le contenu des autres n'est pas validé : le moteur de chaque
+ * jeu ignore déjà les entrées invalides en le rejouant.
  */
 export function loadGame(): LoadResult {
   const data = readJson(GAME_KEY);
   if (typeof data !== 'object' || data === null || Array.isArray(data)) return { status: 'none' };
   const record = data as Record<string, unknown>;
   const { v } = record;
-  if (v !== 1 && v !== 2 && v !== 3 && v !== SCHEMA_VERSION) {
+  if (v !== 1 && v !== 2 && v !== 3 && v !== 4 && v !== SCHEMA_VERSION) {
     clearGame();
     return { status: 'incompatible' };
   }
@@ -397,7 +463,8 @@ export function saveVariant(variant: Variant): void {
 
 /** Jeu choisi à la préparation ; absent ou invalide → Cricket. */
 export function loadGameKind(): GameKind {
-  return readJson(GAME_KIND_KEY) === 'x01' ? 'x01' : 'cricket';
+  const data = readJson(GAME_KIND_KEY);
+  return data === 'x01' || data === 'killer' ? data : 'cricket';
 }
 
 /** Mémorise le jeu choisi à la préparation (à chaque changement). */
@@ -447,6 +514,26 @@ export function startFromPreferences(preferences: X01Preferences): number | null
   if (!/^[0-9]+$/.test(preferences.custom)) return null;
   const start = Number(preferences.custom);
   return isStart(start) ? start : null;
+}
+
+/**
+ * Réglages du Killer de la préparation. Absents ou illisibles → 5 vies, tout
+ * compte. Valeurs corrompues nettoyées champ par champ : nombre de vies autre
+ * que 3 ou 5 → 5 ; `doublesOnly` non booléen → `false`.
+ */
+export function loadKillerSettings(): KillerSettings {
+  const data = readJson(KILLER_KEY);
+  const { lives, doublesOnly } =
+    typeof data === 'object' && data !== null ? (data as Record<string, unknown>) : {};
+  return {
+    lives: isKillerLives(lives) ? lives : 5,
+    doublesOnly: typeof doublesOnly === 'boolean' ? doublesOnly : false,
+  };
+}
+
+/** Mémorise les réglages du Killer de la préparation (à chaque changement). */
+export function saveKillerSettings(settings: KillerSettings): void {
+  writeItem(KILLER_KEY, JSON.stringify(settings));
 }
 
 function loadString(key: string): string | null {

@@ -83,6 +83,7 @@ export function startX01Game(players: string[], settings: X01Settings): void {
 const GAME_KIND_LABELS: Record<GameKind, string> = {
   cricket: fr.gameCricket,
   x01: fr.gameX01,
+  killer: fr.gameKiller,
 };
 
 /** Libellés du sélecteur « Variante », dans l'ordre d'affichage. */
@@ -192,7 +193,9 @@ export function render(root: HTMLElement): void {
   let randomOrder = loadRandomOrder();
   let numbers = loadNumbersSettings();
   let variant = loadVariant();
-  let gameKind = loadGameKind();
+  const savedKind = loadGameKind();
+  // Tâche 6 : garder le Killer mémorisé ; Cricket tant qu'il n'a pas ses réglages.
+  let gameKind: GameKind = savedKind === 'killer' ? 'cricket' : savedKind;
   let x01 = loadX01Preferences();
   /**
    * Éléments mis à jour à chaque saisie sans redessiner l'écran (le champ en
@@ -323,6 +326,8 @@ export function render(root: HTMLElement): void {
     const options = document.createElement('div');
     options.className = 'game-kind-options';
     for (const kind of Object.keys(GAME_KIND_LABELS) as GameKind[]) {
+      // Tâche 6 : proposer le Killer.
+      if (kind === 'killer') continue;
       const el = button(GAME_KIND_LABELS[kind], 'button game-kind-option');
       el.dataset.kind = kind;
       el.setAttribute('aria-pressed', String(kind === gameKind));

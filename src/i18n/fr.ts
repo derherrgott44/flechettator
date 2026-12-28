@@ -22,6 +22,7 @@ export const fr = {
   gameKind: 'Jeu',
   gameCricket: 'Cricket',
   gameX01: '301 / 501',
+  gameKiller: 'Killer',
   x01Start: 'Départ',
   x01Custom: 'Autre',
   doubleIn: 'Entrée double',

@@ -1,18 +1,18 @@
 import { isNoelOn } from '../noel';
 import { loadGame } from '../storage';
 import { currentScreen, onNavigate } from '../ui/router';
-import { TV_PROTOCOL, type DrawMessage, type StateMessage } from './protocol';
+import { TV_PROTOCOL, type DrawMessage, type NumbersMessage, type StateMessage } from './protocol';
 
-type Recipient = (message: StateMessage | DrawMessage) => void;
+type Recipient = (message: StateMessage | DrawMessage | NumbersMessage) => void;
 
 let recipient: Recipient | null = null;
 /** Les changements d'écran sont déjà suivis (`onNavigate` ne permet pas de se désabonner). */
 let followsScreens = false;
 
 /**
- * Enregistre le destinataire des états et des tirages ; null pour le retirer. Il reçoit la
- * partie à chaque saisie, correction ou changement d'écran, mais pas l'état du
- * moment : voir {@link currentState}.
+ * Enregistre le destinataire des états et des tirages (ordre, numéros) ; null
+ * pour le retirer. Il reçoit la partie à chaque saisie, correction ou
+ * changement d'écran, mais pas l'état du moment : voir {@link currentState}.
  *
  * L'abonnement aux changements d'écran se fait ici, au premier destinataire, et
  * non au chargement du module : le routeur et les écrans, qui importent ce
@@ -51,7 +51,16 @@ export function publishDraw(message: Omit<DrawMessage, 't'>): void {
   deliver({ t: 'draw', ...message });
 }
 
-function deliver(message: StateMessage | DrawMessage): void {
+/**
+ * Annonce à la télé les numéros tirés pour une partie de Killer ; sans
+ * destinataire, ne fait rien ; ne lève jamais. À appeler avec des noms nettoyés
+ * (`normalizeNames`).
+ */
+export function publishNumbers(message: Omit<NumbersMessage, 't'>): void {
+  deliver({ t: 'numbers', ...message });
+}
+
+function deliver(message: Parameters<Recipient>[0]): void {
   try {
     recipient?.(message);
   } catch {

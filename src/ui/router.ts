@@ -11,6 +11,7 @@ export type Screen = 'home' | 'setup' | 'game';
 function renderAnyGame(root: HTMLElement): void {
   const saved = loadGame();
   if (saved.status === 'ok' && saved.game.game === 'x01') renderX01(root);
+  // Tâche 7 : ouvrir l'écran du Killer ; en attendant, `renderGame` renvoie à l'accueil.
   else renderGame(root);
 }
 

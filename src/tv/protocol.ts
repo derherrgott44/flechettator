@@ -1,4 +1,5 @@
-import { MAX_PLAYERS, parseSavedGame, type SavedGame } from '../storage';
+import type { KillerSettings } from '../killer/types';
+import { MAX_PLAYERS, isKillerNumbers, parseSavedGame, readKillerSettings, type SavedGame } from '../storage';
 import { MAX_NAME_LENGTH } from '../ui/players';
 
 /**
@@ -6,7 +7,7 @@ import { MAX_NAME_LENGTH } from '../ui/players';
  * changement incompatible, et aussi quand `SCHEMA_VERSION` (format de la
  * partie, transmise telle quelle) change.
  */
-export const TV_PROTOCOL = 1;
+export const TV_PROTOCOL = 2;
 
 /**
  * Silence de l'autre côté au bout duquel la liaison est perdue (ms) : PeerJS ne
@@ -35,8 +36,16 @@ export interface DrawMessage {
   phase: 'shuffle' | 'reveal';
 }
 
+/** Numéros tirés au sort pour une partie de Killer ; `numbers[i]` est celui de `players[i]`. */
+export interface NumbersMessage {
+  t: 'numbers';
+  players: string[];
+  numbers: number[];
+  settings: KillerSettings;
+}
+
 /** Messages du téléphone vers la télé. */
-export type PhoneMessage = StateMessage | DrawMessage | { t: 'ping' };
+export type PhoneMessage = StateMessage | DrawMessage | NumbersMessage | { t: 'ping' };
 
 /** Messages de la télé vers le téléphone ; `replaced` : un autre téléphone a pris la main. */
 export type TvMessage = { t: 'hello'; v: number } | { t: 'pong' } | { t: 'replaced' };
@@ -45,15 +54,31 @@ function asRecord(value: unknown): Record<string, unknown> | null {
   return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : null;
 }
 
+/** Noms d'un tirage (ordre ou numéros) : 2 à 6 textes de la longueur permise. */
+function isDrawPlayers(value: unknown): value is string[] {
+  return (
+    Array.isArray(value) &&
+    value.length >= 2 &&
+    value.length <= MAX_PLAYERS &&
+    value.every((name) => typeof name === 'string' && name.length <= MAX_NAME_LENGTH)
+  );
+}
+
 /** Tirage au sort relu de `record`, ou `null` s'il est invalide. */
 function parseDraw({ players, order, phase }: Record<string, unknown>): DrawMessage | null {
   if (phase !== 'shuffle' && phase !== 'reveal') return null;
-  if (!Array.isArray(players) || players.length < 2 || players.length > MAX_PLAYERS) return null;
-  if (!players.every((name) => typeof name === 'string' && name.length <= MAX_NAME_LENGTH)) return null;
+  if (!isDrawPlayers(players)) return null;
   if (!Array.isArray(order) || order.length !== players.length) return null;
   // Même longueur et chaque indice présent : une permutation.
   if (!players.every((_, i) => order.includes(i))) return null;
   return { t: 'draw', players, order, phase };
+}
+
+/** Numéros du Killer relus de `record`, ou `null` s'ils sont invalides. */
+function parseNumbers({ players, numbers, settings }: Record<string, unknown>): NumbersMessage | null {
+  const read = readKillerSettings(settings);
+  if (!read || !isDrawPlayers(players) || !isKillerNumbers(numbers, players.length)) return null;
+  return { t: 'numbers', players, numbers, settings: read };
 }
 
 /**
@@ -69,6 +94,7 @@ export function parsePhoneMessage(data: unknown): PhoneMessage | null {
   const record = asRecord(data);
   if (record?.t === 'ping') return { t: 'ping' };
   if (record?.t === 'draw') return parseDraw(record);
+  if (record?.t === 'numbers') return parseNumbers(record);
   if (record?.t !== 'state') return null;
   const { v, live } = record;
   if (typeof v !== 'number') return null;
