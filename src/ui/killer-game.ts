@@ -32,6 +32,8 @@ export interface KillerVictoryContext {
   screen: HTMLElement;
   /** Noms des joueurs, dans l'ordre de jeu. */
   players: string[];
+  /** Journal de la partie, pour ses temps forts. */
+  log: readonly KillerEntry[];
   /** Réglages de la partie, pour que « Rejouer » refasse la même partie. */
   settings: KillerSettings;
   /**
@@ -284,7 +286,7 @@ export function render(root: HTMLElement): void {
     if (restored) addEntry(restored);
   };
 
-  const context: KillerVictoryContext = { screen, players, settings, undo: undoLast };
+  const context: KillerVictoryContext = { screen, players, log, settings, undo: undoLast };
 
   const next = button(fr.nextPlayer, 'button killer-next');
   next.id = 'next-player';

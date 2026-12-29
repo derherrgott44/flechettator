@@ -43,6 +43,8 @@ export interface X01VictoryContext {
   screen: HTMLElement;
   /** Noms des joueurs, dans l'ordre de jeu. */
   players: string[];
+  /** Journal de la partie, pour ses temps forts. */
+  log: readonly X01Entry[];
   /** Réglages de la partie, pour que « Rejouer » refasse la même partie. */
   settings: X01Settings;
   /**
@@ -586,7 +588,7 @@ export function render(root: HTMLElement): void {
     if (restored) addEntry(restored);
   };
 
-  const context: X01VictoryContext = { screen, players, settings, undo: undoLast };
+  const context: X01VictoryContext = { screen, players, log, settings, undo: undoLast };
 
   /**
    * Pavé de saisie par volée : total tapé avec, à sa droite, la touche

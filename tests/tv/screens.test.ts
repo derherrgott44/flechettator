@@ -277,6 +277,7 @@ describe('victoire', () => {
     expect(root.querySelector<HTMLElement>('.tv-victory')!.style.getPropertyValue('--color')).toBe(COLORS[0]);
     expect(texts('.tv-final-name')).toEqual(['Léa', 'Tom']);
     expect(texts('.tv-final-score')).toEqual(['0', '21']);
+    expect(texts('.tv-highlight-text')).toEqual(['Tom · 60']);
     expect(texts('.tv-game')).toEqual(['81']);
     expect(vi.getTimerCount()).toBe(0);
   });
@@ -288,6 +289,7 @@ describe('victoire', () => {
     expect(celebration()).toBeNull();
     expect(texts('.tv-winner')).toEqual(['Tom']);
     expect(texts('.tv-final-score')).toEqual(['0', '20']);
+    expect(root.querySelector('.tv-highlights')).toBeNull();
   });
 
   it.each([['301 / 501', won, 'Léa'], ['Cricket', wonCricket, 'Tom']])(

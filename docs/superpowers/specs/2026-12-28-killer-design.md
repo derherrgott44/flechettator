@@ -85,7 +85,7 @@ KILLER
 - Touches d'au moins 48 × 48 px ; à 6 joueurs, rien ne défile en 360 × 640.
 
 ### 5.4 Victoire
-Fenêtre commune aux jeux. Sous le gagnant, le **classement** : le gagnant, puis les autres du dernier au premier éliminé. « Rejouer » garde joueurs et réglages, et tire de **nouveaux numéros** (et un nouvel ordre si « Ordre aléatoire » est coché).
+Fenêtre commune aux jeux. Sous le gagnant, le **classement** : le gagnant, puis les autres du dernier au premier éliminé. Puis *(décision PO, 29/12/2026)* « Vies prises », le joueur qui en a pris le plus aux autres, et « Contre son camp », celui qui s'en est retiré le plus à lui-même ; une ligne à 0 est omise. « Rejouer » garde joueurs et réglages, et tire de **nouveaux numéros** (et un nouvel ordre si « Ordre aléatoire » est coché).
 
 ## 6. Écran télé
 

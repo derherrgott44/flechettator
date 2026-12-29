@@ -128,6 +128,13 @@ export const fr = {
   ranking: 'Classement',
   /** Place au classement, à partir de 1. */
   rank: (n: number) => (n === 1 ? '1er' : `${n}e`),
+  /** Temps forts de la partie, sous les scores finaux. */
+  bestVolley: 'Meilleure volée',
+  livesTaken: 'Vies prises',
+  /** Vies qu'un joueur s'est retirées lui-même. */
+  ownLives: 'Contre son camp',
+  tiedPlayers: (n: number) => `${n} joueurs`,
+  and: ' et ',
   remainingShort: 'Reste',
   averageShort: 'Moy.',
   replay: 'Rejouer',

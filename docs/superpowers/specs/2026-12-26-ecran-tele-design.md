@@ -103,7 +103,7 @@ Trois animations, d'environ 7 à 8 secondes, **tirées au hasard** à chaque vic
 3. **Pluie d'or** : des rayons tournent derrière le nom, sur la couleur du gagnant, sous des confettis dorés.
 
 - Jamais deux fois de suite la même *(choix assistant)*, y compris après un rechargement de la télé.
-- Les scores finaux apparaissent à la fin de l'animation ; l'écran de victoire reste ensuite affiché, sans mouvement.
+- Les scores finaux et, dessous, au 301 / 501 et au Killer, les temps forts de la partie *(29/12/2026)* apparaissent à la fin de l'animation ; l'écran de victoire reste ensuite affiché, sans mouvement.
 - Un nouvel état de partie (« Corriger », « Rejouer », accueil) arrête l'animation aussitôt. Une coupure de liaison ne l'arrête pas et ne la relance pas.
 - Seulement pour une victoire qui vient d'être obtenue, dans les deux jeux. Reprise, reconnexion ou animations réduites : directement l'écran final, sans animation.
 - Pas de clignotement rapide (moins de 3 éclairs plein écran par seconde). Visée : 50 images par seconde au moins sur le Fire Stick.

@@ -6,6 +6,7 @@ import { computeKiller, isKillerHit, ranking } from '../killer/engine';
 import type { KillerState } from '../killer/types';
 import { SCHEMA_VERSION, type SavedCricket, type SavedGame, type SavedKiller, type SavedX01 } from '../storage';
 import { fitText } from '../ui/fit';
+import { type Highlight, killerHighlights, x01Highlights } from '../ui/highlights';
 import { PLAYER_COLORS } from '../ui/player-colors';
 import { praiseFor, showVolley, volleyMessageMs } from '../ui/volley-effects';
 import { formatAverage } from '../ui/x01-game';
@@ -227,11 +228,12 @@ function cricketBody(game: SavedCricket, state: GameState): HTMLElement {
   return element('div', `tv-cricket count-${game.players.length}`, head, ...rows);
 }
 
-/** Fin de partie : gagnant, titre des cartes, et dans leur ordre le joueur et le texte (score ou place) de chacune. */
+/** Fin de partie : gagnant, titre des cartes, dans leur ordre le joueur et le texte (score ou place) de chacune, et temps forts. */
 interface FinalResult {
   winner: number;
   title: string;
   cards: { player: number; text: string }[];
+  highlights: Highlight[];
 }
 
 /**
@@ -243,17 +245,18 @@ function finalResult(game: SavedGame): FinalResult | null {
     const state = killerState(game);
     if (state.winner === null) return null;
     const cards = ranking(state).map((player, i) => ({ player, text: fr.rank(i + 1) }));
-    return { winner: state.winner, title: fr.ranking, cards };
+    return { winner: state.winner, title: fr.ranking, cards, highlights: killerHighlights(game) };
   }
   if (game.game === 'x01') {
     const { winner, players } = x01State(game);
     if (winner === null) return null;
     const cards = players.map((p, player) => ({ player, text: String(p.remaining) }));
-    return { winner, title: fr.finalScoresX01, cards };
+    return { winner, title: fr.finalScoresX01, cards, highlights: x01Highlights(game) };
   }
   const { winner, players } = cricketState(game);
   if (winner === null) return null;
-  return { winner, title: fr.finalScores, cards: players.map((p, player) => ({ player, text: String(p.score) })) };
+  const cards = players.map((p, player) => ({ player, text: String(p.score) }));
+  return { winner, title: fr.finalScores, cards, highlights: [] };
 }
 
 /** Même partie, avec les `count` premières saisies seulement. */
@@ -464,7 +467,7 @@ export function createTvScreen(root: HTMLElement, reload: () => void = () => loc
   };
 
   /** Écran final de victoire : nom du gagnant et bande à gauche à sa couleur, sur fond sombre. */
-  const victory = (saved: SavedGame, { winner, title, cards: finals }: FinalResult): HTMLElement => {
+  const victory = (saved: SavedGame, { winner, title, cards: finals, highlights }: FinalResult): HTMLElement => {
     const cards = finals.map(({ player, text }) => {
       const card = element(
         'div',
@@ -484,6 +487,19 @@ export function createTvScreen(root: HTMLElement, reload: () => void = () => loc
       element('div', 'tv-final-title', title),
       element('div', `tv-finals count-${saved.players.length}`, ...cards),
     );
+    if (highlights.length > 0) {
+      const facts = highlights.map(({ label, who, value }) =>
+        element(
+          'div',
+          '',
+          element('div', 'tv-highlight-label', label),
+          element('div', 'tv-highlight-text tv-fit', who ? `${who} · ${value}` : value),
+        ),
+      );
+      // Le nom du gagnant leur laisse la place (tv.css).
+      stage.classList.add('with-highlights');
+      stage.append(element('div', 'tv-highlights', ...facts));
+    }
     const el = element('div', 'tv-victory', stage);
     el.style.setProperty('--color', PLAYER_COLORS[winner]);
     return el;

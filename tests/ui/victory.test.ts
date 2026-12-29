@@ -211,6 +211,13 @@ describe('écran de victoire', () => {
     expect(app.querySelectorAll('button.cell')).toHaveLength(14);
   });
 
+  it('Cricket : pas de temps forts', () => {
+    startAlmostWon();
+    win();
+    expect(app.querySelector('#victory')).not.toBeNull();
+    expect(app.querySelector('.highlights')).toBeNull();
+  });
+
   it('« Rejouer » avec l’ordre aléatoire tire un nouvel ordre avec une animation', async () => {
     vi.useFakeTimers();
     try {
@@ -566,6 +573,12 @@ describe('victoire 301 / 501', () => {
     expect(currentScreen()).toBe('game');
     expect(app.querySelector('#victory')).toBeNull();
     expect(savedX01()).toEqual({ v: 5, game: 'x01', players: ['Léa', 'Tom'], settings: SETTINGS, log: [] });
+  });
+
+  it('montre la meilleure volée, celle de la victoire comprise', () => {
+    winX01();
+    const facts = [...app.querySelectorAll('.highlights li')].map((li) => li.firstChild!.textContent);
+    expect(facts).toEqual(['Meilleure volée']);
   });
 
   it('Rejouer avec ordre aléatoire tire un nouvel ordre', async () => {

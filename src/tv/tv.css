@@ -1024,6 +1024,11 @@ p {
   line-height: 210px;
 }
 
+.with-highlights .tv-winner {
+  font-size: 130px;
+  line-height: 160px;
+}
+
 .tv-final-title {
   margin-bottom: 8px;
   font-size: 23px;
@@ -1084,6 +1089,33 @@ p {
 .count-5 .tv-final-score,
 .count-6 .tv-final-score {
   font-size: 48px;
+}
+
+/* Temps forts, sur une rangée sous les cartes. */
+.tv-highlights {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.tv-highlights > div {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 320px;
+}
+
+.tv-highlight-label {
+  font-size: 18px;
+  line-height: 22px;
+  opacity: 0.75;
+}
+
+.tv-highlight-text {
+  overflow: hidden;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 30px;
 }
 
 /* Bandeau de liaison : à sa place habituelle, à gauche du logo (46 px), mais devant l'animation. */

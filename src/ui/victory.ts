@@ -17,6 +17,8 @@ import type { KillerVictoryContext } from './killer-game';
 import { announceNumbers } from './killer-numbers';
 import { fullDecor, hat, panelDecor } from './noel-decor';
 import { normalizeNames } from './players';
+import { fitText } from './fit';
+import { type Highlight, killerHighlights, x01Highlights } from './highlights';
 import { navigate } from './router';
 import { formatAverage, type X01VictoryContext } from './x01-game';
 
@@ -39,6 +41,8 @@ interface VictoryPanel {
    * au-dessus des joueurs ; sans en-tête si absent.
    */
   headers?: string[];
+  /** Temps forts de la partie, sous la liste ; rien si absent ou vide. */
+  highlights?: Highlight[];
   /** Retire la saisie gagnante (« Corriger »). */
   undo: () => void;
   /**
@@ -112,7 +116,7 @@ export function showVictory(
  */
 export function showX01Victory(
   state: X01State,
-  { screen, players, settings, undo }: X01VictoryContext,
+  { screen, players, log, settings, undo }: X01VictoryContext,
   live = false,
 ): void {
   if (state.winner === null) return;
@@ -124,6 +128,7 @@ export function showX01Victory(
       listTitle: fr.finalScoresX01,
       values: state.players.map((p) => [String(p.remaining), formatAverage(p)]),
       headers: [fr.remainingShort, fr.averageShort],
+      highlights: x01Highlights({ players, settings, log: [...log] }),
       undo,
       saveReplay: (next) => saveX01Game({ players: next, settings, log: [] }),
     },
@@ -146,7 +151,7 @@ export function showX01Victory(
  */
 export function showKillerVictory(
   state: KillerState,
-  { screen, players, settings, undo }: KillerVictoryContext,
+  { screen, players, log, settings, undo }: KillerVictoryContext,
   live = false,
 ): void {
   if (state.winner === null) return;
@@ -159,6 +164,12 @@ export function showKillerVictory(
       listTitle: fr.ranking,
       values: players.map((_, player) => [fr.rank(order.indexOf(player) + 1)]),
       order,
+      highlights: killerHighlights({
+        players,
+        numbers: state.players.map((p) => p.number),
+        settings,
+        log: [...log],
+      }),
       undo,
       saveReplay: async (next, container) => {
         const numbers = await announceNumbers(container, normalizeNames(next), settings);
@@ -173,7 +184,7 @@ export function showKillerVictory(
 
 /**
  * Affiche la fenêtre de victoire commune aux jeux (titre, gagnant, liste des
- * joueurs, Corriger / Rejouer / Nouvelle partie, confettis si `live`) et
+ * joueurs, temps forts, Corriger / Rejouer / Nouvelle partie, confettis si `live`) et
  * relâche le verrou d'écran. Sans effet si une fenêtre de victoire est déjà
  * affichée sur l'écran. Avec le thème de Noël : ciel de nuit, guirlande et neige
  * autour de la fenêtre, coiffée d'un bonnet.
@@ -182,7 +193,7 @@ export function showKillerVictory(
  * pendant les tirages au sort de « Rejouer », qui ne lance alors rien.
  */
 function showPanel(
-  { screen, players, winner, listTitle, values, order, headers, undo, saveReplay }: VictoryPanel,
+  { screen, players, winner, listTitle, values, order, headers, highlights = [], undo, saveReplay }: VictoryPanel,
   live: boolean,
 ): void {
   if (screen.querySelector('#victory')) return;
@@ -253,7 +264,23 @@ function showPanel(
     }),
   );
 
-  panel.append(title, winnerName, scoresTitle, scores, actions);
+  const summary = document.createElement('ul');
+  summary.className = 'highlights';
+  for (const { label, who, value } of highlights) {
+    const item = document.createElement('li');
+    const name = document.createElement('span');
+    name.textContent = label;
+    // Séparés : un nom trop long est raccourci, jamais la valeur.
+    const player = document.createElement('strong');
+    player.className = 'highlight-who';
+    player.textContent = who;
+    const count = document.createElement('strong');
+    count.textContent = value;
+    item.append(name, player, count);
+    summary.append(item);
+  }
+
+  panel.append(title, winnerName, scoresTitle, scores, ...(highlights.length > 0 ? [summary] : []), actions);
   if (isNoelOn()) {
     overlay.append(fullDecor());
     // Reste en place pendant le tirage au sort de « Rejouer », qui remplace le contenu.
@@ -261,6 +288,10 @@ function showPanel(
   }
   overlay.append(panel);
   screen.append(overlay);
+  // Un nom long reste sur sa ligne, en plus petit : la fenêtre garde sa hauteur.
+  for (const el of [winnerName, ...summary.querySelectorAll<HTMLElement>('.highlight-who')]) {
+    fitText(el, parseFloat(getComputedStyle(el).fontSize));
+  }
   const removeBack = onBack(() => {
     releaseScreen();
     navigate('home');
