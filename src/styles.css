@@ -378,6 +378,12 @@ input {
   padding: 0 4px;
 }
 
+/* À côté du « ? » : chaque jeu prend la place de son nom, sans passer à la ligne. */
+.game-kind-option {
+  flex: 1 1 auto;
+  white-space: nowrap;
+}
+
 .numbers-mode[aria-pressed='true'],
 .variant-option[aria-pressed='true'],
 .game-kind-option[aria-pressed='true'],
@@ -1408,7 +1414,7 @@ input {
   user-select: none;
 }
 
-/* « Corriger », « Rétablir », « Quitter » sur une ligne, même à 360 px de large. */
+/* « Corriger », « Rétablir », « Quitter », « ? » sur une ligne, même à 360 px de large. */
 .game-actions {
   display: flex;
   gap: 8px;
@@ -1425,15 +1431,34 @@ input {
   font-weight: bold;
 }
 
-/* Téléphone très étroit : chaque bouton prend la place de son texte. */
-@media (max-width: 340px) {
+/* « ? » : règles du jeu, à la préparation et pendant la partie. */
+.button.rules-button {
+  flex: none;
+  width: 48px;
+  padding: 0;
+  border-color: #ffd23f;
+  border-radius: 50%;
+  color: #ffd23f;
+  font-size: 1.25rem;
+  font-weight: bold;
+}
+
+/* Quatre boutons : chacun prend la place de son texte. */
+@media (max-width: 400px) {
   .game-actions {
     gap: 6px;
   }
 
-  .game-actions .button {
+  .game-actions .button:not(.rules-button) {
     flex: 1 1 auto;
     font-size: 0.9rem;
+  }
+}
+
+/* Téléphone très étroit. */
+@media (max-width: 340px) {
+  .game-actions .icon {
+    display: none;
   }
 
   /* Le score cède de la place au nom et aux trois fléchettes de la volée. */
@@ -1464,12 +1489,12 @@ input {
 }
 
 /* Fenêtre plus haute que l'écran (téléphone à l'horizontale) : elle défile, sans rogner son début. */
-.victory {
+:is(.victory, .dialog) {
   align-items: flex-start;
   overflow-y: auto;
 }
 
-.victory-panel {
+:is(.victory-panel, .dialog-panel) {
   margin: auto;
 }
 
@@ -1774,10 +1799,8 @@ input {
   position: fixed;
   inset: 0;
   display: flex;
-  align-items: center;
   justify-content: center;
   padding: 16px;
-  overflow-y: auto; /* petit écran en paysage : les boutons restent accessibles */
   background: rgb(0 0 0 / 70%);
 }
 
@@ -1792,6 +1815,92 @@ input {
   border-radius: 12px;
   background: var(--bg);
   text-align: center;
+}
+
+/* Règles du jeu : un dessin et une phrase par règle. */
+.rules-goal {
+  margin: 0;
+  color: #ffd23f;
+  font-weight: bold;
+}
+
+.rules ul {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 0;
+  font-size: 0.95rem;
+  line-height: 1.35;
+  list-style: none;
+  text-align: left;
+}
+
+.rules li {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+
+.rule-drawing {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 56px;
+  padding: 0 4px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 28%);
+  font-size: 1.35rem;
+  font-weight: bold;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.rule-board {
+  width: 48px;
+}
+
+.rule-drawing .mark {
+  width: 34px;
+  height: 34px;
+}
+
+.rule-drawing .killer-heart {
+  flex: 0 1 18px;
+}
+
+.rule-old {
+  font-size: 1rem;
+  text-decoration: line-through;
+  opacity: 0.5;
+}
+
+.rule-win {
+  color: #ffd23f;
+}
+
+.rule-bad,
+.rule-stamp {
+  color: #ff5a64;
+}
+
+.rule-stamp {
+  transform: rotate(10deg);
+}
+
+.rule-killer {
+  display: grid;
+  place-items: center;
+  padding: 5px 4px 4px;
+  border-radius: 6px;
+  background: #ff5a64;
+  color: #17181c;
+}
+
+.rule-killer span {
+  font-size: 0.6rem;
 }
 
 .dialog-message {

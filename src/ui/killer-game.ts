@@ -9,11 +9,12 @@ import { onBack } from './back';
 import { pressOnClick } from './effects';
 import { fitText } from './fit';
 import { confirmQuit, flash } from './game';
-import { icon } from './icons';
+import { heart, icon } from './icons';
 import { becomeKiller, loseLives, passTurn } from './killer-effects';
 import { snowEdge } from './noel-decor';
 import { PLAYER_COLORS } from './player-colors';
 import { navigate } from './router';
+import { rulesButton } from './rules';
 
 /** Vibration plus longue qu'une saisie ordinaire pour signaler une élimination (ms). */
 const OUT_VIBRATION_MS = 200;
@@ -22,9 +23,6 @@ const OUT_VIBRATION_MS = 200;
  * (ms) : le second appui d'un double toucher tomberait sur l'une d'elles.
  */
 const NEW_KEYS_DELAY_MS = 300;
-/** Cœur d'une vie, dans une grille de 24 × 24. */
-const HEART_PATH =
-  'M12 21.2l-1.5-1.3C5.2 15.1 2 12.2 2 8.6 2 5.7 4.3 3.4 7.2 3.4c1.9 0 3.6 1 4.8 2.6 1.2-1.6 2.9-2.6 4.8-2.6 2.9 0 5.2 2.3 5.2 5.2 0 3.6-3.2 6.5-8.5 11.3z';
 
 /** Ce que l'écran de partie du Killer fournit à l'écran de victoire. */
 export interface KillerVictoryContext {
@@ -310,7 +308,7 @@ export function render(root: HTMLElement): void {
   const quit = button(fr.quit, 'button quit');
   quit.id = 'quit';
   quit.addEventListener('click', confirmQuit);
-  actions.append(undo, redo, quit);
+  actions.append(undo, redo, quit, rulesButton(() => ({ game: 'killer', settings })));
 
   screen.append(turn, board, next, actions);
   if (isNoelOn()) screen.append(snowEdge());
@@ -324,18 +322,6 @@ export function render(root: HTMLElement): void {
   for (const row of rows) fitText(row.label);
   void keepScreenOn();
   if (state.winner !== null) victoryCallback?.(state, context, false);
-}
-
-/** Cœur dessiné, plein ou en creux (classe `lost`) : le même sur tous les appareils, contrairement à un emoji. */
-function heart(): SVGSVGElement {
-  const ns = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(ns, 'svg');
-  svg.setAttribute('class', 'killer-heart');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  const path = document.createElementNS(ns, 'path');
-  path.setAttribute('d', HEART_PATH);
-  svg.append(path);
-  return svg;
 }
 
 /** Met `buttons` dans `keys`, sans rien toucher s'ils y sont déjà. */

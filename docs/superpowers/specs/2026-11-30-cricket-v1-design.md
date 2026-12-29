@@ -57,6 +57,8 @@ Le modèle de référence est une application existante (capture fournie par le 
 
 ## 5. Parcours et écrans
 
+**Règles du jeu** *(évolution du 29/12/2026, choix PO sur maquette, dans les trois jeux)* : un bouton rond « ? » ouvre une fenêtre avec le but du jeu, puis un dessin et une phrase par règle, et « Compris » (`src/ui/rules.ts`). Il est à côté du choix du jeu dans la préparation, et au bout de la rangée « Corriger / Rétablir / Quitter » pendant la partie, qu'il n'interrompt pas. Les règles suivent les réglages : entrée et sortie double, Cut Throat, partie en solo, nombre de vies, « Doubles seulement ». Rien sur la télé.
+
 ### 5.1 Accueil
 - Bouton **Nouvelle partie**.
 - Bouton **Reprendre la partie** si une partie en cours est sauvegardée.

@@ -38,6 +38,14 @@ const SURFACES: [name: string, show: () => void, decor: string][] = [
     '.killer > .noel-edge',
   ],
   ['fenêtre', () => void openDialog({ title: 'Titre', actions: [] }), '.dialog-panel > .noel-panel .noel-edge'],
+  [
+    'règles du jeu',
+    () => {
+      navigate('setup');
+      document.querySelector<HTMLElement>('#rules')!.click();
+    },
+    '.dialog-panel > .noel-panel .noel-edge',
+  ],
   ['annonce d’un tirage', () => void showReveal(app(), 'Titre', document.createElement('ol'), 1000), '.order-reveal > .noel-decor'],
   [
     'message de volée',

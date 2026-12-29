@@ -16,7 +16,7 @@ Décor de fêtes sur le téléphone et la télé, validé par le PO sur maquette
 | Accueil | guirlande en haut, bonnet sur le logo, neige qui tombe derrière le contenu, sol enneigé en bas ; logo sans son carré gris |
 | Partie | mince liseré de neige immobile tout en haut ; rien ne bouge |
 | Préparation | liseré de neige, comme en partie |
-| Fenêtres (code de l'écran, quitter, joueurs, double) | fond de nuit, neige sur le bord haut |
+| Fenêtres (code de l'écran, quitter, joueurs, double, règles du jeu) | fond de nuit, neige sur le bord haut |
 | Annonces (ordre de jeu, numéros) | guirlande, neige et sol, comme l'accueil |
 | Message de volée, bandeau de mise à jour | fond de nuit ; liseré de neige sur le message |
 | Victoire | guirlande, neige et sol autour de la fenêtre, coiffée d'un bonnet ; gagnant en or, confettis aux couleurs de Noël *(demande PO, 29/12)* |

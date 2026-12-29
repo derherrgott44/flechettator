@@ -15,6 +15,7 @@ import { icon } from './icons';
 import { snowEdge } from './noel-decor';
 import { PLAYER_COLORS } from './player-colors';
 import { navigate } from './router';
+import { rulesButton } from './rules';
 
 /** Délai minimal entre l'armement et la confirmation de l'abandon (ms). */
 const ABANDON_CONFIRM_DELAY_MS = 300;
@@ -310,7 +311,8 @@ export function render(root: HTMLElement): void {
   const quit = button(fr.quit, 'button quit');
   quit.id = 'quit';
   quit.addEventListener('click', confirmQuit);
-  actions.append(undo, redo, quit);
+  const rules = rulesButton(() => ({ game: 'cricket', variant, solo: players.length === 1 }));
+  actions.append(undo, redo, quit, rules);
 
   if (variant === 'cutthroat') {
     const banner = document.createElement('p');

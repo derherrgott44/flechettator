@@ -12,6 +12,10 @@ const DART_PATH =
 const KEYPAD_PATH =
   'M3 3h5v5H3zM9.5 3h5v5h-5zM16 3h5v5h-5zM3 9.5h5v5H3zM9.5 9.5h5v5h-5zM16 9.5h5v5h-5zM3 16h5v5H3zM9.5 16h5v5h-5zM16 16h5v5h-5z';
 
+/** Cœur d'une vie, dans une grille de 24 × 24. */
+const HEART_PATH =
+  'M12 21.2l-1.5-1.3C5.2 15.1 2 12.2 2 8.6 2 5.7 4.3 3.4 7.2 3.4c1.9 0 3.6 1 4.8 2.6 1.2-1.6 2.9-2.6 4.8-2.6 2.9 0 5.2 2.3 5.2 5.2 0 3.6-3.2 6.5-8.5 11.3z';
+
 /**
  * Picto à placer devant le texte d'un bouton : `undo` (« ↶ », Corriger),
  * `redo` (« ↷ », Rétablir, même flèche retournée horizontalement), `dart`
@@ -34,6 +38,17 @@ export function icon(name: 'undo' | 'redo' | 'dart' | 'keypad'): SVGSVGElement {
   const path = document.createElementNS(SVG_NS, 'path');
   path.setAttribute('d', name === 'dart' ? DART_PATH : name === 'keypad' ? KEYPAD_PATH : UNDO_PATH);
   if (name === 'redo') path.setAttribute('transform', 'matrix(-1 0 0 1 24 0)');
+  svg.append(path);
+  return svg;
+}
+
+/** Cœur dessiné, plein ou en creux (classe `lost`) : le même sur tous les appareils, contrairement à un emoji. */
+export function heart(): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('class', 'killer-heart');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  const path = document.createElementNS(SVG_NS, 'path');
+  path.setAttribute('d', HEART_PATH);
   svg.append(path);
   return svg;
 }

@@ -47,6 +47,7 @@ import { drawOrder, drawPlayers } from './draw';
 import { announceNumbers } from './killer-numbers';
 import { MAX_NAME_LENGTH, duplicateIndices, moveItem, nameKey, normalizeNames } from './players';
 import { navigate } from './router';
+import { type RulesGame, rulesButton } from './rules';
 import { snowEdge } from './noel-decor';
 
 const DEFAULT_PLAYER_COUNT = 2;
@@ -405,8 +406,17 @@ export function render(root: HTMLElement): void {
       });
       options.append(el);
     }
+    options.append(rulesButton(currentRules));
     group.append(legend, options);
     return group;
+  };
+
+  /** Jeu choisi et ses réglages, pour ses règles ; 501 si le départ libre n'est pas valable. */
+  const currentRules = (): RulesGame => {
+    if (gameKind === 'killer') return { game: 'killer', settings: killer };
+    if (gameKind === 'cricket') return { game: 'cricket', variant: variantForStart(variant, count), solo: count === 1 };
+    const { doubleIn, doubleOut } = x01;
+    return { game: 'x01', settings: { start: startFromPreferences(x01) ?? 501, doubleIn, doubleOut } };
   };
 
   /** Mémorise les réglages X01 modifiés puis redessine l'écran. */

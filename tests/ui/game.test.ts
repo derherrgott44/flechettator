@@ -213,7 +213,7 @@ describe('écran de partie', () => {
     it('« Rétablir » est placé entre « Corriger » et « Quitter », désactivé au départ', () => {
       startTwoPlayers();
       const ids = [...app.querySelectorAll('.game-actions button')].map((b) => b.id);
-      expect(ids).toEqual(['undo', 'redo', 'quit']);
+      expect(ids).toEqual(['undo', 'redo', 'quit', 'rules']);
       expect(redo().textContent).toBe('Rétablir');
       expect(redo().disabled).toBe(true);
     });

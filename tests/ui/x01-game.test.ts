@@ -314,7 +314,7 @@ describe('écran de partie X01', () => {
   it('Corriger / Rétablir : boutons, pile vidée par une nouvelle volée', () => {
     start(V);
     const ids = [...app.querySelectorAll('.game-actions button')].map((b) => b.id);
-    expect(ids).toEqual(['undo', 'redo', 'quit']);
+    expect(ids).toEqual(['undo', 'redo', 'quit', 'rules']);
     const undo = app.querySelector<HTMLButtonElement>('#undo')!;
     const redo = app.querySelector<HTMLButtonElement>('#redo')!;
     expect(undo.disabled).toBe(true);

@@ -15,6 +15,7 @@ import { icon } from './icons';
 import { snowEdge } from './noel-decor';
 import { PLAYER_COLORS } from './player-colors';
 import { navigate } from './router';
+import { rulesButton } from './rules';
 import { showVolleyMessage } from './volley-message';
 import { passTurn, throwDart } from './x01-effects';
 
@@ -728,7 +729,7 @@ export function render(root: HTMLElement): void {
   const quit = button(fr.quit, 'button quit');
   quit.id = 'quit';
   quit.addEventListener('click', confirmQuit);
-  actions.append(undo, redo, quit);
+  actions.append(undo, redo, quit, rulesButton(() => ({ game: 'x01', settings })));
 
   for (const box of [pad.box, dartPad.box, actions]) pressOnClick(box);
   screen.append(board, pad.box, dartPad.box, actions, volleyStatus);
