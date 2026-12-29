@@ -1,7 +1,9 @@
 import { fr } from '../i18n/fr';
+import { isNoelOn } from '../noel';
 import { MAX_VOLLEY } from '../x01/engine';
 import { onBack } from './back';
 import { fitText } from './fit';
+import { snowEdge } from './noel-decor';
 
 /** Durée d'affichage du message de fin de volée (ms). */
 export const VOLLEY_MESSAGE_MS = 2000;
@@ -110,6 +112,7 @@ export function showVolleyMessage(
   const removeBack = onBack(closeUnlessPressed);
   let timer = setTimeout(expire, VOLLEY_MESSAGE_MS);
 
+  if (isNoelOn()) overlay.append(snowEdge());
   parent.append(overlay);
   status.append(announcement);
   // Les largeurs ne sont connues qu'une fois le message dans le document.

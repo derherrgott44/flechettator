@@ -12,10 +12,14 @@ Décor de fêtes sur le téléphone et la télé, validé par le PO sur maquette
 
 | Écran | Décor |
 |---|---|
-| Tous | fond bleu nuit dégradé, à la place du gris ; fenêtres, cases et boutons inchangés |
+| Tous | fond bleu nuit dégradé, à la place du gris ; cases et boutons inchangés |
 | Accueil | guirlande en haut, bonnet sur le logo, neige qui tombe derrière le contenu, sol enneigé en bas ; logo sans son carré gris |
 | Partie | mince liseré de neige immobile tout en haut ; rien ne bouge |
-| Préparation, victoire | fond seulement ; confettis inchangés |
+| Préparation | liseré de neige, comme en partie |
+| Fenêtres (code de l'écran, quitter, joueurs, double) | fond de nuit, neige sur le bord haut |
+| Annonces (ordre de jeu, numéros) | guirlande, neige et sol, comme l'accueil |
+| Message de volée, bandeau de mise à jour | fond de nuit ; liseré de neige sur le message |
+| Victoire | guirlande, neige et sol autour de la fenêtre, coiffée d'un bonnet ; gagnant en or, confettis aux couleurs de Noël *(demande PO, 29/12)* |
 
 ## 3. Télé
 
@@ -23,6 +27,7 @@ Décor de fêtes sur le téléphone et la télé, validé par le PO sur maquette
 - **Guirlande** : ampoules aux couleurs des joueurs, qui ne recouvrent aucun texte.
 - **301 et assimilés** : couronne de sapin et boules autour de la cible, dont la taille, la place et les couleurs ne changent pas. Les suggestions de finish restent lisibles.
 - **Cricket** : neige immobile sur le bord haut de la grille, sans toucher les numéros.
+- **Killer** : neige immobile sur le bord haut de chaque carte.
 - **Bull (50)** : à l'impact d'une fléchette dans le bull, en 301 et assimilés, « Ho ho ho ! » en grand pendant 1,2 s au plus. Il cède la place au message de volée, et n'apparaît pas sur la fléchette gagnante, un bust ou une correction.
 - **Victoire** : une quatrième animation, le traîneau, rejoint les trois autres dans le tirage au hasard. Il passe devant la lune, lâche des cadeaux qui restent au sol, le nom du gagnant surgit, puis l'écran final s'affiche.
 
@@ -36,7 +41,7 @@ Décor de fêtes sur le téléphone et la télé, validé par le PO sur maquette
 
 ## 5. Hors périmètre
 
-Tirage au sort dans un paquet cadeau, confettis de Noël sur le téléphone, musique, autres thèmes.
+Tirage au sort dans un paquet cadeau, musique, autres thèmes.
 
 ## Approches
 

@@ -77,14 +77,13 @@ export function formatAverage(p: X01PlayerState): string {
 
 /**
  * Fléchette correspondant à une touche du pavé de saisie par fléchette :
- * `segment` est le `data-segment` de la touche (« 1 » à « 20 », « 25 » ou
- * « 50 »). Seuls les numéros 1 à 20 prennent `multiplier` ; 25 et 50
- * l'ignorent (50 est le bull central, un double). Il n'y a pas de touche
- * « Raté » : les ratés sont saisis par « Fin de volée ».
+ * `segment` est le `data-segment` de la touche (« 0 » à « 20 », « 25 » ou
+ * « 50 »). Seuls les numéros 1 à 20 prennent `multiplier` ; 0 (raté), 25 et
+ * 50 l'ignorent (50 est le bull central, un double).
  */
 function dartOf(segment: string, multiplier: 1 | 2 | 3): Dart {
   if (segment === '50') return { kind: 'dart', segment: 25, multiplier: 2 };
-  if (segment === '25') return { kind: 'dart', segment: 25, multiplier: 1 };
+  if (segment === '25' || segment === '0') return { kind: 'dart', segment: Number(segment), multiplier: 1 };
   return { kind: 'dart', segment: Number(segment), multiplier };
 }
 
@@ -166,8 +165,8 @@ function rulesText(settings: X01Settings): string {
  * Saisie par fléchette : « Double » / « Triple » (modificateur de la
  * prochaine touche, simple état d'écran ni sauvegardé ni journalisé, qui se
  * désactive après chaque saisie, correction ou rétablissement, ou quand on le
- * retouche), les numéros 1 à 20, « 25 », « 50 » et « Fin de volée »
- * (complète la volée par des ratés, y compris quand aucune fléchette n'a
+ * retouche), les numéros 1 à 20, « 0 » (une fléchette ratée), « 25 »,
+ * « 50 » et « Fin de volée » (complète la volée par des ratés, y compris quand aucune fléchette n'a
  * touché la cible). Chaque fléchette est une saisie ; le
  * moteur décide du bust, de l'entrée et de la sortie double. La ligne du
  * joueur actif garde son score de début de volée et montre les fléchettes
@@ -628,8 +627,8 @@ export function render(root: HTMLElement): void {
 
   /**
    * Pavé de saisie par fléchette : « Double », « Triple » et la touche
-   * « Volée » au-dessus des numéros 1 à 20 (5 colonnes), puis « 25 », « 50 »
-   * et « Fin de volée ». Une touche n'enregistre rien une fois la partie gagnée.
+   * « Volée » au-dessus des numéros 1 à 20 (5 colonnes), puis « 0 », « 25 »,
+   * « 50 » et « Fin de volée ». Une touche n'enregistre rien une fois la partie gagnée.
    */
   function buildDartPad() {
     const box = document.createElement('div');
@@ -650,10 +649,11 @@ export function render(root: HTMLElement): void {
     modifierLine.append(...modifiers, modeSwitch);
     const keys = document.createElement('div');
     keys.className = 'dart-keys';
-    const segments = [...Array.from({ length: 20 }, (_, i) => String(i + 1)), '25', '50'];
+    const segments = [...Array.from({ length: 20 }, (_, i) => String(i + 1)), '0', '25', '50'];
     for (const s of segments) {
       const el = button(s, 'button segment');
       el.dataset.segment = s;
+      if (s === '0') el.setAttribute('aria-label', fr.missedDart);
       keys.append(el);
     }
     const end = button(fr.endVolley, 'button end-volley');

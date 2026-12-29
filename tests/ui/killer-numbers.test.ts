@@ -109,3 +109,55 @@ describe('announceNumbers', () => {
     expect(await result).toHaveLength(2);
   });
 });
+
+describe('tirage animé des numéros', () => {
+  /** Rouleaux en marche : jsdom n'anime rien, leur fin est déclenchée à la main. */
+  let reels: { onfinish?: () => void }[];
+
+  beforeEach(() => {
+    reels = [];
+    Element.prototype.animate = function (this: Element) {
+      const animation = {};
+      if (this.closest('.number-reel')) reels.push(animation);
+      return animation as Animation;
+    };
+    navigator.vibrate = vi.fn(() => true);
+  });
+  afterEach(() => {
+    delete (Element.prototype as { animate?: unknown }).animate;
+    delete (navigator as { vibrate?: unknown }).vibrate;
+  });
+
+  const rolling = (): number => container.querySelectorAll('.rolling > .number-reel').length;
+
+  it('un rouleau par joueur, qui finit sur son numéro et s’arrête à son tour', async () => {
+    const result = announceNumbers(container, ['Tom', 'Léa'], SETTINGS);
+    expect(rolling()).toBe(2);
+    const last = [...container.querySelectorAll('.number-reel')].map((reel) => Number(reel.textContent!.split('\n').at(-1)));
+    reels[0].onfinish!();
+    expect(rolling()).toBe(1);
+    expect(navigator.vibrate).toHaveBeenCalledOnce();
+    reels[1].onfinish!();
+    expect(rolling()).toBe(0);
+    await vi.advanceTimersByTimeAsync(NUMBERS_MS);
+    expect(await result).toEqual(last);
+  });
+
+  it('un toucher montre tous les numéros, le suivant ferme', async () => {
+    const result = announceNumbers(container, ['Tom', 'Léa'], SETTINGS);
+    await vi.advanceTimersByTimeAsync(300);
+    panel()!.click();
+    expect(rolling()).toBe(0);
+    expect(panel()).not.toBeNull();
+    panel()!.click();
+    expect(panel()).toBeNull();
+    expect(await result).toHaveLength(2);
+  });
+
+  it('pas de vibration si l’écran a été quitté', () => {
+    void announceNumbers(container, ['Tom', 'Léa'], SETTINGS);
+    container.remove();
+    reels[0].onfinish!();
+    expect(navigator.vibrate).not.toHaveBeenCalled();
+  });
+});

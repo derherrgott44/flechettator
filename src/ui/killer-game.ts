@@ -9,6 +9,7 @@ import { onBack } from './back';
 import { fitText } from './fit';
 import { confirmQuit, flash } from './game';
 import { icon } from './icons';
+import { becomeKiller, loseLives, passTurn, press } from './killer-effects';
 import { snowEdge } from './noel-decor';
 import { PLAYER_COLORS } from './player-colors';
 import { navigate } from './router';
@@ -68,8 +69,8 @@ function touchedRow({ event }: KillerState): number | null {
  * Écran de partie du Killer, affiché par le routeur quand la partie
  * sauvegardée est une partie de Killer.
  *
- * Affichage : le joueur actif et le rang de sa prochaine fléchette, puis une
- * ligne par joueur, dans l'ordre de jeu et à sa couleur : numéro, nom, vies en
+ * Affichage : le joueur actif (sans le rang de sa fléchette, inconnu : les
+ * fléchettes ratées ne se saisissent pas), puis une ligne par joueur, dans l'ordre de jeu et à sa couleur : numéro, nom, vies en
  * cœurs (les vies perdues restent en creux) et touches. Le numéro d'un Killer
  * passe sur fond plein, avec le mot « Killer » dont la place est réservée
  * d'avance. Un éliminé est grisé, « K.O. » à la place de ses touches, sans que
@@ -79,7 +80,8 @@ function touchedRow({ event }: KillerState): number | null {
  * simple, double ou triple (« Double » seul en « Doubles seulement »). Tant que
  * le joueur actif n'est pas Killer, elles laissent place à une seule grande
  * touche sur sa ligne, « Devenir Killer » : le multiplicateur n'y change rien,
- * et il ne peut attaquer personne. Des touches qui viennent d'apparaître sont
+ * et il ne peut attaquer personne. Une fois Killer, les touches de sa propre
+ * ligne, qui lui coûtent des vies, sont en simple contour. Des touches qui viennent d'apparaître sont
  * ignorées un court instant ({@link NEW_KEYS_DELAY_MS}). La main passe seule après la 3e ; « Joueur suivant » termine la volée avant
  * (fléchettes ratées ou hors des numéros en jeu). Un toucher que le moteur
  * refuserait n'écrit rien : la règle est revérifiée à chaque toucher, l'écran
@@ -92,7 +94,8 @@ function touchedRow({ event }: KillerState): number | null {
  * toute nouvelle saisie vide cette pile, qui n'est pas sauvegardée. Chaque
  * saisie, correction ou rétablissement fait vibrer l'appareil (plus longtemps
  * pour une élimination) et clignoter la ligne touchée ({@link touchedRow}) ; pour
- * une fin de volée, celle du joueur qui la termine.
+ * une fin de volée, celle du joueur qui la termine. Une saisie joue en plus ses
+ * réactions (src/ui/killer-effects.ts).
  *
  * Partie gagnée : touches et « Joueur suivant » désactivés, « Corriger » reste
  * actif. Sans partie de Killer sauvegardée valide, retour à l'accueil.
@@ -170,13 +173,13 @@ export function render(root: HTMLElement): void {
     ko.textContent = fr.knockedOut;
     li.append(badge, info, keys);
     board.append(li);
-    return { li, sign, label, info, lives, hearts, keys, hits, claim, ko };
+    return { li, badge, sign, label, info, lives, hearts, keys, hits, claim, ko };
   });
 
   /** Reporte l'état calculé sur l'écran, en ne touchant que ce qui change. */
   const update = (state: KillerState): void => {
     const over = state.winner !== null;
-    const text = over ? fr.victory : fr.killerTurn(players[state.current], state.darts + 1);
+    const text = over ? fr.victory : fr.killerTurn(players[state.current]);
     if (turn.textContent !== text) {
       turn.textContent = text;
       turn.style.setProperty('--color', PLAYER_COLORS[state.current]);
@@ -224,7 +227,21 @@ export function render(root: HTMLElement): void {
     flash(rows[touchedRow(state) ?? player].li);
     if (state.event?.kind === 'hit' && state.event.out) vibrate(OUT_VIBRATION_MS);
     else vibrate();
+    react(state, player);
     if (state.winner !== null) victoryCallback?.(state, context, true);
+  };
+
+  /**
+   * Réactions à la saisie que vient de faire `player` : devenir Killer, vies
+   * perdues, passage de la main. Pas pour une correction, comme sur la télé.
+   */
+  const react = ({ event, players: states, current, winner }: KillerState, player: number): void => {
+    if (event?.kind === 'killer') {
+      becomeKiller(rows[event.player], states[current].killer ? rows.map(({ hits }) => hits) : []);
+    } else if (event) {
+      loseLives(rows[event.target], event.lost, states[event.target].lives, event.out);
+    }
+    if (winner === null && current !== player) passTurn(turn, rows[current]);
   };
 
   /**
@@ -273,6 +290,12 @@ export function render(root: HTMLElement): void {
   next.addEventListener('click', () => {
     if (compute().winner === null) enter({ kind: 'end' });
   });
+
+  // Réaction de toute touche, avant que la saisie ne change l'écran.
+  screen.addEventListener('click', ({ target }) => {
+    const el = (target as Element).closest('button');
+    if (el) press(el);
+  }, true);
 
   const actions = document.createElement('div');
   actions.className = 'game-actions';

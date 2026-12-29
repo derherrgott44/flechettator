@@ -787,7 +787,6 @@ describe('Killer', () => {
         tv.show(message(next, true));
         expect(effects()).toBe(running);
         expect(currentCards()).toEqual([card(1)]);
-        expect([...root.querySelectorAll<HTMLElement>('.tv-card-darts')].map((el) => el.hidden)).toEqual([true, false, true]);
         expect(hearts(1)).toBe(4);
         vi.advanceTimersByTime(200);
         expect(hearts(1)).toBe(3);

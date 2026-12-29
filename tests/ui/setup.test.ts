@@ -24,6 +24,8 @@ let app: HTMLElement;
 
 beforeEach(() => {
   localStorage.clear();
+  // Jeu de la plupart des essais ; le 301 est proposé par défaut.
+  saveGameKind('cricket');
   document.body.innerHTML = '<main id="app"></main>';
   app = document.querySelector<HTMLElement>('#app')!;
 });
@@ -805,7 +807,14 @@ describe('variante', () => {
 });
 
 describe('jeu', () => {
-  it('Cricket par défaut : sélecteur en premier, blocs Variante et Numéros affichés', () => {
+  it('301 à la première utilisation', () => {
+    localStorage.clear();
+    navigate('setup');
+    expect(pressed('[data-kind="x01"]')).toBe(true);
+    expect(pressed('[data-kind="cricket"]')).toBe(false);
+  });
+
+  it('Cricket : sélecteur en premier, blocs Variante et Numéros affichés', () => {
     navigate('setup');
     const group = app.querySelector('fieldset.game-kind')!;
     expect(group.querySelector('legend')?.textContent).toBe(fr.gameKind);

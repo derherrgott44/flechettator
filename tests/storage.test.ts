@@ -369,14 +369,14 @@ describe('partie X01 et réglages (depuis le format v4)', () => {
     ).toEqual([2, 9999, null, null, null, null, null]);
   });
 
-  it('jeu mémorisé : Cricket par défaut', () => {
-    expect(loadGameKind()).toBe('cricket');
-    saveGameKind('x01');
+  it('jeu mémorisé : 301 par défaut', () => {
     expect(loadGameKind()).toBe('x01');
+    saveGameKind('cricket');
+    expect(loadGameKind()).toBe('cricket');
     saveGameKind('killer');
     expect(loadGameKind()).toBe('killer');
     localStorage.setItem('flechettator.gameKind', '"golf"');
-    expect(loadGameKind()).toBe('cricket');
+    expect(loadGameKind()).toBe('x01');
   });
 });
 

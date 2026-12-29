@@ -1,5 +1,9 @@
+import { isNoelOn } from '../noel';
+
 /** Couleurs des confettis : rouge des marques, blanc, puis quelques couleurs vives. */
 const COLORS = ['#e0102a', '#f2f2f2', '#ffd23f', '#3bceac', '#4d9de0'];
+/** Avec le thème de Noël : rouge, vert, or, blanc et bleu de glace. */
+const NOEL_COLORS = ['#e0102a', '#35a866', '#ffd23f', '#f2f2f2', '#a9d8ff'];
 /** Nombre de confettis tirés par chaque canon. */
 const PER_CANNON = 80;
 /** Durée totale de l'animation (ms), fondu final compris. */
@@ -55,6 +59,7 @@ export function launchConfetti(container: HTMLElement): void {
   canvas.height = Math.round(height * ratio);
   ctx.scale(ratio, ratio);
 
+  const colors = isNoelOn() ? NOEL_COLORS : COLORS;
   const pieces: Piece[] = [];
   for (const side of [-1, 1]) {
     for (let i = 0; i < PER_CANNON; i++) {
@@ -72,7 +77,7 @@ export function launchConfetti(container: HTMLElement): void {
         wobbleSpeed: 0.005 + Math.random() * 0.01,
         w: 6 + Math.random() * 6,
         h: 4 + Math.random() * 4,
-        color: COLORS[Math.floor(Math.random() * COLORS.length)],
+        color: colors[Math.floor(Math.random() * colors.length)],
       });
     }
   }

@@ -122,7 +122,7 @@ describe('écran de partie du Killer', () => {
     expect(hits(1).map((b) => b.getAttribute('aria-label'))).toEqual(['Léa, simple', 'Léa, double', 'Léa, triple']);
     expect(row(0).classList).toContain('active');
     expect(row(1).classList).not.toContain('active');
-    expect(turn()).toBe('▶ Tom · fléchette 2/3');
+    expect(turn()).toBe('Au tour de Tom');
   });
 
   it('une seule touche, « Devenir Killer », tant que le joueur actif ne l’est pas', () => {
@@ -160,7 +160,7 @@ describe('écran de partie du Killer', () => {
   it('ignore un double toucher sur la 3e fléchette, qui ferait du suivant un Killer', () => {
     start({ log: [hit(8), hit(15)] });
     hitButton(1, 1).click();
-    expect(turn()).toBe('▶ Léa · fléchette 1/3');
+    expect(turn()).toBe('Au tour de Léa');
     claim(1)!.click();
     expect(savedLog()).toHaveLength(3);
     wait();
@@ -185,6 +185,11 @@ describe('écran de partie du Killer', () => {
     expect(savedLog()).toEqual([hit(8), hit(15, 2), hit(8)]);
   });
 
+  it.each([['Anna', 'd’Anna'], ['Élise', 'd’Élise'], ['Hugo', 'de Hugo'], ['Yann', 'de Yann']])('au tour de : %s', (name, text) => {
+    start({ players: [name, 'Léa'] });
+    expect(turn()).toBe(`Au tour ${text}`);
+  });
+
   it('accorde « vie » au singulier', () => {
     start({ ...TRIO, log: [hit(8), hit(15, 2)] });
     expect(lives(1)).toBe('1 vie');
@@ -205,9 +210,9 @@ describe('écran de partie du Killer', () => {
   it('passe la main après trois fléchettes', () => {
     start({ log: [hit(8)] });
     hitButton(1, 1).click();
-    expect(turn()).toBe('▶ Tom · fléchette 3/3');
+    expect(turn()).toBe('Au tour de Tom');
     hitButton(1, 1).click();
-    expect(turn()).toBe('▶ Léa · fléchette 1/3');
+    expect(turn()).toBe('Au tour de Léa');
     expect(row(1).classList).toContain('active');
     expect(row(0).classList).not.toContain('active');
   });
@@ -216,7 +221,7 @@ describe('écran de partie du Killer', () => {
     start({ ...TRIO, log: [hit(8), hit(15, 3)] });
     click('#next-player');
     expect(savedLog()).toEqual([hit(8), hit(15, 3), END]);
-    expect(turn()).toBe('▶ Max · fléchette 1/3');
+    expect(turn()).toBe('Au tour de Max');
   });
 
   it('élimination : ligne K.O. sans touches ni vies, vibration longue', () => {
@@ -259,15 +264,15 @@ describe('écran de partie du Killer', () => {
     key.click();
     key.click();
     expect(savedLog()).toHaveLength(2);
-    expect(turn()).toBe('▶ Tom · fléchette 3/3');
+    expect(turn()).toBe('Au tour de Tom');
   });
 
   it('reprend au milieu d’une volée', () => {
     start({ log: [hit(8)] });
-    expect(turn()).toBe('▶ Tom · fléchette 2/3');
+    expect(turn()).toBe('Au tour de Tom');
     hitButton(1, 1).click();
     hitButton(1, 1).click();
-    expect(turn()).toBe('▶ Léa · fléchette 1/3');
+    expect(turn()).toBe('Au tour de Léa');
   });
 
   it('rend sa place et ses vies au joueur dont on corrige l’élimination', () => {
@@ -278,7 +283,7 @@ describe('écran de partie du Killer', () => {
     expect(lives(1)).toBe('3 vies');
     expect(hits(1)).toHaveLength(3);
     click('#next-player');
-    expect(turn()).toBe('▶ Léa · fléchette 1/3');
+    expect(turn()).toBe('Au tour de Léa');
   });
 
   it('Corriger puis Rétablir : journal, télé et boutons suivent', () => {
@@ -342,7 +347,7 @@ describe('écran de partie du Killer', () => {
     expect(savedLog()).toEqual([hit(8)]);
     expect(row(1).classList).not.toContain('out');
     expect(button('#next-player').disabled).toBe(false);
-    expect(turn()).toBe('▶ Tom · fléchette 2/3');
+    expect(turn()).toBe('Au tour de Tom');
   });
 
   it('partie déjà gagnée à la reprise : victoire annoncée avec `live` faux', () => {
@@ -360,5 +365,68 @@ describe('écran de partie du Killer', () => {
     document.querySelector<HTMLButtonElement>('#quit-for-later')!.click();
     expect(currentScreen()).toBe('home');
     expect(savedLog()).toEqual([]);
+  });
+
+  describe('réactions', () => {
+    let played: Element[];
+    const animated = (selector: string) => played.filter((el) => el.matches(selector));
+
+    beforeEach(() => {
+      played = [];
+      Element.prototype.animate = function (this: Element) {
+        played.push(this);
+        return {} as Animation;
+      };
+    });
+
+    afterEach(() => {
+      delete (Element.prototype as { animate?: unknown }).animate;
+      vi.unstubAllGlobals();
+    });
+
+    it('la touche appuyée réagit, même « Corriger »', () => {
+      start({ log: [hit(8)] });
+      const key = hitButton(1, 1);
+      key.click();
+      expect(played[0]).toBe(key);
+      played = [];
+      click('#undo');
+      expect(played).toEqual([button('#undo')]);
+    });
+
+    it('devenir Killer : numéro et touches de tous', () => {
+      start(TRIO);
+      claim(0)!.click();
+      expect(animated('.killer-badge')).toHaveLength(1);
+      expect(animated('.killer-hit')).toHaveLength(9);
+    });
+
+    it('vies perdues : cœurs perdus et « −2 » sur la ligne de la victime', () => {
+      start({ log: [hit(8)] });
+      hitButton(1, 2).click();
+      expect(animated('.killer-heart')).toEqual([...row(1).querySelectorAll('.killer-heart.lost')]);
+      expect(row(1).querySelector('.killer-loss')?.textContent).toBe('−2');
+    });
+
+    it('élimination : le tampon « K.O. »', () => {
+      start({ ...TRIO, log: [hit(8)] });
+      hitButton(1, 3).click();
+      expect(animated('.killer-ko')).toHaveLength(1);
+    });
+
+    it('« Joueur suivant » : le nom et la ligne du suivant', () => {
+      start();
+      click('#next-player');
+      expect(animated('.killer-turn')).toHaveLength(1);
+      expect(animated('.killer-row')).toEqual([row(1)]);
+    });
+
+    it('aucune si l’appareil demande de réduire les animations', () => {
+      vi.stubGlobal('matchMedia', () => ({ matches: true }));
+      start({ log: [hit(8)] });
+      hitButton(1, 2).click();
+      expect(played).toEqual([]);
+      expect(row(1).querySelector('.killer-loss')).toBeNull();
+    });
   });
 });

@@ -1,4 +1,6 @@
+import { isNoelOn } from '../noel';
 import { onBack } from './back';
+import { panelDecor } from './noel-decor';
 
 /** Bouton d'une fenêtre de confirmation. */
 export interface DialogAction {
@@ -77,6 +79,7 @@ export function openDialog({ title, message, content, actions }: DialogOptions):
     return el;
   });
   panel.append(buttons);
+  if (isNoelOn()) panel.prepend(panelDecor());
   overlay.append(panel);
 
   let closed = false;

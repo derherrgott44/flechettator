@@ -28,7 +28,8 @@ export const fr = {
   killerAllHits: 'Tout compte',
   killerDoublesOnly: 'Doubles seulement',
   killerNumbers: 'Numéros',
-  killerTurn: (name: string, dart: number) => `▶ ${name} · fléchette ${dart}/3`,
+  /** Élision devant une voyelle seulement : ni le « h » ni le « y » ne se devinent (Hugo, Yann). */
+  killerTurn: (name: string) => `Au tour ${/^[aeiouœæ]/i.test(name.normalize('NFD')) ? 'd’' : 'de '}${name}`,
   nextPlayer: 'Joueur suivant',
   knockedOut: 'K.O.',
   killerSign: 'Killer',
@@ -81,6 +82,8 @@ export const fr = {
   double: 'Double',
   triple: 'Triple',
   endVolley: 'Fin de volée',
+  /** Touche « 0 », pour les lecteurs d'écran. */
+  missedDart: '0, fléchette ratée',
   /** Fléchette d'un finish en toutes lettres ; le double 25 est le bull central. */
   finishDart: (segment: number, multiplier: 1 | 2 | 3) => {
     if (segment === 25) return multiplier === 2 ? 'bull' : '25';

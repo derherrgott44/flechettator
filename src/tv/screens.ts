@@ -690,10 +690,8 @@ export function createTvScreen(root: HTMLElement, reload: () => void = () => loc
   /** « Joueur suivant » pendant une animation du Killer : seule la carte active change. */
   const passTurn = (saved: SavedKiller): void => {
     const { current } = killerState(saved);
-    const next = bodyOf(saved);
     view.querySelectorAll('.tv-stage > .tv-killer > .tv-card').forEach((card, player) => {
       card.classList.toggle('current', player === current);
-      morph(card.querySelector('.tv-card-darts')!, next.children[player].querySelector('.tv-card-darts')!);
     });
   };
 

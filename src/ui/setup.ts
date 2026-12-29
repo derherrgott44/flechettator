@@ -9,6 +9,7 @@ import {
 } from '../cricket/numbers';
 import { BULL, type Target, type Variant } from '../cricket/types';
 import { fr } from '../i18n/fr';
+import { isNoelOn } from '../noel';
 import type { KillerLives, KillerSettings } from '../killer/types';
 import {
   forgetPlayer,
@@ -46,6 +47,7 @@ import { animateDraw, drawList, drawOrder, revealOrder } from './draw';
 import { announceNumbers } from './killer-numbers';
 import { MAX_NAME_LENGTH, duplicateIndices, moveItem, nameKey, normalizeNames } from './players';
 import { navigate } from './router';
+import { snowEdge } from './noel-decor';
 
 const DEFAULT_PLAYER_COUNT = 2;
 /** Durée d'appui sur une puce de joueur récent avant de proposer sa suppression. */
@@ -732,6 +734,7 @@ export function render(root: HTMLElement): void {
     startHint = hint;
     updateValidity();
     screen.append(startButton, hint);
+    if (isNoelOn()) screen.append(snowEdge());
 
     root.replaceChildren(screen);
   };

@@ -4,6 +4,7 @@ import type { KillerSettings } from '../killer/types';
 import { publishNumbers } from '../tv/publish';
 import { showReveal } from './draw';
 import { fitText } from './fit';
+import { rollNumbers } from './killer-effects';
 import { PLAYER_COLORS } from './player-colors';
 
 /** Durée d'affichage des numéros tirés avant le début de la partie (ms). */
@@ -18,13 +19,14 @@ const TOUCH_DELAY_MS = 300;
 /**
  * Tire au sort le numéro de chaque joueur d'une partie de Killer et l'annonce,
  * sur l'écran relié et en plein écran dans `container` : une ligne par joueur
- * (« Tom → 8 »), à sa couleur. Sert à la préparation et à « Rejouer ».
+ * (« Tom → 8 »), à sa couleur. Les numéros défilent puis s'arrêtent un par un ;
+ * un toucher pendant ce temps les montre tous, le suivant ferme. Sert à la préparation et à « Rejouer ».
  *
  * `players` : noms nettoyés (`normalizeNames`), dans l'ordre de jeu ;
  * `settings` n'est que transmis à l'écran relié.
  *
  * Se résout avec les numéros, dans l'ordre de `players`, après
- * {@link NUMBERS_MS} ms ou dès qu'on touche le panneau (sauf pendant les
+ * {@link NUMBERS_MS} ms ou dès qu'on touche le panneau, numéros arrêtés (sauf pendant les
  * {@link TOUCH_DELAY_MS} premières ms) ; avec `null` si l'écran a été quitté
  * entre-temps : l'appelant ne doit alors pas lancer la partie.
  */
@@ -47,9 +49,11 @@ export async function announceNumbers(
     list.append(item);
   });
   publishNumbers({ players, numbers, settings });
-  const closed = showReveal(container, fr.killerNumbers, list, NUMBERS_MS, TOUCH_DELAY_MS);
+  let stopRolling = (): boolean => false;
+  const closed = showReveal(container, fr.killerNumbers, list, NUMBERS_MS, TOUCH_DELAY_MS, () => stopRolling());
   // Même taille pour toutes les lignes : celle de la feuille de style, réduite
   // jusqu'à ce que le nom le plus long et son numéro tiennent sur une ligne.
   fitText(list, parseFloat(getComputedStyle(list).fontSize));
+  stopRolling = rollNumbers([...list.querySelectorAll<HTMLElement>('li span:last-child')]);
   return (await closed) ? numbers : null;
 }

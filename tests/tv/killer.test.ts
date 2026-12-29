@@ -26,11 +26,6 @@ function part(el: HTMLElement, player: number, selector: string): HTMLElement {
   return card(el, player).querySelector<HTMLElement>(selector)!;
 }
 
-/** Fléchettes restantes affichées du joueur. */
-function dartsLeft(el: HTMLElement, player: number): number {
-  return part(el, player, '.tv-card-darts').querySelectorAll('.tv-card-dart:not(.thrown)').length;
-}
-
 describe('cartes du Killer', () => {
   it('couleur, numéro, nom et vies de chaque joueur', () => {
     const el = body([]);
@@ -49,18 +44,14 @@ describe('cartes du Killer', () => {
     expect(hearts.map((h) => h.classList.contains('lost'))).toEqual(hearts.map((_, i) => i >= lives - 2));
   });
 
-  it('joueur actif : seul mis en avant, avec ses fléchettes restantes', () => {
-    for (const [log, player, left] of [
-      [[], 0, 3],
-      [[hit(8)], 0, 2],
-      [[hit(8), hit(15)], 0, 1],
-      [[hit(8), END], 1, 3],
-    ] as [KillerEntry[], number, number][]) {
+  it('joueur actif : seul mis en avant', () => {
+    for (const [log, player] of [
+      [[], 0],
+      [[hit(8), hit(15)], 0],
+      [[hit(8), END], 1],
+    ] as [KillerEntry[], number][]) {
       const el = body(log);
       expect([...el.querySelectorAll('.current')]).toEqual([card(el, player)]);
-      expect(dartsLeft(el, player)).toBe(left);
-      const hidden = NAMES.map((_, i) => part(el, i, '.tv-card-darts').hidden);
-      expect(hidden).toEqual(NAMES.map((_, i) => i !== player));
     }
   });
 

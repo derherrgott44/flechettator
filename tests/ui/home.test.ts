@@ -134,7 +134,7 @@ describe('écrans de partie', () => {
   });
 });
 
-it('préparation : aucun élément ajouté', () => {
+it('préparation : le liseré de neige seulement', () => {
   navigate('setup');
-  expect(document.querySelectorAll(ADDED)).toHaveLength(0);
+  expect([...document.querySelectorAll(ADDED)].map((el) => el.getAttribute('class'))).toEqual(['noel-edge']);
 });

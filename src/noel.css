@@ -2,6 +2,11 @@
  * Thème de Noël, commun au téléphone et à la télé : fond de nuit et dessins de
  * `src/ui/noel-decor.ts`. La classe `noel` est posée sur <html> par `src/noel.ts`.
  */
+.noel {
+  /* Fond des fenêtres et des messages, à la place du gris (`--bg` de chaque feuille). */
+  --bg: #1a2d6b;
+}
+
 .noel body {
   background: #101d49;
 }

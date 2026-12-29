@@ -542,9 +542,33 @@ input {
   content: none;
 }
 
-.numbers-reveal span:last-child {
+.numbers-reveal li > span:last-child {
+  position: relative;
+  /* Toujours la place de deux chiffres : le rouleau ne mord pas sur la flèche. */
+  min-width: 2ch;
   font-variant-numeric: tabular-nums;
   text-align: right;
+}
+
+/* Rouleau du tirage (`rollNumbers`), devant le numéro, caché jusqu'à son arrêt. */
+.numbers-reveal li > .rolling {
+  color: transparent;
+}
+
+.number-reel {
+  position: absolute;
+  inset: 0 -0.12em;
+  overflow: hidden;
+  padding: 0 0.12em;
+  border-radius: 0.15em;
+  background: rgb(255 255 255 / 12%);
+  color: var(--color);
+}
+
+.number-reel span {
+  display: block;
+  white-space: pre;
+  will-change: transform;
 }
 
 @media (max-height: 780px) {
@@ -1063,7 +1087,7 @@ input {
 }
 
 .end-volley {
-  grid-column: span 3;
+  grid-column: span 2;
   white-space: nowrap;
 }
 
@@ -1112,6 +1136,7 @@ input {
  * leur hauteur ne dépend pas de l'état, pour que rien ne bouge en cours de partie.
  */
 .killer-row {
+  position: relative;
   display: grid;
   grid-template-columns: 58px minmax(0, 1fr) var(--keys);
   gap: 6px;
@@ -1218,6 +1243,12 @@ input {
   user-select: none;
 }
 
+/* Sa propre ligne : en simple contour, car y toucher coûte ses propres vies. */
+.active .killer-hit {
+  border-color: #a3a6b0;
+  background: transparent;
+}
+
 .killer-claim {
   flex: 1;
   min-width: 0;
@@ -1226,6 +1257,10 @@ input {
   line-height: 1.15;
   touch-action: manipulation;
   user-select: none;
+  border-color: var(--color);
+  background: var(--color);
+  color: #17181c;
+  font-weight: bold;
 }
 
 /* « Double : devenir Killer » sur deux lignes, dans une touche plus étroite. */
@@ -1253,6 +1288,28 @@ input {
 
 .out .killer-sign {
   display: none;
+}
+
+/* « −2 » qui s'envole des vies de la victime (src/ui/killer-effects.ts). */
+.killer-loss {
+  position: absolute;
+  top: 0;
+  right: calc(var(--keys) + 10px);
+  bottom: 0;
+  left: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 40px;
+  font-weight: 900;
+  text-shadow: 0 0 6px #000, 0 2px 4px #000;
+  pointer-events: none;
+}
+
+/* Le doigt encore posé : la touche reste enfoncée. */
+.killer .button:active {
+  filter: brightness(1.4);
+  transform: scale(0.93);
 }
 
 .killer-ko {
@@ -1314,6 +1371,60 @@ input {
   justify-content: center;
   padding: 16px;
   background: rgb(0 0 0 / 70%);
+}
+
+/*
+ * Thème de Noël : voile de nuit derrière toute fenêtre ou annonce, neige sur le
+ * bord de la fenêtre ; décor complet et bonnet pour la victoire.
+ */
+.noel :is(.victory, .dialog, .order-reveal) {
+  isolation: isolate;
+  background: rgb(11 20 54 / 82%);
+}
+
+/* Annonce sans fenêtre : l'écran caché ne doit pas gêner la lecture. */
+.noel .order-reveal {
+  background: rgb(14 25 66 / 94%);
+}
+
+.noel :is(.victory-panel, .dialog-panel) {
+  position: relative;
+  border-color: #eaf1ff;
+  background: linear-gradient(#24407c, #14235a);
+}
+
+.noel .volley-message {
+  isolation: isolate;
+  background: linear-gradient(#101d49, #1d3263);
+}
+
+.noel .update-banner {
+  border-color: #3a4f8c;
+  background: #24407c;
+}
+
+.noel-panel {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.noel-panel .noel-edge {
+  z-index: auto;
+  height: 12px;
+  border-radius: 9px 9px 0 0;
+}
+
+/* Posé sur le coin gauche, dont il dépasse. */
+.noel-panel .noel-hat {
+  inset: -14px auto auto -14px;
+  width: 92px;
+  height: 92px;
+  transform: none;
+}
+
+.noel .winner-name {
+  color: #ffd23f;
 }
 
 /* Confettis de victoire, au-dessus du panneau sans capter les touchers. */

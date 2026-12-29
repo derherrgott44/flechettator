@@ -1,4 +1,6 @@
 import { fr } from '../i18n/fr';
+import { isNoelOn } from '../noel';
+import { fullDecor } from './noel-decor';
 import { shuffle } from './players';
 
 /**
@@ -135,7 +137,8 @@ export function revealOrder(container: HTMLElement, players: string[]): Promise<
  *
  * Les touchers des `ignoreMs` premières millisecondes sont sans effet : à
  * régler quand le panneau s'ouvre sous le doigt, qu'un double toucher
- * involontaire fermerait avant qu'on l'ait lu.
+ * involontaire fermerait avant qu'on l'ait lu. Au-delà, un toucher pour lequel
+ * `onTouch` rend `true` a déjà servi (animation abrégée) et ne ferme pas.
  */
 export function showReveal(
   container: HTMLElement,
@@ -143,6 +146,7 @@ export function showReveal(
   list: HTMLOListElement,
   ms: number,
   ignoreMs = 0,
+  onTouch = (): boolean => false,
 ): Promise<boolean> {
   const panel = document.createElement('div');
   panel.className = `order-reveal count-${list.children.length}`;
@@ -157,6 +161,7 @@ export function showReveal(
   bar.className = 'order-reveal-bar';
   bar.style.animationDuration = `${ms}ms`;
   bar.setAttribute('aria-hidden', 'true');
+  if (isNoelOn()) panel.append(fullDecor());
   panel.append(title, list, bar);
   container.append(panel);
 
@@ -173,7 +178,7 @@ export function showReveal(
     const timer = setTimeout(finish, ms);
     const openedAt = Date.now();
     panel.addEventListener('click', () => {
-      if (Date.now() - openedAt >= ignoreMs) finish();
+      if (Date.now() - openedAt >= ignoreMs && !onTouch()) finish();
     });
   });
 }

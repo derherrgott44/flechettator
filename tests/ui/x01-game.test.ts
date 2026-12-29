@@ -406,8 +406,7 @@ describe('écran de partie X01, saisie par fléchette', () => {
     expect(app.querySelector<HTMLElement>('.volley-pad')!.hidden).toBe(true);
     expect(app.querySelector<HTMLElement>('.dart-pad')!.hidden).toBe(false);
     const segments = [...app.querySelectorAll<HTMLButtonElement>('button.segment')].map((b) => b.dataset.segment);
-    // Pas de touche « Raté » : « Fin de volée » complète la volée par des ratés.
-    expect(segments).toEqual([...Array.from({ length: 20 }, (_, i) => String(i + 1)), '25', '50']);
+    expect(segments).toEqual([...Array.from({ length: 20 }, (_, i) => String(i + 1)), '0', '25', '50']);
     expect(modifier(2).textContent).toBe(fr.double);
     expect(modifier(3).textContent).toBe(fr.triple);
     expect(app.querySelector('button.end-volley')?.textContent).toBe(fr.endVolley);
@@ -464,6 +463,19 @@ describe('écran de partie X01, saisie par fléchette', () => {
     expect(darts(1)).toBe('– · – · –');
     expect(row(0).querySelector('.x01-darts')).toBeNull();
     expect(row(0).querySelector('.x01-average')?.textContent).toBe('60,0');
+  });
+
+  it('0 : une fléchette ratée, sans modificateur ; la main passe à la 3ᵉ', () => {
+    start(D, 'dart');
+    segment('20').click();
+    modifier(3).click();
+    segment('0').click();
+    expect(savedLog().at(-1)).toEqual({ kind: 'dart', segment: 0, multiplier: 1 });
+    expect(darts(0)).toBe('20 · 0 · –');
+    expect(modifier(3).getAttribute('aria-pressed')).toBe('false');
+    segment('0').click();
+    expect(remaining()).toEqual(['481', '501']);
+    expect(row(1).classList.contains('active')).toBe(true);
   });
 
   it('Fin de volée complète par des ratés', () => {
@@ -535,7 +547,7 @@ describe('écran de partie X01, saisie par fléchette', () => {
     expect(remaining()[0]).toBe('0');
     expect(app.querySelector<HTMLButtonElement>('button.end-volley')!.disabled).toBe(true);
     const segments = [...app.querySelectorAll<HTMLButtonElement>('button.segment')];
-    expect(segments).toHaveLength(22);
+    expect(segments).toHaveLength(23);
     expect(segments.every((b) => b.disabled)).toBe(true);
     expect(modifier(2).disabled).toBe(true);
     expect(modifier(3).disabled).toBe(true);

@@ -3,6 +3,7 @@ import type { GameState } from '../cricket/types';
 import { fr } from '../i18n/fr';
 import { ranking } from '../killer/engine';
 import type { KillerState } from '../killer/types';
+import { isNoelOn } from '../noel';
 import { keepScreenOn, releaseScreen } from '../platform';
 import { clearGame, loadRandomOrder, saveGame, saveKillerGame, saveX01Game } from '../storage';
 import { publishDraw } from '../tv/publish';
@@ -14,6 +15,7 @@ import type { VictoryContext } from './game';
 import { icon } from './icons';
 import type { KillerVictoryContext } from './killer-game';
 import { announceNumbers } from './killer-numbers';
+import { fullDecor, hat, panelDecor } from './noel-decor';
 import { normalizeNames } from './players';
 import { navigate } from './router';
 import { formatAverage, type X01VictoryContext } from './x01-game';
@@ -175,7 +177,8 @@ export function showKillerVictory(
  * Affiche la fenêtre de victoire commune aux jeux (titre, gagnant, liste des
  * joueurs, Corriger / Rejouer / Nouvelle partie, confettis si `live`) et
  * relâche le verrou d'écran. Sans effet si une fenêtre de victoire est déjà
- * affichée sur l'écran.
+ * affichée sur l'écran. Avec le thème de Noël : ciel de nuit, guirlande et neige
+ * autour de la fenêtre, coiffée d'un bonnet.
  *
  * Retour (Android) revient à l'accueil en gardant la partie gagnée, y compris
  * pendant les tirages au sort de « Rejouer », qui ne lance alors rien.
@@ -253,6 +256,11 @@ function showPanel(
   );
 
   panel.append(title, winnerName, scoresTitle, scores, actions);
+  if (isNoelOn()) {
+    overlay.append(fullDecor());
+    // Reste en place pendant le tirage au sort de « Rejouer », qui remplace le contenu.
+    panel.prepend(panelDecor(hat()));
+  }
   overlay.append(panel);
   screen.append(overlay);
   const removeBack = onBack(() => {
@@ -294,7 +302,7 @@ async function replay(
     const title = document.createElement('h2');
     title.textContent = fr.drawing;
     const list = drawList(players);
-    panel.replaceChildren(title, list);
+    panel.replaceChildren(...panel.querySelectorAll(':scope > .noel-panel'), title, list);
     const order = drawOrder(players.length);
     const names = normalizeNames(players);
     publishDraw({ players: names, order, phase: 'shuffle' });

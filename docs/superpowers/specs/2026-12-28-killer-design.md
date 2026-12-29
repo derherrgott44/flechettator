@@ -63,12 +63,12 @@ Pour les 6 joueurs, l'alternative (6 au Killer seulement) a été écartée par 
 - « Ordre aléatoire » marche comme aujourd'hui ; son tirage passe avant celui des numéros.
 
 ### 5.2 Tirage des numéros
-Après « Commencer » (et le tirage de l'ordre s'il y en a un), un panneau plein écran annonce le numéro de chacun (« Tom → 8 »). Il se ferme seul après 4 secondes, ou dès qu'on le touche, puis la partie s'ouvre. Il n'apparaît pas quand on reprend une partie. Retour pendant le panneau revient à l'accueil sans lancer de partie, comme pendant le tirage de l'ordre.
+Après « Commencer » (et le tirage de l'ordre s'il y en a un), un panneau plein écran annonce le numéro de chacun (« Tom → 8 »). Les numéros défilent comme sur une machine à sous et s'arrêtent un par un, avec une vibration, au même rythme que sur la télé *(demande PO, 29/12)*. Un toucher pendant le défilement les montre tous ; le suivant ferme le panneau, qui se ferme sinon seul après 4 secondes, puis la partie s'ouvre. Animations réduites : numéros affichés d'emblée, un toucher ferme. Il n'apparaît pas quand on reprend une partie. Retour pendant le panneau revient à l'accueil sans lancer de partie, comme pendant le tirage de l'ordre.
 
 ### 5.3 Écran de partie
 
 ```
-▶ Léa · fléchette 2/3
+Au tour de Léa
  8  Tom     ♥♥♥♡♡   [Simple][Double][Triple]
 KILLER
 15  Léa     ♥♥♥♥♥   [Simple][Double][Triple]
@@ -79,8 +79,8 @@ KILLER
 
 - Une ligne par joueur, dans l'ordre de jeu, à sa couleur : numéro, nom, signe Killer (numéro sur fond plein à sa couleur, « KILLER » dessous), vies, touches. Le joueur actif est mis en évidence. Un éliminé est grisé, marqué « K.O. », sans touches.
 - « Doubles seulement » : une seule touche par ligne, « Double ».
-- Tant que le joueur actif n'est pas Killer, une seule grande touche, **« Devenir Killer »**, sur sa ligne ; les autres lignes n'ont pas de touches *(décision PO, 29/12)*. En « Doubles seulement », elle dit « Double : devenir Killer ». Des touches qui viennent d'apparaître sont ignorées 300 ms, contre les doubles appuis.
-- Chaque touche vaut une fléchette. Après la 3ᵉ, la main passe seule. **« Joueur suivant »** termine la volée avant (fléchettes ratées, ou hors des numéros en jeu) ; il n'y a pas de touche « Raté », comme au 301 / 501.
+- Tant que le joueur actif n'est pas Killer, une seule grande touche, **« Devenir Killer »**, sur sa ligne ; les autres lignes n'ont pas de touches *(décision PO, 29/12)*. En « Doubles seulement », elle dit « Double : devenir Killer ». Des touches qui viennent d'apparaître sont ignorées 300 ms, contre les doubles appuis. La grande touche est à la couleur du joueur ; une fois Killer, les touches de sa propre ligne, qui lui coûtent des vies, sont en simple contour.
+- Chaque touche vaut une fléchette. Après la 3ᵉ, la main passe seule. **« Joueur suivant »** termine la volée avant (fléchettes ratées, ou hors des numéros en jeu) ; il n'y a pas de touche pour une fléchette ratée, contrairement au 301 / 501.
 - Corriger, Rétablir, Quitter, vibration, clignotement et Retour : comme au 301 / 501. Vibration longue pour une élimination.
 - Touches d'au moins 48 × 48 px ; à 6 joueurs, rien ne défile en 360 × 640.
 
@@ -89,7 +89,7 @@ Fenêtre commune aux jeux. Sous le gagnant, le **classement** : le gagnant, puis
 
 ## 6. Écran télé
 
-En haut : « Killer », puis le nombre de vies et « Doubles seulement » s'il y a lieu. Dessous, une **carte par joueur** à sa couleur : numéro en très grand, nom, vies en cœurs, signe Killer. Le joueur actif est mis en avant, avec ses fléchettes restantes. Un éliminé reste en place, grisé, numéro barré, avec un tampon rouge **« K.O. »** à la place de ses cœurs *(décision PO)*.
+En haut : « Killer », puis le nombre de vies et « Doubles seulement » s'il y a lieu. Dessous, une **carte par joueur** à sa couleur : numéro en très grand, nom, vies en cœurs, signe Killer. Le joueur actif est mis en avant, sans compter ses fléchettes : les ratées ne se saisissent pas *(décision PO, 29/12)*. Un éliminé reste en place, grisé, numéro barré, avec un tampon rouge **« K.O. »** à la place de ses cœurs *(décision PO)*.
 
 Cartes : une rangée pour 2 ou 3 joueurs, 2 × 2 pour 4, 3 × 2 pour 5 et 6.
 

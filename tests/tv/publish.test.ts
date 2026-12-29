@@ -4,7 +4,7 @@ import { TV_PROTOCOL, type StateMessage } from '../../src/tv/protocol';
 import { classicNumbers } from '../../src/cricket/numbers';
 import type { Mark, Target } from '../../src/cricket/types';
 import type { KillerSettings } from '../../src/killer/types';
-import { loadGame, loadX01Preferences, saveGame, saveNoel, saveX01Game, saveX01Preferences } from '../../src/storage';
+import { loadGame, loadX01Preferences, saveGame, saveGameKind, saveNoel, saveX01Game, saveX01Preferences } from '../../src/storage';
 import { onVictory } from '../../src/ui/game';
 import { navigate } from '../../src/ui/router';
 import { showVictory, showX01Victory } from '../../src/ui/victory';
@@ -273,6 +273,7 @@ describe('partie en préparation', () => {
 
   beforeEach(() => {
     navigate('home');
+    saveGameKind('cricket');
     all = [];
     onPublish((message) => void all.push(message));
   });

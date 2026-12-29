@@ -3,7 +3,7 @@ import { applyNoel, isNoelOn, isNoelSeason } from '../noel';
 import { loadGame, loadNoel, saveNoel } from '../storage';
 import { publishGame } from '../tv/publish';
 import { svgElement } from './board';
-import { garland, ground, snow } from './noel-decor';
+import { fullDecor, hat } from './noel-decor';
 import { navigate } from './router';
 import { createTvButton } from './tv-button';
 
@@ -68,10 +68,6 @@ function actionButton(label: string, className: string, onClick: () => void): HT
   return button;
 }
 
-/** Largeur visée d'un feston de la guirlande et creux de chacun (px). */
-const SWAG_WIDTH = 120;
-const SWAG_DIP = 20;
-
 /**
  * Ajoute à l'accueil le bouton « sapin » et, si le thème est actif, son décor.
  * Un appui sur le bouton coupe ou remet le thème sur place (le bouton garde
@@ -93,7 +89,7 @@ function addNoel(screen: HTMLElement, logo: HTMLElement): void {
     toggle.setAttribute('aria-pressed', String(on));
     if (on === (decor !== null)) return;
     if (on) {
-      decor = homeDecor();
+      decor = fullDecor();
       screen.prepend(decor);
       logo.replaceWith(logoBox);
       logoBox.replaceChildren(logo, hat());
@@ -114,37 +110,6 @@ function addNoel(screen: HTMLElement, logo: HTMLElement): void {
   // En premier : au clavier et au lecteur d'écran, il est en haut de l'accueil, comme à l'œil.
   screen.prepend(toggle);
   show(isNoelOn());
-}
-
-/** Guirlande, neige et sol de l'accueil, derrière son contenu. */
-function homeDecor(): HTMLElement {
-  const decor = document.createElement('div');
-  decor.className = 'noel-decor';
-  decor.setAttribute('aria-hidden', 'true');
-  // Festons entiers sur la largeur de l'écran, prolongés pour le cas où il serait tourné.
-  const width = window.innerWidth / Math.max(1, Math.round(window.innerWidth / SWAG_WIDTH));
-  const swags = Math.ceil(Math.max(window.innerWidth, window.screen.width, window.screen.height) / width);
-  decor.append(snow(), ground(), garland(swags * width, swags, SWAG_DIP));
-  return decor;
-}
-
-/** Bonnet posé de travers sur le logo, dans le repère de celui-ci (160 × 160) ; il en dépasse. */
-function hat(): SVGSVGElement {
-  const svg = svgElement('svg', { class: 'noel-hat', viewBox: '0 0 160 160' });
-  svg.setAttribute('aria-hidden', 'true');
-  const group = svgElement('g', { transform: 'translate(52 22) rotate(-22)' });
-  group.append(
-    svgElement('path', {
-      d: 'M-44 4C-36 -40 -8 -66 30 -56C58 -48 68 -22 66 2C56 -14 48 -20 38 -20C44 -10 44 -4 44 4Z',
-      fill: '#d3122b',
-    }),
-    svgElement('path', { d: 'M38 -20C30 -32 16 -36 6 -34C22 -28 32 -14 34 4H44C44 -4 44 -10 38 -20Z', fill: '#9c0c20' }),
-    svgElement('rect', { x: -53, y: -6, width: 106, height: 22, rx: 11, fill: '#fff' }),
-    svgElement('path', { d: 'M-46 8Q0 18 46 8Q46 16 42 16H-42Q-46 16 -46 8', fill: '#cdd8ee' }),
-    svgElement('circle', { cx: 66, cy: 8, r: 13, fill: '#fff' }),
-  );
-  svg.append(group);
-  return svg;
 }
 
 /** Sapin du bouton qui coupe ou remet le thème. */

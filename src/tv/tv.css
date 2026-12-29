@@ -524,7 +524,6 @@ p {
   --name: 34px;
   --heart: 34px;
   --sign: 23px;
-  --dart: 23px;
   --name-top: 119px;
   --hearts-top: 165px;
   display: grid;
@@ -555,7 +554,6 @@ p {
   --name: 38px;
   --heart: 36px;
   --sign: 26px;
-  --dart: 30px;
 }
 
 .tv-killer.count-2,
@@ -565,7 +563,6 @@ p {
   --name: 42px;
   --heart: 42px;
   --sign: 28px;
-  --dart: 25px;
   --name-top: 284px;
   --hearts-top: 350px;
 }
@@ -576,7 +573,6 @@ p {
   --name: 54px;
   --heart: 54px;
   --sign: 38px;
-  --dart: 27px;
   --name-top: 302px;
   --hearts-top: 370px;
 }
@@ -618,8 +614,7 @@ p {
   left: 29px;
 }
 
-.tv-hearts,
-.tv-card-darts {
+.tv-hearts {
   display: flex;
   gap: 7px;
 }
@@ -648,35 +643,6 @@ p {
   font-weight: 900;
   line-height: 1;
   text-transform: uppercase;
-}
-
-.tv-card-darts {
-  top: calc(var(--sign) * 1.6 + 26px);
-  right: 16px;
-}
-
-/* Cartes larges : fléchettes à gauche de l'étiquette, dont la place reste libre. */
-.count-4 .tv-card-darts {
-  top: 14px;
-  right: 140px;
-}
-
-/* Cartes hautes : fléchettes et étiquette au-dessus du numéro, chacune de son côté. */
-.count-2 .tv-card-darts,
-.count-3 .tv-card-darts {
-  top: 14px;
-  right: auto;
-  left: 29px;
-}
-
-.tv-card-dart {
-  width: var(--dart);
-  height: calc(var(--dart) * 2.5);
-  fill: var(--ink);
-}
-
-.tv-card-dart.thrown {
-  opacity: 0.22;
 }
 
 /* Joueur actif : carte entière à sa couleur. */
@@ -1262,6 +1228,22 @@ p {
   width: 912px;
   height: 16px;
   pointer-events: none;
+}
+
+/* Neige posée sur chaque carte du Killer ; dans la carte, elle la suit pendant les animations. */
+.noel .tv-card::after {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 11px;
+  border-radius: 14px 14px 0 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 11' preserveAspectRatio='none'%3E%3Cpath fill='%23fff' d='M0 0H300V6q-19 6-38 0q-19 3-38 1q-19 6-38 0q-19 2-38 0q-19 7-38 0q-19 3-38 0q-19 5-38 0q-17 3-34 0z'/%3E%3C/svg%3E") 0 0 / 100% 100%;
+  content: '';
+}
+
+.noel .tv-card.out::after {
+  opacity: 0.35;
 }
 
 /* Message de volée et écran final sur le décor. Le message cache la partie au lieu de la recouvrir. */

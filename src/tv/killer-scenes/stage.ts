@@ -334,13 +334,11 @@ export function cardScale(stage: SceneStage, player: number): number {
 /**
  * Copie d'une carte au format de 6 joueurs, quel que soit leur nombre, posée
  * dans `parent` : un personnage dessiné autour d'elle garde ses proportions.
- * Sans les fléchettes restantes, qui se mêleraient à ses bras.
  */
 export function smallCard(stage: SceneStage, player: number, parent: HTMLElement, css: string): HTMLElement {
   const copy = stage.cards[player].cloneNode(true) as HTMLElement;
   const name = copy.querySelector<HTMLElement>('.tv-name')!;
   copy.style.height = '100%';
-  copy.querySelector<HTMLElement>('.tv-card-darts')!.hidden = true;
   const box = child(parent, `display:block;width:${CARD_WIDTH}px;height:${CARD_HEIGHT}px;border-radius:14px;${css}`, copy);
   box.className = 'tv-killer count-6';
   // Le nom était réduit à la largeur de la vraie carte.

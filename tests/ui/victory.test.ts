@@ -429,6 +429,34 @@ describe('écran de victoire', () => {
   });
 });
 
+describe('thème de Noël', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it.each([
+    ['2026-12-29T12:00', true],
+    ['2026-06-15T12:00', false],
+  ])('le %s, décor de la fenêtre : %s', (now, decorated) => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(now) });
+    onKillerVictory(showKillerVictory);
+    saveKillerGame({
+      players: ['Tom', 'Léa'],
+      numbers: [8, 15],
+      settings: { lives: 3, doublesOnly: false },
+      log: [
+        { kind: 'dart', segment: 8, multiplier: 1 },
+        { kind: 'dart', segment: 15, multiplier: 3 },
+      ],
+    });
+    navigate('game');
+    const panel = app.querySelector('.victory-panel')!;
+    expect(panel).not.toBeNull();
+    for (const part of ['.victory > .noel-decor .garland', '.victory > .noel-decor .snow', '.victory-panel .noel-hat']) {
+      expect(app.querySelector(part) !== null, part).toBe(decorated);
+    }
+    onKillerVictory(null);
+  });
+});
+
 describe('nextNumbers', () => {
   it('Classique et Au choix : mêmes numéros', () => {
     const custom: GameNumbers = { mode: 'custom', includeBull: true, targets: [14, 9, 6, 5, 3, 2, 25] };

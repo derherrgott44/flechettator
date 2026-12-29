@@ -461,10 +461,10 @@ export function saveVariant(variant: Variant): void {
   writeItem(VARIANT_KEY, JSON.stringify(variant));
 }
 
-/** Jeu choisi à la préparation ; absent ou invalide → Cricket. */
+/** Jeu choisi à la préparation ; absent ou invalide → 301. */
 export function loadGameKind(): GameKind {
   const data = readJson(GAME_KIND_KEY);
-  return data === 'x01' || data === 'killer' ? data : 'cricket';
+  return data === 'cricket' || data === 'killer' ? data : 'x01';
 }
 
 /** Mémorise le jeu choisi à la préparation (à chaque changement). */
