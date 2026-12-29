@@ -41,7 +41,7 @@ const SURFACES: [name: string, show: () => void, decor: string][] = [
   ['annonce d’un tirage', () => void showReveal(app(), 'Titre', document.createElement('ol'), 1000), '.order-reveal > .noel-decor'],
   [
     'message de volée',
-    () => void showVolleyMessage(app(), app(), { name: 'Tom', points: 60, bust: false, remaining: 241, color: 'red' }),
+    () => void showVolleyMessage(app(), app(), { name: 'Tom', points: 60, bust: false, opened: true, remaining: 241, color: 'red' }),
     '.volley-message > .noel-edge',
   ],
 ];

@@ -1,4 +1,5 @@
 import { vibrate } from '../platform';
+import { BOUNCE, animate } from './effects';
 
 /**
  * Réactions du téléphone à une saisie du Killer, et tirage des numéros. Elles ne font qu'habiller un
@@ -24,28 +25,6 @@ export interface EffectRow {
  */
 const FIRST_REEL_MS = 1100;
 const REEL_STEP_MS = 420;
-
-/** Rebond d'une arrivée : dépasse sa taille avant de s'y poser. */
-const BOUNCE = 'cubic-bezier(0.3, 1.7, 0.5, 1)';
-
-function animate(el: Element, frames: Keyframe[], duration: number, options: KeyframeAnimationOptions = {}): Animation | null {
-  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return null;
-  // Absente des très vieux navigateurs et des tests.
-  return el.animate?.(frames, { duration, easing: 'ease-out', ...options }) ?? null;
-}
-
-/** Touche appuyée : elle s'enfonce et s'allume, puis rebondit. */
-export function press(button: HTMLElement): void {
-  animate(
-    button,
-    [
-      { transform: 'scale(0.86)', filter: 'brightness(2)' },
-      { transform: 'scale(1.08)', filter: 'brightness(1.5)', offset: 0.55 },
-      { transform: 'none', filter: 'none' },
-    ],
-    320,
-  );
-}
 
 /** Le joueur devient Killer : son numéro jaillit, puis les touches de tous arrivent de haut en bas. */
 export function becomeKiller({ li, badge }: EffectRow, keys: readonly (readonly HTMLElement[])[]): void {

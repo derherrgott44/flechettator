@@ -1,4 +1,5 @@
 @import './noel.css';
+@import './effects.css';
 
 :root {
   --bg: #2b2d33;
@@ -471,7 +472,7 @@ input {
   justify-content: center;
   gap: 24px;
   padding: 24px;
-  background: rgb(0 0 0 / 85%);
+  background: var(--bg);
   text-align: center;
 }
 
@@ -480,42 +481,93 @@ input {
   opacity: 0.85;
 }
 
-/* Liste centrée dans l'écran, noms alignés à gauche derrière des numéros de même largeur. */
 .order-reveal ol {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 12px;
   max-width: 100%;
-  text-align: left;
   margin: 0;
   padding: 0;
+  font-weight: bold;
   list-style: none;
+  text-align: left;
+}
+
+/* Tirage de l'ordre : une grande étiquette par joueur, grise pendant le mélange, puis à sa couleur avec son rang. */
+.order-reveal .order-rows {
+  --row: #4a4e59;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(420px, 100%);
+  font-size: 2rem;
   counter-reset: order;
 }
 
-.order-reveal li {
+.order-rows li {
   display: flex;
-  max-width: 100%;
+  align-items: center;
+  gap: 14px;
+  height: 72px;
+  padding: 0 16px;
+  border-radius: 12px;
+  background: var(--color);
+  color: #17181c;
   counter-increment: order;
-  font-size: 2.5rem;
-  font-weight: bold;
-  overflow-wrap: anywhere;
 }
 
-.order-reveal li::before {
-  content: counter(order) '.';
-  flex-shrink: 0;
-  min-width: 1.6em;
-  margin-right: 0.3em;
-  color: var(--mark);
-  text-align: right;
+.order-rows li::before {
+  flex: none;
+  width: 1.5em;
+  border-radius: 50%;
+  background: #17181c;
+  color: var(--fg);
+  font-size: 1.5rem;
+  line-height: 1.5;
+  text-align: center;
+  content: counter(order);
 }
 
-/* 5 et 6 joueurs, écran peu haut : noms plus petits, pour que le titre et le dernier nom restent visibles. */
+.order-rows span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.order-rows.shuffling li {
+  box-shadow: 0 0 0 2px var(--bg);
+  background: var(--row);
+  color: inherit;
+}
+
+.order-rows.shuffling li::before {
+  visibility: hidden;
+}
+
+/* 5 et 6 joueurs, écran peu haut : étiquettes moins hautes, pour que tout reste visible. */
 @media (max-height: 780px) {
-  .order-reveal:is(.count-5, .count-6) li {
-    font-size: 1.75rem;
+  .order-reveal:is(.count-5, .count-6) .order-rows li {
+    height: 58px;
+  }
+}
+
+/* Téléphone à l'horizontale. */
+@media (max-height: 480px) {
+  .order-reveal {
+    gap: 10px;
+    padding: 10px;
+  }
+
+  .order-reveal .order-rows {
+    gap: 4px;
+    font-size: 1.25rem;
+  }
+
+  .order-reveal[class*='count-'] .order-rows li {
+    height: 40px;
+  }
+
+  .order-rows li::before {
+    font-size: 1.1rem;
   }
 }
 
@@ -536,10 +588,6 @@ input {
   color: var(--color);
   font-size: inherit;
   white-space: nowrap;
-}
-
-.order-reveal .numbers-reveal li::before {
-  content: none;
 }
 
 .numbers-reveal li > span:last-child {
@@ -584,6 +632,14 @@ input {
   border-radius: 2px;
   background: var(--mark);
   transform-origin: left;
+}
+
+/* Cachée pendant le mélange : sa place est gardée, les étiquettes ne bougent pas à l'annonce. */
+.order-reveal-bar:not(.running) {
+  visibility: hidden;
+}
+
+.order-reveal-bar.running {
   animation: order-reveal-countdown linear forwards;
 }
 
@@ -594,7 +650,7 @@ input {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .order-reveal-bar {
+  .order-reveal-bar.running {
     animation: none;
   }
 }
@@ -667,16 +723,23 @@ input {
   border-radius: 8px;
   background: #34363d;
   color: var(--mark);
-  font-size: 2.2rem;
-  line-height: 1;
+  /* Le symbole écrit est caché : la marque est dessinée (`markDrawing`). */
+  font-size: 0;
   touch-action: manipulation;
   user-select: none;
 }
 
-/* ✕ et ⊗ (police de secours) sont dessinés plus petits que « / » : on les agrandit. */
-.cell[data-symbol='cross'],
-.cell[data-symbol='closed'] {
-  font-size: 2.9rem;
+.mark {
+  display: block;
+  width: 38px;
+  height: 38px;
+  margin: auto;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  pointer-events: none;
 }
 
 .dead th,
@@ -921,6 +984,15 @@ input {
   white-space: nowrap;
 }
 
+/* Fléchette qui vient d'être saisie : elle dépasse un instant de la ligne. */
+.x01-darts.thrown {
+  overflow: visible;
+}
+
+.x01-dart {
+  display: inline-block;
+}
+
 .x01-projected-box {
   display: block;
 }
@@ -930,6 +1002,7 @@ input {
 }
 
 .x01-projected {
+  display: inline-block;
   font-size: 1rem;
   font-weight: bold;
   font-variant-numeric: tabular-nums;
@@ -1382,9 +1455,9 @@ input {
   background: rgb(11 20 54 / 82%);
 }
 
-/* Annonce sans fenêtre : l'écran caché ne doit pas gêner la lecture. */
+/* Annonce en plein écran : rien de l'écran caché ne transparaît. */
 .noel .order-reveal {
-  background: rgb(14 25 66 / 94%);
+  background: linear-gradient(#101d49, #1d3263);
 }
 
 .noel :is(.victory-panel, .dialog-panel) {
@@ -1549,28 +1622,6 @@ input {
   }
 }
 
-/* Joueurs en étiquettes pendant le tirage au sort (préparation et « Rejouer »). */
-.draw-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.draw-list li {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 48px;
-  padding: 0 12px;
-  border: 1px solid #4a4d55;
-  border-radius: 8px;
-  background: #34363d;
-  font-size: 1.15rem;
-}
-
 .replay {
   background: var(--mark);
   border-color: var(--mark);
@@ -1611,6 +1662,15 @@ input {
   overflow: hidden;
 }
 
+/* Animé, le score dépasse un instant de sa taille. */
+.volley-message.animated {
+  overflow: hidden;
+}
+
+.animated .volley-message-score {
+  overflow: visible;
+}
+
 .volley-message-name {
   font-weight: bold;
 }
@@ -1620,6 +1680,14 @@ input {
   font-weight: bold;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
+}
+
+/* Félicitations d'une volée de 100 points ou plus. */
+.volley-message-praise {
+  color: #ffd23f;
+  font-size: 2rem;
+  font-weight: bold;
+  line-height: 1;
 }
 
 .volley-message-remaining {

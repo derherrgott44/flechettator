@@ -1,6 +1,10 @@
 import { fr } from '../i18n/fr';
 import { isNoelOn } from '../noel';
+import { vibrate } from '../platform';
+import { animate } from './effects';
+import { fitText } from './fit';
 import { fullDecor } from './noel-decor';
+import { PLAYER_COLORS } from './player-colors';
 import { shuffle } from './players';
 
 /**
@@ -14,21 +18,8 @@ const FINAL_PAUSE_MS = 500;
 const SLIDE_RATIO = 0.85;
 /** Durée d'affichage de l'ordre tiré avant le début de la partie (ms). */
 export const REVEAL_MS = 3000;
-
-/**
- * Liste des joueurs à mélanger : de simples étiquettes (rectangles) portant
- * leur nom, sans champ de saisie. Utilisée par la préparation et « Rejouer ».
- */
-export function drawList(players: string[]): HTMLUListElement {
-  const list = document.createElement('ul');
-  list.className = 'draw-list';
-  for (const name of players) {
-    const item = document.createElement('li');
-    item.textContent = name;
-    list.append(item);
-  }
-  return list;
-}
+/** Délai avant qu'un toucher abrège le mélange (ms). */
+const TOUCH_DELAY_MS = 300;
 
 /** Indices `0…n-1` dans un ordre aléatoire (tirage uniforme). */
 export function drawOrder(n: number, random: () => number = Math.random): number[] {
@@ -112,24 +103,82 @@ function intermediateOrders(order: number[], count: number): number[][] {
 }
 
 /**
- * Annonce en grand l'ordre de jeu tiré au sort : panneau « Ordre de jeu » avec
- * les joueurs numérotés, affiché {@link REVEAL_MS} ms dans `container`. Même
- * fermeture et même résultat que {@link showReveal}.
+ * Tire l'ordre de jeu en plein écran, dans `container` : les joueurs, en
+ * grandes étiquettes, se mélangent jusqu'à `order` ({@link animateDraw}), puis,
+ * au même endroit, chacun prend son rang et sa couleur pendant
+ * {@link REVEAL_MS} ms. `onReveal` est appelée entre les deux.
+ *
+ * Un toucher pendant le mélange montre l'ordre aussitôt, le suivant ferme ;
+ * ceux des {@link TOUCH_DELAY_MS} premières ms sont ignorés (double toucher
+ * sur « Commencer »). Même résultat que {@link showReveal}.
  */
-export function revealOrder(container: HTMLElement, players: string[]): Promise<boolean> {
+export async function drawPlayers(
+  container: HTMLElement,
+  players: string[],
+  order: number[],
+  onReveal: () => void,
+): Promise<boolean> {
+  const shuffled = orderRows(players);
+  shuffled.classList.add('shuffling');
+  const { panel, title, bar } = openPanel(container, fr.drawing, shuffled);
+  fitRows(shuffled);
+
+  const skipped = new AbortController();
+  const openedAt = Date.now();
+  const skip = (): void => {
+    if (Date.now() - openedAt >= TOUCH_DELAY_MS) skipped.abort();
+  };
+  panel.addEventListener('click', skip);
+  await animateDraw(shuffled, order, skipped.signal);
+  panel.removeEventListener('click', skip);
+  if (!panel.isConnected) return false;
+
+  onReveal();
+  title.textContent = fr.playOrder;
+  const rows = orderRows(order.map((player) => players[player]));
+  shuffled.replaceWith(rows);
+  fitRows(rows);
+  vibrate();
+  [...rows.children].forEach((row, position) =>
+    animate(
+      row,
+      [
+        { background: 'var(--row)', color: 'var(--fg)', transform: 'none' },
+        { transform: 'scale(1.06)', offset: 0.5 },
+        { transform: 'none' },
+      ],
+      360,
+      { delay: position * 120, fill: 'backwards' },
+    ),
+  );
+  // Mélange abrégé d'un toucher : un double toucher ne doit pas fermer l'ordre sans qu'on l'ait lu.
+  return closeAfter(panel, bar, REVEAL_MS, skipped.signal.aborted ? TOUCH_DELAY_MS : 0);
+}
+
+/** Joueurs en grandes étiquettes, dans cet ordre, chacun à la couleur de sa place. */
+function orderRows(players: string[]): HTMLOListElement {
   const list = document.createElement('ol');
-  for (const name of players) {
+  list.className = 'order-rows';
+  players.forEach((name, position) => {
     const item = document.createElement('li');
-    item.textContent = name;
+    item.style.setProperty('--color', PLAYER_COLORS[position]);
+    const label = document.createElement('span');
+    label.textContent = name;
+    item.append(label);
     list.append(item);
-  }
-  return showReveal(container, fr.playOrder, list, REVEAL_MS);
+  });
+  return list;
+}
+
+/** Réduit chaque nom jusqu'à ce qu'il tienne sur sa ligne. */
+function fitRows(list: HTMLElement): void {
+  for (const label of list.querySelectorAll('span')) fitText(label, parseFloat(getComputedStyle(label).fontSize));
 }
 
 /**
- * Panneau plein écran annonçant un tirage (ordre de jeu, numéros du Killer) :
- * un titre, `list` (une ligne par joueur) et une barre qui se vide en `ms`
- * millisecondes. Le panneau est ajouté à `container` avant le retour.
+ * Panneau plein écran annonçant un tirage (numéros du Killer) : un titre,
+ * `list` (une ligne par joueur) et une barre qui se vide en `ms` millisecondes.
+ * Le panneau est ajouté à `container` avant le retour.
  *
  * Se résout avec `true` à la fin du délai ou dès qu'on touche le panneau (il
  * est alors retiré) ; avec `false` si le panneau a quitté le document entre
@@ -148,6 +197,12 @@ export function showReveal(
   ignoreMs = 0,
   onTouch = (): boolean => false,
 ): Promise<boolean> {
+  const { panel, bar } = openPanel(container, titleText, list);
+  return closeAfter(panel, bar, ms, ignoreMs, onTouch);
+}
+
+/** Ouvre le panneau d'un tirage, avec le décor du thème et la place de sa barre. */
+function openPanel(container: HTMLElement, titleText: string, list: HTMLOListElement) {
   const panel = document.createElement('div');
   panel.className = `order-reveal count-${list.children.length}`;
   panel.setAttribute('role', 'dialog');
@@ -159,12 +214,23 @@ export function showReveal(
   title.textContent = titleText;
   const bar = document.createElement('div');
   bar.className = 'order-reveal-bar';
-  bar.style.animationDuration = `${ms}ms`;
   bar.setAttribute('aria-hidden', 'true');
   if (isNoelOn()) panel.append(fullDecor());
   panel.append(title, list, bar);
   container.append(panel);
+  return { panel, title, bar };
+}
 
+/** Lance la barre et ferme le panneau au bout de `ms` ms ou d'un toucher (voir {@link showReveal}). */
+function closeAfter(
+  panel: HTMLElement,
+  bar: HTMLElement,
+  ms: number,
+  ignoreMs = 0,
+  onTouch = (): boolean => false,
+): Promise<boolean> {
+  bar.style.animationDuration = `${ms}ms`;
+  bar.classList.add('running');
   return new Promise((resolve) => {
     let done = false;
     const finish = (): void => {

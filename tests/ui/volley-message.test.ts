@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearBack, onBack } from '../../src/ui/back';
 import { openDialog } from '../../src/ui/dialog';
 import { PLAYER_COLORS } from '../../src/ui/player-colors';
-import { showVolleyMessage, VOLLEY_MESSAGE_MS } from '../../src/ui/volley-message';
+import { VOLLEY_MESSAGE_MS } from '../../src/ui/volley-effects';
+import { showVolleyMessage } from '../../src/ui/volley-message';
 import { installCloseWatcher, pressBack, pressEscapeKey } from './fake-close-watcher';
 
 let parent: HTMLElement;
@@ -37,6 +38,7 @@ function show(message: Partial<Parameters<typeof showVolleyMessage>[2]> = {}): (
     name: 'Léa',
     points: 100,
     bust: false,
+    opened: true,
     remaining: 401,
     color: PLAYER_COLORS[0],
     ...message,
@@ -53,20 +55,24 @@ function pointer(type: string, target: EventTarget = overlay()!, pointerId = 1):
 
 describe('message de fin de volée', () => {
   it.each([
-    ['volée normale', { points: 100, bust: false, remaining: 401 }, '100', 'reste 401'],
-    ['180', { points: 180, bust: false, remaining: 321 }, '180 !', 'reste 321'],
-    ['volée à zéro', { points: 0, bust: false, remaining: 401 }, '0', 'reste 401'],
-    ['bust', { points: 0, bust: true, remaining: 81 }, 'Bust !', 'reste 81'],
-  ])('contenu : %s', (_, message, score, remaining) => {
+    ['volée normale', { points: 99, bust: false, remaining: 402 }, '99', 'reste 402', null],
+    ['100 : félicitée', { points: 100, bust: false, remaining: 401 }, '100', 'reste 401', 'Bravo !'],
+    ['139', { points: 139, bust: false, remaining: 362 }, '139', 'reste 362', 'Bravo !'],
+    ['140 : félicitée plus fort', { points: 140, bust: false, remaining: 361 }, '140', 'reste 361', 'Magnifique !'],
+    ['180', { points: 180, bust: false, remaining: 321 }, '180 !', 'reste 321', 'Incroyable !'],
+    ['volée à zéro', { points: 0, bust: false, remaining: 401 }, '0', 'reste 401', null],
+    ['bust', { points: 0, bust: true, remaining: 81 }, 'Bust !', 'reste 81', null],
+  ])('contenu : %s', (_, message, score, remaining, praise) => {
     show(message);
     expect(overlay()!.parentElement).toBe(parent);
     // Annoncé par la zone permanente ; le message visible n'est pas lu en double.
-    expect(status.textContent).toBe(`Léa, ${score}, ${remaining}`);
+    expect(status.textContent).toBe(['Léa', praise, score, remaining].filter(Boolean).join(', '));
     expect(overlay()!.hasAttribute('role')).toBe(false);
     expect(overlay()!.getAttribute('aria-hidden')).toBe('true');
     expect(text('name')).toBe('Léa');
     expect(text('score')).toBe(score);
     expect(text('remaining')).toBe(remaining);
+    expect(text('praise') ?? null).toBe(praise);
     // Même présentation pour tous, « 180 ! » et « Bust ! » compris.
     expect(overlay()!.className).toBe('volley-message');
     expect(overlay()!.style.cssText).toBe(`--color: ${PLAYER_COLORS[0]};`);
@@ -112,7 +118,7 @@ describe('message de fin de volée', () => {
     expect(status.textContent).toBe('');
     show({ name: 'Tom' });
     close();
-    expect(status.textContent).toBe('Tom, 100, reste 401');
+    expect(status.textContent).toBe('Tom, Bravo !, 100, reste 401');
     vi.advanceTimersByTime(VOLLEY_MESSAGE_MS);
     expect(status.textContent).toBe('');
   });

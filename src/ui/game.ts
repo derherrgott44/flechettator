@@ -7,10 +7,13 @@ import { keepScreenOn, releaseScreen, vibrate } from '../platform';
 import { clearGame, loadGame, saveGame } from '../storage';
 import { publishGame } from '../tv/publish';
 import { onBack } from './back';
+import { drawMark, markDrawing, scorePoints, turnOff } from './cricket-effects';
 import { openDialog } from './dialog';
+import { finishCounts, press, pressOnClick } from './effects';
 import { fitText } from './fit';
 import { icon } from './icons';
 import { snowEdge } from './noel-decor';
+import { PLAYER_COLORS } from './player-colors';
 import { navigate } from './router';
 
 /** Délai minimal entre l'armement et la confirmation de l'abandon (ms). */
@@ -25,9 +28,8 @@ export function symbolFor(marks: number): '' | '/' | '✕' | '⊗' {
 }
 
 /**
- * Nom de chaque symbole, posé dans `data-symbol` sur la case : ✕ et ⊗ viennent
- * d'une police de secours où ils sont dessinés plus petits que « / », le CSS
- * les agrandit donc à part.
+ * Nom de chaque symbole, posé dans `data-symbol` sur la case. Le symbole écrit
+ * est caché par le CSS, qui montre la marque dessinée (`markDrawing`).
  */
 const SYMBOL_NAMES: Record<ReturnType<typeof symbolFor>, string> = {
   '': 'none',
@@ -172,13 +174,15 @@ export function render(root: HTMLElement): void {
 
   /** Reporte l'état calculé sur la grille, en ne touchant que ce qui change. */
   const update = (state: GameState): void => {
+    finishCounts();
     state.players.forEach((p, player) => {
       setText(scores[player], String(p.score));
       for (const target of targets) {
         const cell = cells.get(target)![player];
         const symbol = symbolFor(p.marks[target]);
-        setText(cell, symbol);
+        if (cell.dataset.symbol === SYMBOL_NAMES[symbol]) continue;
         cell.dataset.symbol = SYMBOL_NAMES[symbol];
+        cell.replaceChildren(symbol, markDrawing(p.marks[target]) ?? '');
       }
     });
     for (const target of targets) {
@@ -198,6 +202,18 @@ export function render(root: HTMLElement): void {
     after.players.forEach((p, player) => {
       if (p.score !== before.players[player].score) flash(scores[player]);
     });
+  };
+
+  /** Réactions à la marque `entry` : trait ou cachet, points qui s'envolent, numéro qui s'éteint. */
+  const react = (entry: Mark, before: GameState, after: GameState): void => {
+    const cell = cellOf(entry);
+    press(cell);
+    drawMark(screen, cell, after.players[entry.player].marks[entry.target], PLAYER_COLORS[entry.player]);
+    after.players.forEach((p, player) => {
+      const from = before.players[player].score;
+      if (p.score > from) scorePoints(screen, cell, scores[player], from, p.score, PLAYER_COLORS[player]);
+    });
+    if (isDeadTarget(after, entry.target)) turnOff(rows.get(entry.target)!);
   };
 
   /**
@@ -224,6 +240,7 @@ export function render(root: HTMLElement): void {
     updateHistoryButtons();
     flash(cellOf(entry));
     flashScores(before, state);
+    react(entry, before, state);
     vibrate();
     if (state.winner !== null) victoryCallback?.(state, context, true);
   };
@@ -301,6 +318,7 @@ export function render(root: HTMLElement): void {
     banner.textContent = fr.cutThroatBanner;
     screen.append(banner);
   }
+  pressOnClick(actions);
   screen.append(table, actions);
   if (isNoelOn()) screen.append(snowEdge());
   root.append(screen);

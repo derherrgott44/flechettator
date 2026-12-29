@@ -7,7 +7,7 @@ import type { KillerState } from '../killer/types';
 import { SCHEMA_VERSION, type SavedCricket, type SavedGame, type SavedKiller, type SavedX01 } from '../storage';
 import { fitText } from '../ui/fit';
 import { PLAYER_COLORS } from '../ui/player-colors';
-import { VOLLEY_MESSAGE_MS } from '../ui/volley-message';
+import { praiseFor, showVolley, volleyMessageMs } from '../ui/volley-effects';
 import { formatAverage } from '../ui/x01-game';
 import { MAX_VOLLEY, computeX01, isValidDart } from '../x01/engine';
 import { finishLabel, suggestFinishes } from '../x01/finish';
@@ -489,13 +489,21 @@ export function createTvScreen(root: HTMLElement, reload: () => void = () => loc
     return el;
   };
 
-  /** Affiche pendant 2 secondes la volée que la dernière saisie vient de terminer, s'il y en a une. */
+  /**
+   * Affiche la volée que la dernière saisie vient de terminer, s'il y en a une :
+   * mêmes durée, félicitations et effets que sur le téléphone.
+   */
   const showMessage = (saved: SavedX01, state: X01State): void => {
     const volley = finishedVolley(saved, state);
     if (!volley) return;
     const { player, points, bust } = volley;
     const max = !bust && points === MAX_VOLLEY;
     const text = bust ? fr.bust : max ? fr.maxVolley : String(points);
+    const finished = { points, bust, opened: state.players[player].opened, remaining: state.players[player].remaining };
+    const praiseText = praiseFor(finished);
+    const praise = praiseText ? element('div', 'tv-message-praise', praiseText) : null;
+    const score = element('div', bust || max ? 'tv-message-points long' : 'tv-message-points', text);
+    const remaining = element('div', 'tv-message-remaining', fr.remainingAfter(finished.remaining));
     const overlay = element(
       'div',
       'tv-message',
@@ -503,16 +511,23 @@ export function createTvScreen(root: HTMLElement, reload: () => void = () => loc
         'div',
         'tv-stage',
         element('div', 'tv-message-name tv-fit', saved.players[player]),
-        element('div', bust || max ? 'tv-message-points long' : 'tv-message-points', text),
-        element('div', 'tv-message-remaining', fr.remainingAfter(state.players[player].remaining)),
+        ...(praise ? [praise] : []),
+        score,
+        remaining,
       ),
     );
     overlay.style.setProperty('--color', PLAYER_COLORS[player]);
     view.append(overlay);
     fitAll(overlay);
-    const timer = setTimeout(() => closeMessage(), VOLLEY_MESSAGE_MS);
+    const stopVolley = showVolley({ overlay, score, remaining, praise }, finished, PLAYER_COLORS[player], {
+      scale: window.innerHeight / DESIGN_HEIGHT,
+      pivot: '25%',
+      drop: 60,
+    });
+    const timer = setTimeout(() => closeMessage(), volleyMessageMs(finished));
     closeMessage = () => {
       clearTimeout(timer);
+      stopVolley();
       overlay.remove();
     };
   };

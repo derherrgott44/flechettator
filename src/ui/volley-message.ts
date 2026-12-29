@@ -1,12 +1,12 @@
 import { fr } from '../i18n/fr';
 import { isNoelOn } from '../noel';
+import { vibrate } from '../platform';
 import { MAX_VOLLEY } from '../x01/engine';
 import { onBack } from './back';
 import { fitText } from './fit';
 import { snowEdge } from './noel-decor';
+import { praiseFor, showVolley, volleyMessageMs, type FinishedVolley, type VolleyScreen } from './volley-effects';
 
-/** Durée d'affichage du message de fin de volée (ms). */
-export const VOLLEY_MESSAGE_MS = 2000;
 /**
  * Délai laissé au clic après le relâchement (ms) : passé ce délai, il n'y en
  * aura pas (appui long, geste) et le message se ferme.
@@ -17,19 +17,25 @@ const NAME_MAX_PX = 48;
 const SCORE_MAX_PX = 240;
 /** Part de la hauteur de l'écran que le score ne dépasse pas (paysage). */
 const SCORE_HEIGHT_RATIO = 0.4;
+/** Effets à l'échelle du téléphone. */
+const PHONE: VolleyScreen = { scale: 1, pivot: '8%', drop: 48, buzz: vibrate };
 
 /**
  * Affiche en plein écran le score de la volée qui vient de se terminer : nom
- * du joueur, points retenus (« 180 ! », « Bust ! ») et score restant. Les points
+ * du joueur, félicitations à partir de 100, points retenus (« 180 ! »,
+ * « Bust ! ») et score restant. Les points
  * et la bande du bord gauche sont à la couleur `color` du joueur. Le message est
  * ajouté à `parent` et ne prend pas le focus. Renvoie sa fermeture, appelable
  * plusieurs fois.
+ *
+ * Ses points et son reste sont animés ({@link showVolley}) ; `onClose` est
+ * appelé une fois, à sa fermeture.
  *
  * Il est annoncé aux lecteurs d'écran par `status`, zone `role="status"` déjà
  * présente dans l'écran (une zone insérée déjà remplie n'est souvent pas lue),
  * vidée à la fermeture ; le message visible leur est masqué.
  *
- * Il se retire au bout de {@link VOLLEY_MESSAGE_MS}, ou plus tôt par un toucher,
+ * Il se retire au bout de {@link volleyMessageMs}, ou plus tôt par un toucher,
  * Échap ou Retour (Android). Tant qu'un doigt est posé dessus, il reste en
  * place jusqu'au clic du relâchement : retiré avant, ce clic atteindrait la
  * touche cachée dessous.
@@ -41,7 +47,8 @@ const SCORE_HEIGHT_RATIO = 0.4;
 export function showVolleyMessage(
   parent: HTMLElement,
   status: HTMLElement,
-  message: { name: string; points: number; bust: boolean; remaining: number; color: string },
+  message: FinishedVolley & { name: string; color: string },
+  onClose = (): void => {},
 ): () => void {
   const overlay = document.createElement('div');
   overlay.className = 'volley-message';
@@ -57,17 +64,22 @@ export function showVolleyMessage(
     return el;
   };
   const name = line('name', message.name);
+  const praiseText = praiseFor(message);
+  const praise = praiseText ? line('praise', praiseText) : null;
   const score = line('score', message.bust ? fr.bust : max ? fr.maxVolley : String(message.points));
   const remaining = line('remaining', fr.remainingAfter(message.remaining));
   // Un nœud par message : deux volées identiques de suite sont annoncées toutes
   // les deux, et la fermeture n'efface pas l'annonce d'un message plus récent.
   const announcement = document.createTextNode(
-    [name, score, remaining].map((el) => el.textContent).join(', '),
+    [name, praise, score, remaining].flatMap((el) => el?.textContent ?? []).join(', '),
   );
 
   /** Doigts (ou bouton de souris) posés sur le message et pas encore levés. */
   const pressed = new Set<number>();
+  let closed = false;
   const close = (): void => {
+    if (closed) return;
+    closed = true;
     clearTimeout(timer);
     removeBack();
     document.removeEventListener('keydown', onKey);
@@ -75,6 +87,8 @@ export function showVolleyMessage(
     document.removeEventListener('pointercancel', onRelease);
     overlay.remove();
     announcement.remove();
+    stopEffects();
+    onClose();
   };
   /**
    * Fin du délai : ferme le message, ou revient voir plus tard tant qu'un doigt
@@ -110,7 +124,7 @@ export function showVolleyMessage(
   document.addEventListener('pointerup', onRelease);
   document.addEventListener('pointercancel', onRelease);
   const removeBack = onBack(closeUnlessPressed);
-  let timer = setTimeout(expire, VOLLEY_MESSAGE_MS);
+  let timer = setTimeout(expire, volleyMessageMs(message));
 
   if (isNoelOn()) overlay.append(snowEdge());
   parent.append(overlay);
@@ -118,5 +132,6 @@ export function showVolleyMessage(
   // Les largeurs ne sont connues qu'une fois le message dans le document.
   fitText(name, NAME_MAX_PX);
   fitText(score, Math.min(SCORE_MAX_PX, Math.floor(window.innerHeight * SCORE_HEIGHT_RATIO)));
+  const stopEffects = showVolley({ overlay, score, remaining, praise }, message, message.color, PHONE);
   return close;
 }

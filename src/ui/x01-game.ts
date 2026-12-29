@@ -10,11 +10,13 @@ import { onBack } from './back';
 import { openDialog } from './dialog';
 import { fitText } from './fit';
 import { confirmQuit, flash } from './game';
+import { finishCounts, pressOnClick } from './effects';
 import { icon } from './icons';
 import { snowEdge } from './noel-decor';
 import { PLAYER_COLORS } from './player-colors';
 import { navigate } from './router';
 import { showVolleyMessage } from './volley-message';
+import { passTurn, throwDart } from './x01-effects';
 
 /** Vibration plus longue qu'une saisie ordinaire pour signaler un bust (ms). */
 const BUST_VIBRATION_MS = 200;
@@ -318,10 +320,12 @@ export function render(root: HTMLElement): void {
 
   /**
    * Reporte l'état calculé sur l'écran, en ne touchant que ce qui change.
+   * Termine d'abord les nombres qui défilent encore.
    * Repasse en mode fléchettes, sans le mémoriser, si la volée en cours en a
    * déjà (voir {@link render}).
    */
   const update = (state: X01State): void => {
+    finishCounts();
     if (state.darts.length > 0 && mode !== 'dart') useMode('dart');
     state.players.forEach((p, player) => {
       const row = rows[player];
@@ -490,14 +494,17 @@ export function render(root: HTMLElement): void {
       victoryCallback?.(state, context, true);
       return;
     }
-    const { volleys, lastVolley, remaining } = state.players[player];
+    const { volleys, lastVolley, remaining, opened } = state.players[player];
     if (lastVolley && volleys > before.players[player].volleys) {
-      closeMessage = showVolleyMessage(screen, volleyStatus, {
-        name: players[player],
-        ...lastVolley,
-        remaining,
-        color: PLAYER_COLORS[player],
-      });
+      const next = rows[state.current];
+      closeMessage = showVolleyMessage(
+        screen,
+        volleyStatus,
+        { name: players[player], ...lastVolley, opened, remaining, color: PLAYER_COLORS[player] },
+        () => passTurn(next.li, next.nameBox),
+      );
+    } else if (state.darts.length > 0) {
+      throwDart(volleyLine.darts, state.darts.length - 1, volleyLine.projected, before.players[player].remaining, remaining);
     }
   };
 
@@ -721,6 +728,7 @@ export function render(root: HTMLElement): void {
   quit.addEventListener('click', confirmQuit);
   actions.append(undo, redo, quit);
 
+  for (const box of [pad.box, dartPad.box, actions]) pressOnClick(box);
   screen.append(board, pad.box, dartPad.box, actions, volleyStatus);
   if (isNoelOn()) screen.append(snowEdge());
   root.append(screen);

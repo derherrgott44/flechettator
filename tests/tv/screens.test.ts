@@ -1271,7 +1271,35 @@ describe('animation de chaque saisie', () => {
       vi.advanceTimersByTime(HOLD_MS - 1);
       expect(zone('T20').getAttribute('class')).toBe('thrown-thrice');
       vi.advanceTimersByTime(1);
+      expect(volleyMessage()![1]).toBe('60');
+      vi.advanceTimersByTime(800);
       expect(volleyMessage()![1]).toBe('180 !');
+      expect(root.querySelectorAll('.tv-message > .effect').length).toBeGreaterThan(20);
+    });
+
+    it('volée à zéro : boule de foin, sauf avant l’ouverture en entrée double', () => {
+      const end: X01Entry[] = [{ kind: 'end' }];
+      play(x01(end));
+      expect(root.querySelector('.tv-message > .effect > svg')).not.toBeNull();
+      vi.advanceTimersByTime(2599);
+      expect(volleyMessage()).toEqual(['Léa', '0', 'reste 501']);
+      vi.advanceTimersByTime(1);
+      expectAtRest(x01(end));
+      play(x01(end, { doubleIn: true }));
+      expect(root.querySelector('.tv-message > .effect')).toBeNull();
+      vi.advanceTimersByTime(2000);
+      expect(volleyMessage()).toBeNull();
+    });
+
+    it('volée de 100 points ou plus : félicitée, avec des éclats', () => {
+      play(x01([volley(140)]));
+      expect(texts('.tv-message-praise')).toEqual(['Magnifique !']);
+      vi.advanceTimersByTime(300);
+      expect(root.querySelectorAll('.tv-message > .effect').length).toBeGreaterThan(20);
+      vi.advanceTimersByTime(2000);
+      expectAtRest(x01([volley(140)]));
+      play(x01([volley(99)]));
+      expect(texts('.tv-message-praise')).toEqual([]);
     });
 
     it('raté : aucune zone allumée, la fléchette tombe', () => {
@@ -1296,10 +1324,12 @@ describe('animation de chaque saisie', () => {
       expect(info(0)).toBe('20 · 5 · T1');
       expect(zone('T1').classList.contains('thrown')).toBe(true);
       vi.advanceTimersByTime(1);
+      expect(volleyMessage()).toEqual(['Léa', '28', 'reste 501']);
+      vi.advanceTimersByTime(1000);
       expect(volleyMessage()).toEqual(['Léa', '28', 'reste 473']);
       expect(row(1 % count).classList.contains('current')).toBe(true);
       expect(flyingDart()).toBeNull();
-      vi.advanceTimersByTime(1999);
+      vi.advanceTimersByTime(999);
       expect(volleyMessage()).not.toBeNull();
       vi.advanceTimersByTime(1);
       expectAtRest(game);
@@ -1358,7 +1388,7 @@ describe('animation de chaque saisie', () => {
       ['fin de volée', [dart(20), { kind: 'end' }]],
     ])('%s : pas de fléchette, message immédiat', (_, log) => {
       play(x01(log));
-      expect(started).toEqual([]);
+      expect(started.every(({ target }) => target.closest('.tv-message'))).toBe(true);
       expect(flyingDart()).toBeNull();
       expect(volleyMessage()).not.toBeNull();
     });
@@ -1568,7 +1598,7 @@ describe('animation de chaque saisie', () => {
       expect(flyingDart()).toBe(flying);
       expect(started).toHaveLength(count);
       vi.advanceTimersByTime(FLIGHT_MS + HOLD_MS - 100);
-      expect(volleyMessage()).toEqual(['Léa', '26', 'reste 475']);
+      expect(volleyMessage()).toEqual(['Léa', '26', 'reste 501']);
       vi.advanceTimersByTime(2000);
       expectAtRest(three);
       tv.show(message(structuredClone(three)));

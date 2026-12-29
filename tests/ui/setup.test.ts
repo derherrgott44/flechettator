@@ -380,12 +380,11 @@ describe('ordre aléatoire', () => {
     // random() = 0 : Fisher-Yates donne [1, 2, 0] → Tom, Max, Léa.
     vi.spyOn(Math, 'random').mockReturnValue(0);
     button('.start-game').click();
-    expect(button('.start-game').textContent).toBe('Tirage au sort…');
     expect(app.querySelector('.setup')?.hasAttribute('inert')).toBe(true);
-    // Pendant le mélange, les joueurs sont de simples étiquettes, sans champs ni poignées ni flèches.
-    expect(app.querySelector('.setup .player-list')).toBeNull();
-    expect(app.querySelectorAll('.setup input.player-name')).toHaveLength(0);
-    expect([...app.querySelectorAll('.setup .draw-list li')].map((li) => li.textContent)).toEqual([
+    // Le mélange se joue en plein écran, hors du formulaire.
+    expect(app.querySelector('.setup .order-rows')).toBeNull();
+    expect(app.querySelector('.order-reveal h2')?.textContent).toBe('Tirage au sort…');
+    expect([...app.querySelectorAll('.order-reveal .shuffling li')].map((li) => li.textContent)).toEqual([
       'Léa',
       'Tom',
       'Max',
@@ -394,10 +393,12 @@ describe('ordre aléatoire', () => {
     expect(loadGame()).toEqual({ status: 'none' });
 
     await vi.advanceTimersByTimeAsync(1500);
-    expect(app.querySelector('.order-reveal')).toBeNull();
-    // Fin du mélange (~2,6 s) : l'ordre tiré s'affiche en grand.
-    await vi.advanceTimersByTimeAsync(1100);
     const reveal = app.querySelector<HTMLElement>('.order-reveal');
+    expect(reveal?.querySelector('.shuffling')).not.toBeNull();
+    // Fin du mélange (~2,6 s) : l'ordre tiré s'affiche dans le même panneau.
+    await vi.advanceTimersByTimeAsync(1100);
+    expect(app.querySelector('.order-reveal')).toBe(reveal);
+    expect(reveal?.querySelector('.shuffling')).toBeNull();
     expect(reveal?.querySelector('h2')?.textContent).toBe('Ordre de jeu');
     // Repère de la feuille de style, qui réduit les noms à 5 et 6 joueurs.
     expect(reveal?.classList).toContain('count-3');
@@ -416,6 +417,29 @@ describe('ordre aléatoire', () => {
     expect(currentScreen()).toBe('game');
     expect(app.querySelector('.order-reveal')).toBeNull();
     expect(loadGame()).toEqual({ status: 'ok', game: { v: 5, game: 'cricket', players: ['Tom', 'Max', 'Léa'], log: [], numbers: classicNumbers(), variant: 'standard' } });
+  });
+
+  it('un toucher pendant le mélange montre l’ordre, un double toucher ne le ferme pas', async () => {
+    threePlayers();
+    check(randomOrderBox(), true);
+    button('.start-game').click();
+    const title = (): string | null | undefined => app.querySelector('.order-reveal h2')?.textContent;
+    const touch = (): void => app.querySelector<HTMLElement>('.order-reveal')!.click();
+    await vi.advanceTimersByTimeAsync(200);
+    touch();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(title()).toBe('Tirage au sort…');
+    await vi.advanceTimersByTimeAsync(200);
+    touch();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(title()).toBe('Ordre de jeu');
+    await vi.advanceTimersByTimeAsync(100);
+    touch();
+    await vi.advanceTimersByTimeAsync(300);
+    expect(title()).toBe('Ordre de jeu');
+    touch();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(currentScreen()).toBe('game');
   });
 
   it('un toucher sur l’ordre affiché lance la partie sans attendre', async () => {
@@ -938,7 +962,7 @@ describe('jeu', () => {
       // random() = 0 : Fisher-Yates sur 2 joueurs → [1, 0] → Tom, Léa.
       vi.spyOn(Math, 'random').mockReturnValue(0);
       button('.start-game').click();
-      expect(button('.start-game').textContent).toBe('Tirage au sort…');
+      expect(app.querySelector('.order-reveal h2')?.textContent).toBe('Tirage au sort…');
       expect(loadGame()).toEqual({ status: 'none' });
       await vi.runAllTimersAsync();
       expect(currentScreen()).toBe('game');
@@ -1179,7 +1203,7 @@ describe('Killer', () => {
     button('.start-game').click();
     await vi.advanceTimersByTimeAsync(2500);
     // Avance pas à pas jusqu'à l'ouverture du panneau, pour le toucher aussitôt.
-    while (!reveal()) await vi.advanceTimersByTimeAsync(1);
+    while (revealTitle() !== 'Ordre de jeu') await vi.advanceTimersByTimeAsync(1);
     expect(revealTitle()).toBe('Ordre de jeu');
     reveal().click();
     await vi.advanceTimersByTimeAsync(0);

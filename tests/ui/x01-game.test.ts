@@ -5,7 +5,7 @@ import type { X01Input, X01Settings, X01State } from '../../src/x01/types';
 import { PLAYER_COLORS } from '../../src/ui/player-colors';
 import { formatAverage, onX01Victory, type X01VictoryContext } from '../../src/ui/x01-game';
 import { navigate } from '../../src/ui/router';
-import { VOLLEY_MESSAGE_MS } from '../../src/ui/volley-message';
+import { VOLLEY_MESSAGE_MS } from '../../src/ui/volley-effects';
 
 let app: HTMLElement;
 

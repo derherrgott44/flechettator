@@ -6,10 +6,11 @@ import { keepScreenOn, vibrate } from '../platform';
 import { loadGame, saveKillerGame } from '../storage';
 import { publishGame } from '../tv/publish';
 import { onBack } from './back';
+import { pressOnClick } from './effects';
 import { fitText } from './fit';
 import { confirmQuit, flash } from './game';
 import { icon } from './icons';
-import { becomeKiller, loseLives, passTurn, press } from './killer-effects';
+import { becomeKiller, loseLives, passTurn } from './killer-effects';
 import { snowEdge } from './noel-decor';
 import { PLAYER_COLORS } from './player-colors';
 import { navigate } from './router';
@@ -292,10 +293,7 @@ export function render(root: HTMLElement): void {
   });
 
   // Réaction de toute touche, avant que la saisie ne change l'écran.
-  screen.addEventListener('click', ({ target }) => {
-    const el = (target as Element).closest('button');
-    if (el) press(el);
-  }, true);
+  pressOnClick(screen);
 
   const actions = document.createElement('div');
   actions.className = 'game-actions';

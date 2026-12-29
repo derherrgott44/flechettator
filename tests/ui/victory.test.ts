@@ -220,12 +220,12 @@ describe('écran de victoire', () => {
       // random() = 0 : Fisher-Yates sur 2 joueurs → [1, 0] → Tom, Léa.
       vi.spyOn(Math, 'random').mockReturnValue(0);
       click('#replay');
-      expect(app.querySelector('#victory h2')?.textContent).toBe('Tirage au sort…');
-      expect([...app.querySelectorAll('#victory .draw-list li')].map((li) => li.textContent)).toEqual([
+      expect(app.querySelector('.order-reveal h2')?.textContent).toBe('Tirage au sort…');
+      expect([...app.querySelectorAll('.order-reveal .shuffling li')].map((li) => li.textContent)).toEqual([
         'Léa',
         'Tom',
       ]);
-      expect(app.querySelector('#replay')).toBeNull();
+      expect(app.querySelector('#victory .victory-panel')?.hasAttribute('inert')).toBe(true);
       await vi.advanceTimersByTimeAsync(2600);
       expect([...app.querySelectorAll('.order-reveal li')].map((li) => li.textContent)).toEqual([
         'Tom',
@@ -576,7 +576,7 @@ describe('victoire 301 / 501', () => {
       // random() = 0 : Fisher-Yates sur 2 joueurs → [1, 0] → Tom, Léa.
       vi.spyOn(Math, 'random').mockReturnValue(0);
       click('#replay');
-      expect(app.querySelector('#victory h2')?.textContent).toBe('Tirage au sort…');
+      expect(app.querySelector('.order-reveal h2')?.textContent).toBe('Tirage au sort…');
       await vi.runAllTimersAsync();
       expect(currentScreen()).toBe('game');
       expect(app.querySelector('#victory')).toBeNull();

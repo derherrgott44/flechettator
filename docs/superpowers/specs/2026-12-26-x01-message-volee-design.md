@@ -62,6 +62,7 @@
 ## 5. Présentation
 
 - Fond opaque sombre de l'application. Pas d'animation.
+  - *Évolution du 29/12/2026 (choix du PO sur maquette)* : les points s'abattent comme un tampon, puis « reste » descend ; un 180 tombe en trois coups (60, 120, 180) puis explose, et reste 3 secondes ; « Bust ! » se décroche et pend de travers. Une volée qui ne rapporte rien (0, 0, 0, « Fin de volée » ou 0 au pavé) reste 2,6 secondes : une boule de foin traverse l'écran ; pas avant l'ouverture en entrée double, où ces volées sont normales. À partir de 100 points, la volée est félicitée en or, avec des éclats : « Bravo ! », « Magnifique ! » dès 140, « Incroyable ! » pour 180 ; le mot est aussi annoncé aux lecteurs d'écran. Tout est identique sur la télé. Rien de tout cela si l'appareil demande de réduire les animations.
   - *Évolution V1.9* : le score, « 180 ! » et « Bust ! » sont à la couleur du joueur, avec une bande de cette couleur sur le côté, comme sur l'écran télé (`2026-12-26-ecran-tele-design.md` § 4.2). « 180 ! » n'a plus de fond rouge *(décision PO : un fond vif fatigue les yeux)*.
 - Le nom tient sur une ligne, jusqu'à 15 caractères ; le nombre occupe la plus grande place possible sans être coupé, à 360 px de large.
 - Le message est annoncé par les lecteurs d'écran et ne prend pas le focus *(choix assistant)*.

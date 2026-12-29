@@ -43,7 +43,7 @@ import { publishDraw, publishSetup } from '../tv/publish';
 import { onBack } from './back';
 import { boardPreview } from './board';
 import { openDialog } from './dialog';
-import { animateDraw, drawList, drawOrder, revealOrder } from './draw';
+import { drawOrder, drawPlayers } from './draw';
 import { announceNumbers } from './killer-numbers';
 import { MAX_NAME_LENGTH, duplicateIndices, moveItem, nameKey, normalizeNames } from './players';
 import { navigate } from './router';
@@ -214,10 +214,8 @@ function startProblem(
  * joueurs ont le même nom (champs concernés signalés, puce d'un joueur récent
  * déjà saisi désactivée). Si la case
  * « Ordre aléatoire » est cochée (choix mémorisé), « Commencer » tire l'ordre
- * au sort avec une animation de mélange des lignes, l'annonce en grand
- * ({@link revealOrder}), puis lance la partie dans cet ordre ; l'écran ne
- * réagit plus aux touchers pendant le tirage, et les joueurs y sont de simples
- * étiquettes (plus de champs, poignées ni flèches).
+ * au sort en plein écran ({@link drawPlayers}), puis lance la partie dans cet
+ * ordre ; l'écran caché dessous ne réagit plus aux touchers.
  *
  * Le réglage « Numéros » est mémorisé à chaque changement. En « Au choix »,
  * une fois 7 cases cochées les autres sont bloquées, et « Commencer » reste
@@ -310,11 +308,7 @@ export function render(root: HTMLElement): void {
    * lancé est celui choisi dans le sélecteur « Jeu ». L'écran est inerte dès le
    * départ : un second toucher ne lance pas un second tirage.
    */
-  const begin = async (
-    screen: HTMLElement,
-    list: HTMLElement,
-    button: HTMLButtonElement,
-  ): Promise<void> => {
+  const begin = async (screen: HTMLElement): Promise<void> => {
     const players = names.slice(0, count);
     if (startProblem(players, gameKind, numbers, x01) !== null) return;
     screen.setAttribute('inert', '');
@@ -323,19 +317,11 @@ export function render(root: HTMLElement): void {
       return;
     }
     const order = drawOrder(count);
-    button.textContent = fr.drawing;
-    // Les lignes de saisie (champs, poignées, flèches) cèdent la place à de simples étiquettes.
-    const labelNames = normalizeNames(players);
-    const labels = drawList(labelNames);
-    list.replaceWith(labels);
-    publishDraw({ players: labelNames, order, phase: 'shuffle' });
-    await animateDraw(labels, order);
-    if (!labels.isConnected) return;
-    publishDraw({ players: labelNames, order, phase: 'reveal' });
-    const drawn = order.map((i) => players[i]);
+    const labels = normalizeNames(players);
+    publishDraw({ players: labels, order, phase: 'shuffle' });
     // Le panneau va dans `root`, hors de l'écran inerte, pour rester touchable.
-    if (!(await revealOrder(root, normalizeNames(drawn)))) return;
-    await launch(drawn);
+    const shown = await drawPlayers(root, labels, order, () => publishDraw({ players: labels, order, phase: 'reveal' }));
+    if (shown) await launch(order.map((i) => players[i]));
   };
 
   /**
@@ -727,7 +713,7 @@ export function render(root: HTMLElement): void {
     else screen.append(variantBlock(), numbersBlock());
 
     const startButton = button(fr.start, 'button start-game');
-    startButton.addEventListener('click', () => void begin(screen, list, startButton));
+    startButton.addEventListener('click', () => void begin(screen));
     const hint = document.createElement('p');
     hint.className = 'hint start-hint';
     start = startButton;

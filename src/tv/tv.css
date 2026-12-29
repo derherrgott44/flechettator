@@ -1,4 +1,5 @@
 @import '../noel.css';
+@import '../effects.css';
 
 /* Écran télé : dessiné pour 960 × 540 px, mis à l'échelle par `--scale` (src/tv/screens.ts). */
 :root {
@@ -990,6 +991,14 @@ p {
 
 .tv-message-points.long {
   font-size: 173px;
+}
+
+/* Félicitations d'une volée de 100 points ou plus. */
+.tv-message-praise {
+  color: #ffd23f;
+  font-size: 52px;
+  font-weight: 800;
+  line-height: 1;
 }
 
 .tv-message-remaining {

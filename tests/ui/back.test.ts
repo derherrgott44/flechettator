@@ -7,7 +7,7 @@ import { clearBack, onBack } from '../../src/ui/back';
 import { onVictory } from '../../src/ui/game';
 import { currentScreen, navigate } from '../../src/ui/router';
 import { showVictory, showX01Victory } from '../../src/ui/victory';
-import { VOLLEY_MESSAGE_MS } from '../../src/ui/volley-message';
+import { VOLLEY_MESSAGE_MS } from '../../src/ui/volley-effects';
 import { onX01Victory } from '../../src/ui/x01-game';
 import { installCloseWatcher, pressBack, pressEscapeKey, watcherCount } from './fake-close-watcher';
 

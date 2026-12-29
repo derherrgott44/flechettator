@@ -68,6 +68,10 @@ export const fr = {
   bust: 'Bust !',
   /** Score maximal d'une volée, dans le message de fin de volée. */
   maxVolley: '180 !',
+  /** Félicitations d'une volée de 100 à 139, de 140 à 179, puis de 180 points. */
+  praise: 'Bravo !',
+  praiseHigh: 'Magnifique !',
+  praiseMax: 'Incroyable !',
   hoHoHo: 'Ho ho ho !',
   remainingAfter: (remaining: number) => `reste ${remaining}`,
   lastVolley: 'dern. volée',

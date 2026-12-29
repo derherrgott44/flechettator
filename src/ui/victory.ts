@@ -10,7 +10,7 @@ import { publishDraw } from '../tv/publish';
 import type { X01State } from '../x01/types';
 import { onBack } from './back';
 import { launchConfetti } from './confetti';
-import { animateDraw, drawList, drawOrder, revealOrder } from './draw';
+import { drawOrder, drawPlayers } from './draw';
 import type { VictoryContext } from './game';
 import { icon } from './icons';
 import type { KillerVictoryContext } from './killer-game';
@@ -64,9 +64,7 @@ interface VictoryPanel {
  *   aléatoires, voir {@link nextNumbers}) et dans la même variante (Standard
  *   ou Cut Throat, évolution V1.5). Si la case
  *   « Ordre aléatoire » de la préparation est cochée, l'ordre est d'abord tiré
- *   au sort : le panneau affiche « Tirage au sort… » et la liste des joueurs
- *   qui se mélange (voir {@link animateDraw}), puis l'ordre est annoncé en
- *   grand ({@link revealOrder}).
+ *   au sort en plein écran ({@link drawPlayers}).
  * - « Nouvelle partie » efface la sauvegarde et ouvre la préparation.
  *
  * La sauvegarde de la partie gagnée est conservée tant que cet écran est
@@ -299,18 +297,12 @@ async function replay(
   const container = panel.parentElement ?? panel;
   let next = players;
   if (loadRandomOrder() && players.length > 1) {
-    const title = document.createElement('h2');
-    title.textContent = fr.drawing;
-    const list = drawList(players);
-    panel.replaceChildren(...panel.querySelectorAll(':scope > .noel-panel'), title, list);
     const order = drawOrder(players.length);
     const names = normalizeNames(players);
     publishDraw({ players: names, order, phase: 'shuffle' });
-    await animateDraw(list, order);
-    if (!list.isConnected) return;
-    publishDraw({ players: names, order, phase: 'reveal' });
+    const shown = await drawPlayers(container, names, order, () => publishDraw({ players: names, order, phase: 'reveal' }));
+    if (!shown) return;
     next = order.map((i) => players[i]);
-    if (!(await revealOrder(container, next))) return;
   }
   // Attendre seulement s'il y a une annonce : sinon la partie s'ouvre dès le toucher.
   const saved = saveReplay(next, container);

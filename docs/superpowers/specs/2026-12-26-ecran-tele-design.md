@@ -69,7 +69,7 @@ Format 16:9, conçu pour 960 × 540 px CSS (mesuré sur le Fire Stick du PO), et
 - **Saisie par fléchette** : le grand score est le reste **fléchettes lancées déduites**, et ces fléchettes (« T20 · 5 ») remplacent la moyenne sous le nom *(choix assistant : le téléphone garde en grand le score de début de volée, mais depuis la cible on veut savoir ce qu'il reste)*. Les finishes suivent chaque fléchette, comme sur le téléphone.
 - **Saisie par volée** : la télé change à la validation ; les chiffres en cours de frappe ne sont pas montrés.
 - « pas encore ouvert » est affiché comme sur le téléphone en entrée double.
-- **Fin de volée** : le message du téléphone (« Tom, **100**, reste 221 ») en plein écran pendant 2 secondes, sur **fond sombre** : le score à la couleur du joueur, le reste en blanc, une bande de sa couleur sur le côté *(décision PO après essai : un fond de couleur vive fatigue les yeux)* ; « 180 ! » et « Bust ! » compris. Il se ferme plus tôt si une nouvelle saisie est enregistrée ; le fermer sur le téléphone ne le ferme pas sur la télé *(choix assistant)*.
+- **Fin de volée** : le message du téléphone (« Tom, **100**, reste 221 ») en plein écran pendant 2 secondes, sur **fond sombre** : le score à la couleur du joueur, le reste en blanc, une bande de sa couleur sur le côté *(décision PO après essai : un fond de couleur vive fatigue les yeux)* ; « 180 ! » et « Bust ! » compris. Il se ferme plus tôt si une nouvelle saisie est enregistrée ; le fermer sur le téléphone ne le ferme pas sur la télé *(choix assistant)*. *Évolution du 29/12/2026 (demande PO)* : mêmes effets, félicitations et durées que sur le téléphone (`2026-12-26-x01-message-volee-design.md` § 5).
 
 ### 4.3 Cricket
 
