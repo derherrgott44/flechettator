@@ -295,6 +295,16 @@ export function render(root: HTMLElement): void {
     for (const chip of chipButtons) chip.disabled = used.has(nameKey(chip.dataset.name ?? ''));
   };
 
+  /**
+   * Masque la poignée et les boutons ↑/↓ de chaque joueur quand l'ordre est
+   * tiré au sort : l'ordre affiché ne sert alors à rien. Les noms passent
+   * alors à deux par ligne.
+   */
+  const updateOrderControls = (list: HTMLElement): void => {
+    list.classList.toggle('unordered', randomOrder);
+    for (const el of list.querySelectorAll<HTMLElement>('.drag-handle, .move')) el.hidden = randomOrder;
+  };
+
   /** Réordonne les joueurs visibles puis redessine l'écran. */
   const move = (from: number, to: number): void => {
     names = [...moveItem(names.slice(0, count), from, to), ...names.slice(count)];
@@ -676,6 +686,7 @@ export function render(root: HTMLElement): void {
     for (let i = 0; i < count; i++) {
       list.append(playerRow(i));
     }
+    updateOrderControls(list);
     screen.append(list);
 
     const randomLabel = document.createElement('label');
@@ -688,6 +699,7 @@ export function render(root: HTMLElement): void {
     randomBox.addEventListener('change', () => {
       randomOrder = randomBox.checked;
       saveRandomOrder(randomOrder);
+      updateOrderControls(list);
       showOnTv();
     });
     randomLabel.append(randomBox, fr.randomOrder);

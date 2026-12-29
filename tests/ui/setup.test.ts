@@ -361,6 +361,28 @@ describe('ordre aléatoire', () => {
     expect(randomOrderBox().checked).toBe(true);
   });
 
+  it('cochée : masque la poignée et les boutons ↑/↓, qui reviennent une fois décochée', () => {
+    const hidden = (): boolean[] =>
+      [...app.querySelectorAll<HTMLElement>('.player-row .drag-handle, .player-row .move')].map((el) => el.hidden === true);
+    threePlayers();
+    expect(hidden()).toEqual(Array(9).fill(false));
+    check(randomOrderBox(), true);
+    expect(hidden()).toEqual(Array(9).fill(true));
+    expect(app.querySelector('.player-list')?.classList.contains('unordered')).toBe(true);
+    expect(nameInputs().map((input) => input.value)).toEqual(['Léa', 'Tom', 'Max']);
+
+    // Le choix tient quand l'écran est redessiné ou rouvert.
+    button('[data-count="4"]').click();
+    expect(hidden()).toEqual(Array(12).fill(true));
+    navigate('home');
+    navigate('setup');
+    expect(hidden()).toEqual(Array(6).fill(true));
+
+    check(randomOrderBox(), false);
+    expect(hidden()).toEqual(Array(6).fill(false));
+    expect(app.querySelector('.player-list')?.classList.contains('unordered')).toBe(false);
+  });
+
   it('est désactivée avec un seul joueur', () => {
     navigate('setup');
     button('[data-count="1"]').click();
