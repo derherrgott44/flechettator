@@ -79,7 +79,7 @@ KILLER
 
 - Une ligne par joueur, dans l'ordre de jeu, à sa couleur : numéro, nom, signe Killer (numéro sur fond plein à sa couleur, « KILLER » dessous), vies, touches. Le joueur actif est mis en évidence. Un éliminé est grisé, marqué « K.O. », sans touches.
 - « Doubles seulement » : une seule touche par ligne, « Double ».
-- Tant que le joueur actif n'est pas Killer, seules les touches de **son** numéro sont actives.
+- Tant que le joueur actif n'est pas Killer, une seule grande touche, **« Devenir Killer »**, sur sa ligne ; les autres lignes n'ont pas de touches *(décision PO, 29/12)*. En « Doubles seulement », elle dit « Double : devenir Killer ». Des touches qui viennent d'apparaître sont ignorées 300 ms, contre les doubles appuis.
 - Chaque touche vaut une fléchette. Après la 3ᵉ, la main passe seule. **« Joueur suivant »** termine la volée avant (fléchettes ratées, ou hors des numéros en jeu) ; il n'y a pas de touche « Raté », comme au 301 / 501.
 - Corriger, Rétablir, Quitter, vibration, clignotement et Retour : comme au 301 / 501. Vibration longue pour une élimination.
 - Touches d'au moins 48 × 48 px ; à 6 joueurs, rien ne défile en 360 × 640.

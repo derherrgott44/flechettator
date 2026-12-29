@@ -15,6 +15,11 @@ import { navigate } from './router';
 
 /** Vibration plus longue qu'une saisie ordinaire pour signaler une élimination (ms). */
 const OUT_VIBRATION_MS = 200;
+/**
+ * Durée pendant laquelle des touches qui viennent d'apparaître sont ignorées
+ * (ms) : le second appui d'un double toucher tomberait sur l'une d'elles.
+ */
+const NEW_KEYS_DELAY_MS = 300;
 /** Cœur d'une vie, dans une grille de 24 × 24. */
 const HEART_PATH =
   'M12 21.2l-1.5-1.3C5.2 15.1 2 12.2 2 8.6 2 5.7 4.3 3.4 7.2 3.4c1.9 0 3.6 1 4.8 2.6 1.2-1.6 2.9-2.6 4.8-2.6 2.9 0 5.2 2.3 5.2 5.2 0 3.6-3.2 6.5-8.5 11.3z';
@@ -72,8 +77,10 @@ function touchedRow({ event }: KillerState): number | null {
  *
  * Saisie : chaque touche vaut une fléchette sur le numéro de la ligne, en
  * simple, double ou triple (« Double » seul en « Doubles seulement »). Tant que
- * le joueur actif n'est pas Killer, seules celles de sa ligne sont actives. La
- * main passe seule après la 3e ; « Joueur suivant » termine la volée avant
+ * le joueur actif n'est pas Killer, elles laissent place à une seule grande
+ * touche sur sa ligne, « Devenir Killer » : le multiplicateur n'y change rien,
+ * et il ne peut attaquer personne. Des touches qui viennent d'apparaître sont
+ * ignorées un court instant ({@link NEW_KEYS_DELAY_MS}). La main passe seule après la 3e ; « Joueur suivant » termine la volée avant
  * (fléchettes ratées ou hors des numéros en jeu). Un toucher que le moteur
  * refuserait n'écrit rien : la règle est revérifiée à chaque toucher, l'écran
  * pouvant avoir changé entre deux touchers rapides.
@@ -103,6 +110,10 @@ export function render(root: HTMLElement): void {
   /** Saisies corrigées, la dernière corrigée en fin de tableau. */
   const redoStack: KillerEntry[] = [];
   const compute = (): KillerState => computeKiller(numbers, settings, log);
+  /** Le joueur actif attaque-t-il (touches de tous) ou doit-il devenir Killer ? `null` avant l'affichage. */
+  let attacking: boolean | null = null;
+  /** Heure (`performance.now`) avant laquelle les touches des lignes sont ignorées. */
+  let keysFrom = 0;
   const multipliers = settings.doublesOnly ? ([2] as const) : ([1, 2, 3] as const);
 
   const screen = document.createElement('section');
@@ -147,19 +158,19 @@ export function render(root: HTMLElement): void {
       const el = button([fr.single, fr.double, fr.triple][multiplier - 1], 'button killer-hit');
       el.dataset.multiplier = String(multiplier);
       el.setAttribute('aria-label', fr.killerHit(name, multiplier));
-      el.addEventListener('click', () => {
-        const dart: KillerEntry = { kind: 'dart', segment: numbers[player], multiplier };
-        if (isKillerHit(compute(), settings, dart)) enter(dart);
-      });
+      el.addEventListener('click', () => throwAt(player, multiplier));
       return el;
     });
-    keys.append(...hits);
+    const claimText = settings.doublesOnly ? fr.becomeKillerDouble : fr.becomeKiller;
+    const claim = button(claimText, 'button killer-claim');
+    claim.setAttribute('aria-label', `${name}, ${claimText}`);
+    claim.addEventListener('click', () => throwAt(player, multipliers[0]));
     const ko = document.createElement('span');
     ko.className = 'killer-ko';
     ko.textContent = fr.knockedOut;
     li.append(badge, info, keys);
     board.append(li);
-    return { li, sign, label, info, lives, hearts, keys, hits, ko };
+    return { li, sign, label, info, lives, hearts, keys, hits, claim, ko };
   });
 
   /** Reporte l'état calculé sur l'écran, en ne touchant que ce qui change. */
@@ -171,17 +182,20 @@ export function render(root: HTMLElement): void {
       turn.style.setProperty('--color', PLAYER_COLORS[state.current]);
       fitText(turn);
     }
+    const attack = over || state.players[state.current].killer;
+    if (attacking !== null && attack !== attacking) keysFrom = performance.now() + NEW_KEYS_DELAY_MS;
+    attacking = attack;
     state.players.forEach((p, player) => {
       const row = rows[player];
       const out = p.lives === 0;
-      const playable = !over && (player === state.current || state.players[state.current].killer);
       row.li.classList.toggle('active', player === state.current);
       row.li.classList.toggle('is-killer', p.killer && !out);
       row.li.classList.toggle('out', out);
       setText(row.sign, p.killer && !out ? fr.killerSign : '');
       row.lives.setAttribute('aria-label', fr.livesLeft(p.lives));
       row.hearts.forEach((el, i) => el.classList.toggle('lost', i >= p.lives));
-      for (const el of row.hits) el.disabled = !playable;
+      for (const el of row.hits) el.disabled = over;
+      setKeys(row.keys, attack ? row.hits : player === state.current ? [row.claim] : []);
       if (out && !row.ko.isConnected) {
         row.lives.remove();
         row.keys.replaceWith(row.ko);
@@ -211,6 +225,16 @@ export function render(root: HTMLElement): void {
     if (state.event?.kind === 'hit' && state.event.out) vibrate(OUT_VIBRATION_MS);
     else vibrate();
     if (state.winner !== null) victoryCallback?.(state, context, true);
+  };
+
+  /**
+   * Fléchette sur le numéro de `player`. Sans effet si le moteur la refuse ou si
+   * les touches viennent d'apparaître.
+   */
+  const throwAt = (player: number, multiplier: 1 | 2 | 3): void => {
+    if (performance.now() < keysFrom) return;
+    const dart: KillerEntry = { kind: 'dart', segment: numbers[player], multiplier };
+    if (isKillerHit(compute(), settings, dart)) enter(dart);
   };
 
   /** Nouvelle saisie : rend caduques les saisies corrigées (pile de « Rétablir » vidée). */
@@ -289,6 +313,13 @@ function heart(): SVGSVGElement {
   path.setAttribute('d', HEART_PATH);
   svg.append(path);
   return svg;
+}
+
+/** Met `buttons` dans `keys`, sans rien toucher s'ils y sont déjà. */
+function setKeys(keys: HTMLElement, buttons: readonly HTMLButtonElement[]): void {
+  if (keys.childElementCount !== buttons.length || keys.firstElementChild !== (buttons[0] ?? null)) {
+    keys.replaceChildren(...buttons);
+  }
 }
 
 function setText(el: HTMLElement, text: string): void {

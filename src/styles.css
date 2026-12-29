@@ -1103,7 +1103,7 @@ input {
 }
 
 .killer-board.doubles-only {
-  --keys: 96px;
+  --keys: 124px;
 }
 
 /*
@@ -1216,6 +1216,21 @@ input {
   font-weight: bold;
   touch-action: manipulation;
   user-select: none;
+}
+
+.killer-claim {
+  flex: 1;
+  min-width: 0;
+  padding: 0 4px;
+  font-size: clamp(14px, 4.4vw, 18px);
+  line-height: 1.15;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+/* « Double : devenir Killer » sur deux lignes, dans une touche plus étroite. */
+.doubles-only .killer-claim {
+  font-size: 14px;
 }
 
 .doubles-only .killer-hit {

@@ -7,9 +7,13 @@ import { PLAYER_COLORS } from '../../src/ui/player-colors';
 import { currentScreen, navigate } from '../../src/ui/router';
 
 let app: HTMLElement;
+/** Heure lue par l'écran (ms), avancée par {@link wait}. */
+let clock: number;
 
 beforeEach(() => {
   localStorage.clear();
+  clock = 1000;
+  vi.spyOn(performance, 'now').mockImplementation(() => clock);
   document.body.innerHTML = '<main id="app"></main>';
   app = document.querySelector<HTMLElement>('#app')!;
 });
@@ -55,6 +59,16 @@ function hitButton(player: number, multiplier: 1 | 2 | 3): HTMLButtonElement {
   return row(player).querySelector<HTMLButtonElement>(`button.killer-hit[data-multiplier="${multiplier}"]`)!;
 }
 
+/** Grande touche « Devenir Killer » de `player`, `null` si sa ligne ne l'a pas. */
+function claim(player: number): HTMLButtonElement | null {
+  return row(player).querySelector<HTMLButtonElement>('button.killer-claim');
+}
+
+/** Laisse passer le temps où les touches qui viennent d'apparaître sont ignorées. */
+function wait(ms = 300): void {
+  clock += ms;
+}
+
 function button(selector: string): HTMLButtonElement {
   return app.querySelector<HTMLButtonElement>(selector)!;
 }
@@ -97,7 +111,7 @@ function spyVibrate() {
 
 describe('écran de partie du Killer', () => {
   it('affiche une ligne par joueur : numéro, nom, vies, touches, à sa couleur', () => {
-    start({ ...TRIO, lives: 5 });
+    start({ ...TRIO, lives: 5, log: [hit(8)] });
     expect(app.querySelectorAll('.killer-row')).toHaveLength(3);
     expect(row(1).querySelector('.killer-number')?.textContent).toBe('15');
     expect(row(1).querySelector('.killer-name')?.textContent).toBe('Léa');
@@ -108,26 +122,57 @@ describe('écran de partie du Killer', () => {
     expect(hits(1).map((b) => b.getAttribute('aria-label'))).toEqual(['Léa, simple', 'Léa, double', 'Léa, triple']);
     expect(row(0).classList).toContain('active');
     expect(row(1).classList).not.toContain('active');
-    expect(turn()).toBe('▶ Tom · fléchette 1/3');
+    expect(turn()).toBe('▶ Tom · fléchette 2/3');
   });
 
-  it('n’active que les touches du joueur actif tant qu’il n’est pas Killer', () => {
+  it('une seule touche, « Devenir Killer », tant que le joueur actif ne l’est pas', () => {
     start(TRIO);
-    expect(playable()).toEqual([0]);
-    expect(hits(1).every((b) => b.disabled)).toBe(true);
-    hitButton(1, 1).click();
-    expect(savedLog()).toEqual([]);
-  });
-
-  it('active toutes les touches d’un Killer, et montre le signe', () => {
-    start(TRIO);
+    expect(claim(0)?.textContent).toBe('Devenir Killer');
+    expect(claim(0)?.getAttribute('aria-label')).toBe('Tom, Devenir Killer');
     expect(row(0).classList).not.toContain('is-killer');
     expect(row(0).querySelector('.killer-sign')?.textContent).toBe('');
-    hitButton(0, 2).click();
+    expect(app.querySelectorAll('.killer-keys button')).toHaveLength(1);
+  });
+
+  it('« Devenir Killer » : montre le signe et les touches de tous, sans rien coûter', () => {
+    start(TRIO);
+    claim(0)!.click();
+    expect(savedLog()).toEqual([hit(8)]);
+    expect(claim(0)).toBeNull();
     expect(playable()).toEqual([0, 1, 2]);
+    expect(hits(0)).toHaveLength(3);
     expect(row(0).classList).toContain('is-killer');
     expect(row(0).querySelector('.killer-sign')?.textContent).toBe('Killer');
     expect(lives(0)).toBe('3 vies');
+  });
+
+  it('ignore un double toucher sur « Devenir Killer »', () => {
+    start(TRIO);
+    claim(0)!.click();
+    wait(299);
+    hitButton(0, 2).click();
+    expect(savedLog()).toEqual([hit(8)]);
+    wait(1);
+    hitButton(0, 2).click();
+    expect(savedLog()).toEqual([hit(8), hit(8, 2)]);
+  });
+
+  it('ignore un double toucher sur la 3e fléchette, qui ferait du suivant un Killer', () => {
+    start({ log: [hit(8), hit(15)] });
+    hitButton(1, 1).click();
+    expect(turn()).toBe('▶ Léa · fléchette 1/3');
+    claim(1)!.click();
+    expect(savedLog()).toHaveLength(3);
+    wait();
+    claim(1)!.click();
+    expect(row(1).classList).toContain('is-killer');
+  });
+
+  it('deux fléchettes rapides d’un Killer comptent toutes les deux', () => {
+    start({ log: [hit(8)] });
+    hitButton(1, 1).click();
+    hitButton(1, 1).click();
+    expect(savedLog()).toHaveLength(3);
   });
 
   it('retire les vies de l’adversaire touché, puis les siennes', () => {
@@ -145,11 +190,13 @@ describe('écran de partie du Killer', () => {
     expect(lives(1)).toBe('1 vie');
   });
 
-  it('« Doubles seulement » : une touche « Double » par ligne, pour 1 vie', () => {
+  it('« Doubles seulement » : le double rend Killer, puis une touche « Double » par ligne, pour 1 vie', () => {
     start({ doublesOnly: true });
+    expect(claim(0)?.textContent).toBe('Double : devenir Killer');
+    claim(0)!.click();
+    wait();
     expect(hits(0).map((b) => [b.textContent, b.dataset.multiplier])).toEqual([['Double', '2']]);
     expect(hits(1)[0].getAttribute('aria-label')).toBe('Léa, double');
-    hitButton(0, 2).click();
     hitButton(1, 2).click();
     expect(lives(1)).toBe('4 vies');
     expect(savedLog()).toEqual([hit(8, 2), hit(15, 2)]);
@@ -194,7 +241,7 @@ describe('écran de partie du Killer', () => {
 
   it('fait clignoter la ligne touchée : la sienne, puis celle de la victime', () => {
     start();
-    hitButton(0, 1).click();
+    claim(0)!.click();
     expect(flashing()).toEqual([0]);
     navigate('game');
     hitButton(1, 1).click();
@@ -254,8 +301,10 @@ describe('écran de partie du Killer', () => {
 
   it('une nouvelle saisie vide la pile de « Rétablir », pas un toucher ignoré', () => {
     start({ log: [hit(8)] });
+    const key = hitButton(1, 1);
     click('#undo');
-    hitButton(1, 1).click();
+    wait();
+    key.click();
     expect(button('#redo').disabled).toBe(false);
     click('#next-player');
     expect(button('#redo').disabled).toBe(true);
