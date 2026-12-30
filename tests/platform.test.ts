@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { keepScreenOn, releaseScreen, vibrate } from '../src/platform';
+import { TAP_VIBRATION_MS, keepScreenOn, releaseScreen, vibrate, vibrateOnTap } from '../src/platform';
 
 function setVisibility(state: DocumentVisibilityState): void {
   Object.defineProperty(document, 'visibilityState', { value: state, configurable: true });
@@ -79,5 +79,26 @@ describe('maintien de l’écran allumé', () => {
 
     releaseScreen();
     expect(locks[1].release).toHaveBeenCalled();
+  });
+});
+
+describe('vibrateOnTap', () => {
+  it('chaque bouton vibre une fois ; une touche de jeu refusée ou un toucher ignoré, non', () => {
+    const spy = vi.fn();
+    Object.defineProperty(navigator, 'vibrate', { value: spy, configurable: true });
+    document.body.innerHTML =
+      '<button id="a"><span>A</span></button><button id="b"></button><button id="c" class="cell"></button><button id="d" disabled></button><button id="f"></button><label><input type="checkbox">Case</label><p>Texte</p>';
+    vibrateOnTap(document);
+    const tap = (selector: string): unknown[] => {
+      spy.mockClear();
+      document.querySelector<HTMLElement>(selector)!.click();
+      return spy.mock.calls.flat();
+    };
+    document.querySelector('#b')!.addEventListener('click', () => vibrate(200));
+    document.querySelector('#f')!.addEventListener('click', (event) => event.preventDefault());
+    expect(tap('#a span')).toEqual([TAP_VIBRATION_MS]);
+    expect(tap('#b')).toEqual([200]);
+    expect(tap('label')).toEqual([TAP_VIBRATION_MS]);
+    for (const silent of ['#c', '#d', '#f', 'p']) expect(tap(silent)).toEqual([]);
   });
 });

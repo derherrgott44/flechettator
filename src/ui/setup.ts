@@ -12,6 +12,7 @@ import { BULL, type Target, type Variant } from '../cricket/types';
 import { fr } from '../i18n/fr';
 import { isNoelOn } from '../noel';
 import type { KillerLives, KillerSettings } from '../killer/types';
+import { TAP_VIBRATION_MS, vibrate } from '../platform';
 import {
   forgetPlayer,
   loadGameKind,
@@ -784,8 +785,11 @@ export function render(root: HTMLElement): void {
         const chip = button(name, 'recent-player');
         chip.dataset.name = name;
         const wasLongPress = onLongPress(chip, () => confirmForget(name));
-        chip.addEventListener('click', () => {
-          if (wasLongPress()) return;
+        chip.addEventListener('click', (event) => {
+          if (wasLongPress()) {
+            event.preventDefault();
+            return;
+          }
           const empty = names.slice(0, count).findIndex((n) => n.trim() === '');
           if (empty === -1) return;
           names[empty] = name.slice(0, MAX_NAME_LENGTH);
@@ -870,9 +874,11 @@ export function render(root: HTMLElement): void {
     const handle = event.currentTarget as HTMLElement;
     handle.setPointerCapture(event.pointerId);
     row.classList.add('dragging');
+    vibrate(TAP_VIBRATION_MS);
     let to = from;
 
     const onMove = (e: PointerEvent): void => {
+      const before = to;
       let prev = row.previousElementSibling;
       while (prev && e.clientY < middle(prev)) {
         row.after(prev);
@@ -885,6 +891,7 @@ export function render(root: HTMLElement): void {
         to++;
         next = row.nextElementSibling;
       }
+      if (to !== before) vibrate(TAP_VIBRATION_MS);
     };
     const stop = (): void => {
       handle.removeEventListener('pointermove', onMove);
@@ -941,6 +948,7 @@ function onLongPress(el: HTMLElement, onLong: () => void): () => boolean {
       // alors émis, on n'ouvre pas de confirmation sur un autre écran.
       if (!el.isConnected) return;
       fired = true;
+      vibrate();
       onLong();
     }, LONG_PRESS_MS);
   });

@@ -110,6 +110,7 @@ Score    40      0      0     25
 - Symboles : 1 marque `/`, 2 marques `✕`, 3 marques `⊗`. Au-delà, le symbole reste `⊗` et le score augmente.
 - **Saisie libre** : toucher n'importe quelle case ajoute une marque à ce joueur sur ce numéro. Pas de joueur actif.
 - **Retour immédiat** à chaque marque : clignotement de la case + vibration courte (`navigator.vibrate`).
+  - *Évolution du 30/12/2026 (demande PO)* : dans toute l'application, chaque bouton et chaque case à cocher vibre légèrement (20 ms, contre 30 pour une marque), une seule fois par toucher ; de même pour l'appui long sur un joueur récent et le déplacement d'un joueur. Une touche de jeu refusée ne vibre toujours pas.
   - *Évolution du 29/12/2026 (choix du PO sur maquette)* : la marque est dessinée trait par trait ; la 3ᵉ s'abat comme un cachet, avec des éclats à la couleur du joueur ; les points s'envolent de la case vers le total, qui défile ; un numéro fermé par tous s'éteint case par case. Rien de tout cela si l'appareil demande de réduire les animations.
 - **Corriger** (nommé « Annuler » en V1 ; renommé en *évolution V1.1*, comportement inchangé) : retire la dernière marque ajoutée, quel que soit le joueur ; illimité jusqu'au début de la partie.
   - *Évolution V1.2* : quand une marque est effectivement retirée, même retour qu'une marque (vibration courte + clignotement de la case du joueur/numéro concerné). Journal vide : le bouton est désactivé (grisé).

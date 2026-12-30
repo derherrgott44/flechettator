@@ -1,4 +1,5 @@
 import { applyNoel, isNoelOn } from './noel';
+import { vibrateOnTap } from './platform';
 import { initialScreen, initPwa } from './pwa';
 import { initTvLink } from './tv/link';
 import { onVictory } from './ui/game';
@@ -12,6 +13,7 @@ onX01Victory(showX01Victory);
 onKillerVictory(showKillerVictory);
 // La période peut commencer ou finir entre deux écrans.
 onNavigate(() => applyNoel(isNoelOn()));
+vibrateOnTap(document);
 initPwa();
 initTvLink();
 navigate(initialScreen());
