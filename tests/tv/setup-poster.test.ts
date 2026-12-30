@@ -41,7 +41,7 @@ const card = (name: string) =>
 describe('affiche de la prochaine partie', () => {
   it('jeu choisi, réglages et joueurs ; un nom pas encore saisi est annoncé', () => {
     setup(['Léa', '']);
-    expect(texts('.tv-setup-game')).toEqual(['301 / 501', 'Cricket', 'Killer']);
+    expect(texts('.tv-setup-game')).toEqual(['301 / 501', 'Cricket', 'Killer', 'Horloge']);
     expect(texts('.tv-setup-game.on')).toEqual(['301 / 501']);
     expect(texts('.tv-tag')).toEqual(['Départ 501', 'Sortie double']);
     expect(texts('.tv-setup-name')).toEqual(['Léa', 'Joueur 2']);
@@ -110,12 +110,12 @@ describe('affiche de la prochaine partie', () => {
     expect(poster()).toBeNull();
   });
 
-  it('thème de Noël : neige sur les trois jeux, bonnet sur celui choisi, flocons derrière', () => {
+  it('thème de Noël : neige sur chaque jeu, bonnet sur celui choisi, flocons derrière', () => {
     setup(['Léa', 'Tom']);
     expect(root.querySelector('.tv-snowcap, .tv-hat')).toBeNull();
     state(true);
     setup(['Léa', 'Tom']);
-    expect(root.querySelectorAll('.tv-setup-game > .tv-snowcap')).toHaveLength(3);
+    expect(root.querySelectorAll('.tv-setup-game > .tv-snowcap')).toHaveLength(4);
     expect(root.querySelectorAll('.tv-setup-light > .tv-hat')).toHaveLength(1);
     expect(root.querySelector('.tv')!.firstElementChild!.matches('.tv-noel:not(.still)')).toBe(true);
   });

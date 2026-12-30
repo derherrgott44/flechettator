@@ -43,6 +43,8 @@ interface VictoryPanel {
   headers?: string[];
   /** Temps forts de la partie, sous la liste ; rien si absent ou vide. */
   highlights?: Highlight[];
+  /** Dessin en haut de la fenêtre et sa mise en scène, à la place des confettis. */
+  scene?: { el: Element; play: () => void };
   /** Retire la saisie gagnante (« Corriger »). */
   undo: () => void;
   /**
@@ -197,8 +199,8 @@ export function showKillerVictory(
  * Retour (Android) revient à l'accueil en gardant la partie gagnée, y compris
  * pendant les tirages au sort de « Rejouer », qui ne lance alors rien.
  */
-function showPanel(
-  { screen, players, winner, listTitle, values, order, headers, highlights = [], undo, saveReplay }: VictoryPanel,
+export function showPanel(
+  { screen, players, winner, listTitle, values, order, headers, highlights = [], scene, undo, saveReplay }: VictoryPanel,
   live: boolean,
 ): void {
   if (screen.querySelector('#victory')) return;
@@ -285,6 +287,7 @@ function showPanel(
     summary.append(item);
   }
 
+  if (scene) panel.append(scene.el);
   panel.append(title, winnerName, scoresTitle, scores, ...(highlights.length > 0 ? [summary] : []), actions);
   if (isNoelOn()) {
     overlay.append(fullDecor());
@@ -301,11 +304,12 @@ function showPanel(
     releaseScreen();
     navigate('home');
   });
-  if (live) launchConfetti(overlay);
+  if (scene) scene.play();
+  else if (live) launchConfetti(overlay);
 }
 
 /** Handicaps remis dans l'ordre de la partie relancée : chacun garde le sien. */
-function reorder(values: readonly number[] | undefined, order: readonly number[]): number[] | undefined {
+export function reorder(values: readonly number[] | undefined, order: readonly number[]): number[] | undefined {
   return values && order.map((i) => values[i]);
 }
 

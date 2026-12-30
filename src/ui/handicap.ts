@@ -1,5 +1,5 @@
 import { fr } from '../i18n/fr';
-import type { GameKind, Gaps } from '../storage';
+import { MAX_CLOCK_START, type GameKind, type Gaps } from '../storage';
 import { openDialog } from './dialog';
 import { fitText } from './fit';
 import { heart } from './icons';
@@ -7,17 +7,19 @@ import { nameKey, normalizeNames } from './players';
 
 /**
  * Le handicap d'un joueur porte sur son score de départ (X01), sur les touches
- * qu'il lui faut pour fermer un numéro (Cricket) ou sur ses vies (Killer) : sa
- * « valeur de départ ». Pas des boutons − et +, et bornes de cette valeur.
+ * qu'il lui faut pour fermer un numéro (Cricket), sur ses vies (Killer) ou sur
+ * son premier numéro (Tour de l'horloge) : sa « valeur de départ ». Pas des boutons − et +, et bornes de cette valeur.
  */
 const LIMITS: Record<GameKind, { step: number; min: number; max: number }> = {
   x01: { step: 50, min: 101, max: 1001 },
   cricket: { step: 1, min: 2, max: 5 },
   killer: { step: 1, min: 1, max: 5 },
+  clock: { step: 1, min: 1, max: MAX_CLOCK_START },
 };
 
 /** Précision sous la valeur d'un joueur, quand son écart `gap` n'est pas nul. */
 function detailOf(game: GameKind, gap: number): string {
+  if (game === 'clock') return fr.handicapEasier;
   if (game !== 'cricket') return signed(gap);
   return gap > 0 ? fr.handicapHarder : fr.handicapEasier;
 }
@@ -62,12 +64,15 @@ function signed(gap: number): string {
 
 /**
  * Joueurs qui ont un handicap et leur écart (« Léa −100 · Zoé −200 »), ou leurs
- * touches au Cricket (« Tom 5 touches ») ; vide si aucun.
+ * touches au Cricket (« Tom 5 touches ») et leur premier numéro au Tour de
+ * l'horloge (« Zoé part du 5 ») ; vide si aucun.
  */
 export function handicapSummary(game: GameKind, base: number, names: readonly string[], gaps: Gaps): string {
   const values = startValues(game, base, names, gaps) ?? [];
+  const text = (value: number): string =>
+    game === 'cricket' ? fr.touches(value) : game === 'clock' ? fr.startsAt(value) : signed(value - base);
   return values
-    .flatMap((value, i) => (value === base ? [] : [`${names[i].trim()} ${game === 'cricket' ? fr.touches(value) : signed(value - base)}`]))
+    .flatMap((value, i) => (value === base ? [] : [`${names[i].trim()} ${text(value)}`]))
     .join(' · ');
 }
 
@@ -135,7 +140,7 @@ export function openHandicap(
 
   const close = openDialog({
     title: fr.handicap,
-    message: game === 'cricket' ? fr.handicapClose : undefined,
+    message: game === 'cricket' ? fr.handicapClose : game === 'clock' ? fr.handicapClock : undefined,
     content: list,
     actions: [
       { label: fr.handicapDone, kind: 'primary', id: 'handicap-done', onSelect: () => close() },

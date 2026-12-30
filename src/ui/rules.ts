@@ -1,5 +1,6 @@
 import type { Variant } from '../cricket/types';
 import { fr } from '../i18n/fr';
+import type { ClockSettings } from '../clock/types';
 import type { KillerSettings } from '../killer/types';
 import type { X01Settings } from '../x01/types';
 import { point, svgElement } from './board';
@@ -12,7 +13,8 @@ import { PLAYER_COLORS } from './player-colors';
 export type RulesGame =
   | { game: 'x01'; settings: X01Settings }
   | { game: 'cricket'; variant: Variant; solo: boolean; handicap: boolean }
-  | { game: 'killer'; settings: KillerSettings };
+  | { game: 'killer'; settings: KillerSettings }
+  | { game: 'clock'; settings: ClockSettings };
 
 /** Règle : son dessin (décoratif) et sa phrase. */
 type Rule = [drawing: (Node | string)[], text: string];
@@ -69,6 +71,7 @@ function openRules(game: RulesGame): void {
 
 function rulesOf(game: RulesGame): Rules {
   if (game.game === 'x01') return x01Rules(game.settings);
+  if (game.game === 'clock') return clockRules(game.settings);
   return game.game === 'killer' ? killerRules(game.settings) : cricketRules(game.variant, game.solo, game.handicap);
 }
 
@@ -104,6 +107,20 @@ function cricketRules(variant: Variant, solo: boolean, handicap: boolean): Rules
       [[mark(low ? 'rule-bad' : 'rule-win', '+20')], low ? t.scoreCutThroat : t.score],
       [[mark('rule-old', '20')], t.dead],
       [[all], low ? t.winCutThroat : t.win],
+    ],
+  };
+}
+
+function clockRules({ fast, bull }: ClockSettings): Rules {
+  const t = fr.clockRules;
+  return {
+    title: fr.gameClockFull,
+    goal: bull ? t.goalBull : t.goal,
+    rules: [
+      [[mark('rule-old', '1'), '2'], t.turn],
+      [[doubleRing()], fast ? t.fast : t.same],
+      ...(bull ? [[[mark('rule-old', '20'), fr.bull], t.bull] as Rule] : []),
+      [[mark('rule-win', bull ? `${fr.bull} !` : '20 !')], fast && !bull ? t.winFast : t.win],
     ],
   };
 }

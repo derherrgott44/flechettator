@@ -230,6 +230,10 @@ export interface DartThrow {
   last: boolean;
   /** Fléchette fêtée d'un « Ho ho ho ! » à l'impact (thème de Noël). */
   ho?: boolean;
+  /** Temps laissé à la fléchette plantée avant de montrer le nouvel état (ms) ; aucun par défaut. */
+  settle?: number;
+  /** Appelée à l'impact, quand `settle` retarde le nouvel état. */
+  onLand?(): void;
   /** Montre le nouvel état (zone allumée, score, finishes) et renvoie l'élément du score. */
   onImpact(): HTMLElement;
   onEnd(): void;
@@ -237,13 +241,13 @@ export interface DartThrow {
 
 /**
  * Une fléchette arrive en vol, se plante et vibre ; le nouvel état s'affiche à
- * l'impact et le score défile, puis elle s'efface. Un raté rebondit et tombe.
+ * l'impact, ou `settle` ms plus tard, et le score défile, puis elle s'efface. Un raté rebondit et tombe.
  * « Ho ho ho ! » s'efface de lui-même, ou avec l'effet si celui-ci finit avant.
  * Renvoie l'arrêt immédiat, sans appel à `onImpact` ni à `onEnd`.
  */
 export function throwDart(
   container: HTMLElement,
-  { dart, color, at: [x, y], from, to, last, ho, onImpact, onEnd }: DartThrow,
+  { dart, color, at: [x, y], from, to, last, ho, settle = 0, onLand, onImpact, onEnd }: DartThrow,
 ): () => void {
   const fx = direct(container, onEnd);
   const el = fx.add(element('div', 'tv-dart', dartSvg(color)));
@@ -252,7 +256,16 @@ export function throwDart(
   el.style.transform = pose(0, 0, DART_TILT);
 
   const land = (): void => {
-    fx.count(onImpact(), from, to)();
+    const show = (): void => {
+      fx.count(onImpact(), from, to)();
+      if (last) fx.wait(HOLD_MS, fx.finish);
+    };
+    if (settle > 0) {
+      onLand?.();
+      fx.wait(settle, show);
+    } else {
+      show();
+    }
     if (dart.segment === 0) {
       fx.animate(
         el,
@@ -267,7 +280,7 @@ export function throwDart(
       ring(fx, [x, y], IMPACT_RADIUS, '#fff', 450);
       fx.animate(el, WOBBLE.map((d) => ({ transform: pose(0, 0, DART_TILT + d) })), { duration: WOBBLE_MS });
       if (!last) {
-        fx.animate(el, [{ opacity: 1 }, { opacity: 0 }], { duration: FADE_MS, delay: FADE_DELAY_MS, fill: 'forwards' });
+        fx.animate(el, [{ opacity: 1 }, { opacity: 0 }], { duration: FADE_MS, delay: Math.max(FADE_DELAY_MS, settle), fill: 'forwards' });
       }
     }
     if (ho) {
@@ -283,7 +296,6 @@ export function throwDart(
         { duration: HO_MS, fill: 'forwards' },
       );
     }
-    if (last) fx.wait(HOLD_MS, fx.finish);
   };
   fx.animate(
     el,

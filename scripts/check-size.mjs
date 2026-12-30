@@ -1,7 +1,9 @@
 /**
  * Budgets de poids : somme des tailles gzip des fichiers de `dist/`, hors
- * `dist/icons/` (les icônes ne comptent pas), séparée en trois :
+ * `dist/icons/` (les icônes ne comptent pas), séparée en quatre :
  * - l'application, code partagé avec la télé compris : moins de 50 Ko ;
+ * - l'écran du Tour de l'horloge (`assets/clock-*`), chargé à part quand on
+ *   joue : moins de 10 Ko ;
  * - ce qui ne sert qu'à la télé (`tv/`, `assets/tv-*`, `assets/peer-*`), sans
  *   les animations du Killer : moins de 50 Ko ;
  * - les animations du Killer (`assets/tv-killer-*`), que la télé charge à
@@ -24,11 +26,14 @@ const DIST_DIR = fileURLToPath(new URL('../dist/', import.meta.url));
 
 /** Budgets maximaux (exclus), en octets. */
 const APP_BUDGET = 50 * 1024;
+const CLOCK_BUDGET = 10 * 1024;
 const TV_BUDGET = 50 * 1024;
 const KILLER_BUDGET = 40 * 1024;
 
 /** Fichiers qui ne servent qu'à la télé (chemins relatifs à `dist/`). */
 const TV_FILE = /^(tv\/|assets\/(tv|peer)-)/;
+/** Écran du Tour de l'horloge, hors du chargement de l'application (noms de ses modules). */
+const CLOCK_FILE = /^assets\/clock-/;
 /** Parmi eux, les animations du Killer (nom donné par vite.config.ts). */
 const KILLER_FILE = /^assets\/tv-killer-/;
 
@@ -76,7 +81,9 @@ function checkBudget(label, files, budget) {
 
 const files = listFiles(DIST_DIR).map((file) => relative(DIST_DIR, file).split(sep).join('/'));
 const tvFiles = files.filter((file) => TV_FILE.test(file));
-const appOk = checkBudget('Application', files.filter((file) => !TV_FILE.test(file)), APP_BUDGET);
+const appOk = checkBudget('Application', files.filter((file) => !TV_FILE.test(file) && !CLOCK_FILE.test(file)), APP_BUDGET);
+const clockFiles = files.filter((file) => CLOCK_FILE.test(file));
+const clockOk = checkBudget('Tour de l’horloge', clockFiles, CLOCK_BUDGET);
 const tvOk = checkBudget('Télé', tvFiles.filter((file) => !KILLER_FILE.test(file)), TV_BUDGET);
 const killerFiles = tvFiles.filter((file) => KILLER_FILE.test(file));
 const killerOk = checkBudget('Animations du Killer', killerFiles, KILLER_BUDGET);
@@ -89,5 +96,8 @@ if (precached.length > 0) console.log(`Fichiers de la télé cités par sw.js : 
 const preloaded = loadedWithApp().filter((file) => TV_FILE.test(file));
 if (preloaded.length > 0) console.log(`Fichiers de la télé chargés avec l'application : ${preloaded.join(', ')} — INTERDIT`);
 
-const budgetsOk = appOk && tvOk && killerOk && killerFiles.length > 0;
+const clockLoaded = loadedWithApp().filter((file) => CLOCK_FILE.test(file));
+if (clockLoaded.length > 0) console.log(`Tour de l’horloge chargé avec l’application : ${clockLoaded.join(', ')} — INTERDIT`);
+
+const budgetsOk = clockLoaded.length === 0 && clockFiles.length > 0 && clockOk && appOk && tvOk && killerOk && killerFiles.length > 0;
 process.exit(budgetsOk && precached.length === 0 && preloaded.length === 0 ? 0 : 1);

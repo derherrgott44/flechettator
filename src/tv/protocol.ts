@@ -14,7 +14,7 @@ import { MAX_NAME_LENGTH } from '../ui/players';
  * changement incompatible, et aussi quand `SCHEMA_VERSION` (format de la
  * partie, transmise telle quelle) change.
  */
-export const TV_PROTOCOL = 3;
+export const TV_PROTOCOL = 4;
 
 /**
  * Silence de l'autre côté au bout duquel la liaison est perdue (ms) : PeerJS ne
@@ -112,7 +112,7 @@ function isTexts(value: unknown, min: number, max: number, length: number): valu
 
 /** Préparation relue de `record`, ou `null` si elle est invalide. */
 function parseSetup({ kind, options, players }: Record<string, unknown>): SetupMessage | null {
-  if (kind !== 'x01' && kind !== 'cricket' && kind !== 'killer') return null;
+  if (kind !== 'x01' && kind !== 'cricket' && kind !== 'killer' && kind !== 'clock') return null;
   if (!isTexts(options, 0, MAX_OPTIONS, MAX_OPTION_LENGTH)) return null;
   if (!isTexts(players, 1, MAX_PLAYERS, MAX_NAME_LENGTH)) return null;
   return { t: 'setup', kind, options, players };

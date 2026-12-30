@@ -18,6 +18,13 @@ const CRICKET: SavedCricket = {
   numbers: classicNumbers(),
   variant: 'cutthroat',
 };
+const CLOCK = {
+  v: SCHEMA_VERSION,
+  game: 'clock',
+  players: ['Tom', 'Léa'],
+  settings: { fast: true, bull: false, starts: [1, 5] },
+  log: [{ kind: 'dart', segment: 1, multiplier: 2 }],
+};
 const KILLER: SavedKiller = {
   v: SCHEMA_VERSION,
   game: 'killer',
@@ -33,8 +40,8 @@ function state(game: unknown) {
 }
 
 describe('parsePhoneMessage', () => {
-  it('relit un état avec une partie X01, de Cricket, de Killer ou sans partie', () => {
-    for (const game of [X01, CRICKET, KILLER, null]) {
+  it('relit un état avec une partie X01, de Cricket, de Killer, d’Horloge ou sans partie', () => {
+    for (const game of [X01, CRICKET, KILLER, CLOCK, null]) {
       expect(parsePhoneMessage(JSON.parse(JSON.stringify(state(game))))).toEqual(state(game));
     }
   });

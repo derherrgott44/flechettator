@@ -49,7 +49,7 @@ export function landingPoint(dart: Dart): [number, number] {
 }
 
 /** Tracé d'une bande dans le secteur de `segment`, ou de l'anneau complet pour le 25 et le bull. */
-function bandPath(segment: number, [inner, outer]: Band): string {
+export function sectorBand(segment: number, [inner, outer]: Band): string {
   if (segment === BULL) {
     // Deux cercles : avec `fill-rule: evenodd`, celui du milieu est un trou.
     const circle = (r: number): string => `M0 ${-r}A${r} ${r} 0 1 1 0 ${r}A${r} ${r} 0 1 1 0 ${-r}Z`;
@@ -65,7 +65,7 @@ function bandPath(segment: number, [inner, outer]: Band): string {
 
 function zoneElement(d: Dart, className: string, bands = bandsOf(d)): SVGGElement {
   const zone = svgElement('g', { class: className });
-  for (const band of bands) zone.append(svgElement('path', { d: bandPath(d.segment, band), 'fill-rule': 'evenodd' }));
+  for (const band of bands) zone.append(svgElement('path', { d: sectorBand(d.segment, band), 'fill-rule': 'evenodd' }));
   return zone;
 }
 

@@ -1,0 +1,215 @@
+/* Tour de l'horloge (src/ui/clock-game.ts), chargé avec son écran : tient sans défilement à 6 joueurs sur 360 × 640 px. */
+.clock {
+  gap: 8px;
+  padding: 8px;
+  text-align: center;
+}
+
+.clock-turn {
+  overflow: hidden;
+  margin: 0;
+  color: var(--color);
+  font-size: 20px;
+  font-weight: bold;
+  line-height: 28px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Numéro visé, lisible depuis la ligne de lancer. */
+.clock-aim {
+  --size: clamp(64px, 17svh, 150px);
+  height: calc(var(--size) * 0.94);
+  color: var(--color);
+  font-size: var(--size);
+  font-weight: 800;
+  line-height: 0.94;
+  font-variant-numeric: tabular-nums;
+}
+
+.clock-aim.word {
+  font-size: calc(var(--size) * 0.62);
+  line-height: calc(var(--size) * 0.94);
+}
+
+.clock-below {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  min-height: 22px;
+  color: #c9ccd4;
+}
+
+.clock-darts {
+  display: flex;
+  gap: 7px;
+}
+
+.clock-darts i {
+  width: 16px;
+  height: 16px;
+  border: 2px solid #9a9da6;
+  border-radius: 50%;
+}
+
+.clock-darts .touched {
+  border-color: var(--color);
+  background: var(--color);
+}
+
+.clock-darts .missed {
+  background: linear-gradient(45deg, transparent 42%, #9a9da6 42% 58%, transparent 58%);
+}
+
+.clock-keys {
+  display: flex;
+  gap: 8px;
+}
+
+.clock-key {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: clamp(56px, 11svh, 84px);
+  padding: 0;
+  font-size: 1.3rem;
+  font-weight: bold;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+/* Quatre touches : « Simple » et « Double » y tiennent. */
+.clock-key:nth-last-child(n + 4),
+.clock-key:nth-last-child(n + 4) ~ .clock-key {
+  font-size: clamp(14px, 4.4vw, 18px);
+}
+
+/* Vert pour une touche, rouge pour un raté. */
+.clock-miss {
+  border-color: var(--mark);
+  background: var(--mark);
+}
+
+.clock-hit {
+  border-color: #1b7f45;
+  background: #1b7f45;
+}
+
+.clock .button:active {
+  filter: brightness(1.4);
+  transform: scale(0.93);
+}
+
+.clock-board {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.clock-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) 52px;
+  gap: 10px;
+  align-items: center;
+  height: 36px;
+  height: clamp(36px, calc((100svh - 380px) / var(--count)), 60px);
+  padding: 0 8px;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  text-align: left;
+}
+
+.clock-row.active {
+  border-color: var(--color);
+  background: #4b4e58;
+}
+
+.clock-row.flash-a {
+  animation: flash-a 250ms ease-out;
+}
+
+.clock-row.flash-b {
+  animation: flash-b 250ms ease-out;
+}
+
+.clock-name {
+  overflow: hidden;
+  font-size: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* « … » à la taille minimale seulement, comme au Killer. */
+.clock-name:not([style*='font-size: 11px']),
+.clock-turn:not([style*='font-size: 11px']) {
+  text-overflow: clip;
+}
+
+/* Avancement : une graduation par numéro. */
+.clock-bar {
+  position: relative;
+  height: 12px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #5b5f6b;
+}
+
+.clock-bar::before {
+  position: absolute;
+  inset: 0;
+  background: var(--color);
+  transform: scaleX(calc(var(--done) / var(--steps)));
+  transform-origin: left;
+  transition: transform 250ms ease-out;
+  content: '';
+}
+
+.clock-bar::after {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0 calc(100% / var(--steps) - 1px),
+    #2b2d33 calc(100% / var(--steps) - 1px) calc(100% / var(--steps))
+  );
+  content: '';
+}
+
+.clock-target {
+  color: var(--color);
+  font-size: 1.4rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* La cible prend de la place : fenêtre plus serrée. */
+.victory-panel:has(> .clock-noon) {
+  gap: 8px;
+  padding-block: 14px;
+}
+
+/* Victoire : la cible où sonne « Midi pile ». */
+.clock-noon {
+  flex: none;
+  width: auto;
+  height: clamp(90px, calc(38svh - 116px), 190px);
+  margin: 0 auto;
+  overflow: visible;
+}
+
+.clock-noon .board-sector.on {
+  fill: var(--color);
+}
+
+.clock-noon .board-number.on {
+  fill: #fff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .clock-bar::before {
+    transition: none;
+  }
+}

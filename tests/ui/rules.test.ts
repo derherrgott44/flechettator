@@ -46,6 +46,17 @@ describe('règles du jeu', () => {
     expect(open({ game: 'cricket', variant: 'standard', solo: true, handicap: false }).text).not.toMatch(/score|autres/);
   });
 
+  it('Tour de l’horloge : règle de base, plus vite, bulle', () => {
+    const base = open({ game: 'clock', settings: { fast: false, bull: false } });
+    expect(base.title).toBe('Tour de l’horloge');
+    expect(base.text).toContain('compte comme un simple');
+    expect(base.text).not.toContain('bulle');
+    const all = open({ game: 'clock', settings: { fast: true, bull: true } });
+    expect(all.goal).toContain('puis la bulle');
+    expect(all.text).toContain('un triple de 3');
+    expect(all.text).not.toContain('dépassant');
+  });
+
   it('Killer : nombre de vies, et doubles seulement', () => {
     expect(open({ game: 'killer', settings: { lives: 5, doublesOnly: false } }).text).toContain('1, 2 ou 3 vies');
     expect(open({ game: 'killer', settings: { lives: 5, doublesOnly: true } }).text).not.toMatch(/simple|triple/);

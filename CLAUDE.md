@@ -6,10 +6,10 @@ Un thème (aujourd'hui Noël, `src/noel.ts`) habille **toute** l'application, su
 
 Avant de terminer un développement qui touche à l'affichage :
 
-1. Vérifier chaque surface concernée avec le thème actif **et** coupé : écrans (accueil, préparation, les trois jeux), fenêtres, annonces de tirage, message de volée, victoire, bandeau de mise à jour ; sur la télé, attente, préparation, tirages, jeux, message de volée, animations et écran final.
+1. Vérifier chaque surface concernée avec le thème actif **et** coupé : écrans (accueil, préparation, les quatre jeux), fenêtres, annonces de tirage, message de volée, victoire, bandeau de mise à jour ; sur la télé, attente, préparation, tirages, jeux, message de volée, animations et écran final.
 2. Réutiliser l'existant plutôt que d'inventer un décor : `src/ui/noel-decor.ts` et `src/noel.css` (commun), `src/tv/noel.ts` (télé). Une fenêtre passe par `openDialog`, une annonce par `showReveal` : elles sont déjà habillées.
 3. Pas de fond gris écrit en dur pour une surface plein écran ou une fenêtre : utiliser `--bg`, que le thème remplace.
-4. Traiter les trois jeux de la même façon.
+4. Traiter les quatre jeux de la même façon.
 5. Compléter `tests/ui/theme.test.ts` et le tableau du cahier `docs/superpowers/specs/2026-12-27-theme-noel-design.md`.
 
 Le décor reste discret : aucun texte recouvert, aucun toucher capté, immobile si l'appareil demande de réduire les animations, budgets de poids respectés (`npm run check-size`).

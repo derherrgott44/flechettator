@@ -11,12 +11,14 @@ import {
 import { BULL, type Target, type Variant } from '../cricket/types';
 import { fr } from '../i18n/fr';
 import { isNoelOn } from '../noel';
+import type { ClockSettings } from '../clock/types';
 import type { KillerLives, KillerSettings } from '../killer/types';
 import { TAP_VIBRATION_MS, vibrate } from '../platform';
 import {
   forgetPlayer,
   loadGameKind,
   loadHandicaps,
+  loadClockSettings,
   loadKillerSettings,
   loadNumbersSettings,
   loadRandomOrder,
@@ -27,6 +29,8 @@ import {
   saveGame,
   saveGameKind,
   saveHandicaps,
+  saveClockGame,
+  saveClockSettings,
   saveKillerGame,
   saveKillerSettings,
   saveNumbersSettings,
@@ -51,7 +55,7 @@ import { drawOrder, drawPlayers } from './draw';
 import { handicapSummary, openHandicap, startValues } from './handicap';
 import { announceNumbers } from './killer-numbers';
 import { MAX_NAME_LENGTH, duplicateIndices, moveItem, nameKey, normalizeNames } from './players';
-import { navigate } from './router';
+import { loadClock, navigate } from './router';
 import { type RulesGame, rulesButton } from './rules';
 import { snowEdge } from './noel-decor';
 
@@ -112,11 +116,24 @@ export function startKillerGame(
   navigate('game');
 }
 
+/**
+ * Lance un Tour de l'horloge avec les réglages `settings`. Noms nettoyés,
+ * contrôlés et mémorisés comme dans {@link startGame}.
+ */
+export function startClockGame(players: string[], settings: ClockSettings): void {
+  const names = normalizeNames(players);
+  if (names.some((name) => name === '') || duplicateIndices(names).size > 0) return;
+  rememberPlayers(names);
+  saveClockGame({ players: names, settings, log: [] });
+  navigate('game');
+}
+
 /** Libellés du sélecteur « Jeu », dans l'ordre d'affichage. */
 const GAME_KIND_LABELS: Record<GameKind, string> = {
   x01: fr.gameX01,
   cricket: fr.gameCricket,
   killer: fr.gameKiller,
+  clock: fr.gameClock,
 };
 
 /** Libellés du sélecteur « Variante », dans l'ordre d'affichage. */
@@ -176,8 +193,8 @@ export function numbersForStart(
  * priorité : un nom manquant (un nom fait d'espaces ne compte pas), un nom en
  * double, puis, selon le jeu, une sélection « Au choix » qui n'a pas 7 cases
  * (Cricket) ou un départ libre vide ou hors de 2 à 9999 (X01) ; `null` si tout
- * est valide. Le Killer n'ajoute aucun contrôle : ses réglages ont toujours une
- * valeur valide, et ceux des autres jeux, mémorisés, ne le bloquent pas.
+ * est valide. Le Killer et le Tour de l'horloge n'ajoutent aucun contrôle : leurs
+ * réglages ont toujours une valeur valide, et ceux des autres jeux, mémorisés, ne le bloquent pas.
  */
 function startProblem(
   players: string[],
@@ -195,7 +212,7 @@ function startProblem(
 }
 
 /**
- * Écran de préparation : choix du jeu (Cricket, 301 / 501 ou Killer ;
+ * Écran de préparation : choix du jeu (301 / 501, Cricket, Killer ou Horloge ;
  * évolutions V1.6 et V1.12), nombre de joueurs (1 à 6, 2 à 6 au Killer), un
  * champ par joueur, puces des joueurs récents (appui long pour en supprimer un),
  * réordonnancement (glisser-déposer, ↑/↓), case « Ordre aléatoire », choix
@@ -217,6 +234,9 @@ function startProblem(
  * désactivé ; s'il était choisi, on passe à 2, et on y reste en revenant à un
  * autre jeu. « Commencer » tire et annonce les numéros
  * ({@link announceNumbers}), après l'ordre s'il est tiré au sort.
+ *
+ * Au Tour de l'horloge s'affichent deux cases, « Doubles et triples avancent plus
+ * vite » et « Finir par la bulle », mémorisées à chaque changement.
  *
  * « Commencer » reste désactivé tant qu'un joueur n'a pas de nom ou que deux
  * joueurs ont le même nom (champs concernés signalés, puce d'un joueur récent
@@ -255,6 +275,7 @@ export function render(root: HTMLElement): void {
   let gameKind = loadGameKind();
   let x01 = loadX01Preferences();
   let killer = loadKillerSettings();
+  let clock = loadClockSettings();
   let handicaps = loadHandicaps();
   /**
    * Éléments mis à jour à chaque saisie sans redessiner l'écran (le champ en
@@ -269,9 +290,10 @@ export function render(root: HTMLElement): void {
   /** Bouton « Handicap » et son résumé ; absent en solo. */
   let handicapButton: { el: HTMLButtonElement; summary: HTMLElement } | null = null;
 
-  /** Départ commun du jeu choisi : score (`null` si le départ libre n'est pas valable), touches pour fermer ou vies. */
+  /** Départ commun du jeu choisi : score (`null` si le départ libre n'est pas valable), touches pour fermer, vies ou premier numéro. */
   const commonStart = (): number | null => {
     if (gameKind === 'x01') return startFromPreferences(x01);
+    if (gameKind === 'clock') return 1;
     return gameKind === 'cricket' ? USUAL_CLOSE : killer.lives;
   };
 
@@ -289,6 +311,10 @@ export function render(root: HTMLElement): void {
     ];
     if (gameKind === 'killer') {
       return [fr.livesLeft(killer.lives), killer.doublesOnly ? fr.killerDoublesOnly : fr.killerAllHits, ...order];
+    }
+    if (gameKind === 'clock') {
+      const rules = [...(clock.fast ? [fr.tvClockFast] : []), ...(clock.bull ? [fr.tvClockBull] : [])];
+      return [...(rules.length > 0 ? rules : [fr.tvClockPlain]), ...order];
     }
     if (gameKind === 'cricket') {
       return [VARIANT_LABELS[variantForStart(variant, count)], TV_NUMBERS_LABELS[numbers.mode], ...order];
@@ -396,6 +422,11 @@ export function render(root: HTMLElement): void {
       startX01Game(players, { start: startScore, doubleIn, doubleOut, ...(starts && { starts }) });
       return;
     }
+    if (gameKind === 'clock') {
+      const starts = startValues('clock', 1, players, handicaps.clock);
+      startClockGame(players, { ...clock, ...(starts && { starts }) });
+      return;
+    }
     const closes = startValues('cricket', USUAL_CLOSE, players, handicaps.cricket);
     startGame(players, numbersForStart(numbers), variantForStart(variant, count), closes);
   };
@@ -433,7 +464,7 @@ export function render(root: HTMLElement): void {
   };
 
   /**
-   * Bloc « Jeu » : sélecteur 301 / 501, Cricket ou Killer, mémorisé à chaque
+   * Bloc « Jeu » : sélecteur 301 / 501, Cricket, Killer ou Horloge, mémorisé à chaque
    * changement. Les joueurs saisis ne bougent pas ; leur nombre augmente s'il
    * ne suffit pas au jeu choisi ({@link minPlayers}).
    */
@@ -464,6 +495,7 @@ export function render(root: HTMLElement): void {
   /** Jeu choisi et ses réglages, pour ses règles ; 501 si le départ libre n'est pas valable. */
   const currentRules = (): RulesGame => {
     if (gameKind === 'killer') return { game: 'killer', settings: killer };
+    if (gameKind === 'clock') return { game: 'clock', settings: clock };
     if (gameKind === 'cricket') return { game: 'cricket', variant: variantForStart(variant, count), solo: count === 1, handicap: handicapText() !== '' };
     const { doubleIn, doubleOut } = x01;
     return { game: 'x01', settings: { start: startFromPreferences(x01) ?? 501, doubleIn, doubleOut } };
@@ -476,8 +508,8 @@ export function render(root: HTMLElement): void {
     draw();
   };
 
-  /** Case à cocher d'un réglage X01 (entrée ou sortie double). */
-  const x01Checkbox = (
+  /** Case à cocher d'un réglage du jeu (entrée ou sortie double au 301, réglages de l'horloge). */
+  const optionCheckbox = (
     className: string,
     label: string,
     checked: boolean,
@@ -532,10 +564,10 @@ export function render(root: HTMLElement): void {
       startGroup.append(custom);
     }
 
-    const doubleIn = x01Checkbox('double-in', fr.doubleIn, x01.doubleIn, (checked) =>
+    const doubleIn = optionCheckbox('double-in', fr.doubleIn, x01.doubleIn, (checked) =>
       changeX01({ ...x01, doubleIn: checked }),
     );
-    const doubleOut = x01Checkbox('double-out', fr.doubleOut, x01.doubleOut, (checked) =>
+    const doubleOut = optionCheckbox('double-out', fr.doubleOut, x01.doubleOut, (checked) =>
       changeX01({ ...x01, doubleOut: checked }),
     );
 
@@ -574,6 +606,18 @@ export function render(root: HTMLElement): void {
     });
     handicapButton = { el, summary };
     return [el];
+  };
+
+  /** Réglages du Tour de l'horloge : deux cases, mémorisées à chaque changement. L'écran de jeu est chargé d'avance. */
+  const clockBlock = (): HTMLElement[] => {
+    loadClock().catch(() => {});
+    const option = (name: 'fast' | 'bull', label: string): HTMLElement =>
+      optionCheckbox(`clock-${name}`, label, clock[name], (checked) => {
+        clock = { ...clock, [name]: checked };
+        saveClockSettings(clock);
+        draw();
+      });
+    return [option('fast', fr.clockFast), option('bull', fr.clockBull), ...handicapBlock()];
   };
 
   /** Mémorise les réglages du Killer modifiés puis redessine l'écran. */
@@ -806,6 +850,7 @@ export function render(root: HTMLElement): void {
 
     if (gameKind === 'x01') screen.append(...x01Block());
     else if (gameKind === 'killer') screen.append(...killerBlock());
+    else if (gameKind === 'clock') screen.append(...clockBlock());
     else screen.append(variantBlock(), numbersBlock(), ...handicapBlock());
 
     const startButton = button(fr.start, 'button start-game');

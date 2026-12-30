@@ -92,7 +92,7 @@ describe('préparation', () => {
   });
 
   it('retrouve le handicap d’un joueur à la préparation suivante', () => {
-    saveHandicaps({ x01: new Map([['léa', -100]]), cricket: new Map(), killer: new Map() });
+    saveHandicaps({ x01: new Map([['léa', -100]]), cricket: new Map(), killer: new Map(), clock: new Map() });
     prepare('x01', ['léa', 'Max']);
     expect(summary()).toBe('léa −100');
     $('[data-kind="killer"]').click();
@@ -136,13 +136,13 @@ describe('préparation', () => {
   });
 
   it('« Tout le monde à égalité » ne remet à zéro que les joueurs présents', () => {
-    saveHandicaps({ x01: new Map([['léa', -100], ['absent', -50]]), cricket: new Map(), killer: new Map([['léa', -1]]) });
+    saveHandicaps({ x01: new Map([['léa', -100], ['absent', -50]]), cricket: new Map(), killer: new Map([['léa', -1]]), clock: new Map() });
     prepare('x01', ['Tom', 'Léa']);
     $('.handicap').click();
     $('#handicap-reset').click();
     expect(values()).toEqual(['501', '501']);
     expect(document.querySelector('.dialog')).not.toBeNull();
-    expect(loadHandicaps()).toEqual({ x01: new Map([['absent', -50]]), cricket: new Map(), killer: new Map([['léa', -1]]) });
+    expect(loadHandicaps()).toEqual({ x01: new Map([['absent', -50]]), cricket: new Map(), killer: new Map([['léa', -1]]), clock: new Map() });
   });
 
   it('attend des noms et un départ valables ; absent en solo', () => {
@@ -178,7 +178,7 @@ describe('préparation', () => {
     });
     saveRandomOrder(true);
     localStorage.setItem('flechettator.x01', JSON.stringify({ preset: 501, doubleIn: true, doubleOut: true }));
-    saveHandicaps({ x01: new Map([['léa', -100]]), cricket: new Map(), killer: new Map() });
+    saveHandicaps({ x01: new Map([['léa', -100]]), cricket: new Map(), killer: new Map(), clock: new Map() });
     prepare('x01', ['Tom', 'Léa']);
     await Promise.resolve();
     expect(received.at(-1)!.options).toEqual(['Départ 501', 'Entrée double', 'Sortie double', 'Handicap', 'Ordre au sort']);
@@ -231,7 +231,7 @@ describe('parties', () => {
 
   it('des handicaps mémorisés illisibles sont ignorés', () => {
     localStorage.setItem('flechettator.handicaps', JSON.stringify({ x01: { léa: -100, tom: 'x', max: 0 }, killer: 3 }));
-    expect(loadHandicaps()).toEqual({ x01: new Map([['léa', -100]]), cricket: new Map(), killer: new Map() });
+    expect(loadHandicaps()).toEqual({ x01: new Map([['léa', -100]]), cricket: new Map(), killer: new Map(), clock: new Map() });
   });
 
   it('« Rejouer » avec l’ordre aléatoire laisse à chacun son handicap', async () => {
@@ -259,7 +259,7 @@ describe('parties', () => {
     vi.useFakeTimers();
     try {
       saveRandomOrder(true);
-      saveHandicaps({ x01: new Map(), cricket: new Map(), killer: new Map([['tom', -4]]) });
+      saveHandicaps({ x01: new Map(), cricket: new Map(), killer: new Map([['tom', -4]]), clock: new Map() });
       prepare('killer', ['Léa', 'Tom']);
       vi.spyOn(Math, 'random').mockReturnValue(0);
       $('.start-game').click();

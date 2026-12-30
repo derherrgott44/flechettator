@@ -43,6 +43,8 @@ export default defineConfig(({ command }) => ({
     __APP_VERSION__: JSON.stringify(appVersion() + (command === 'serve' ? '-dev' : '')),
   },
   build: {
+    // Sans ce complément (0,4 Ko), un navigateur ancien charge les mêmes fichiers, un peu moins tôt.
+    modulePreload: { polyfill: false },
     rolldownOptions: {
       input: { index: 'index.html', tv: 'tv/index.html' },
       output: {

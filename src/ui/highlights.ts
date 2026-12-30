@@ -1,4 +1,5 @@
 import { fr } from '../i18n/fr';
+import type { ClockState } from '../clock/types';
 import { computeKiller } from '../killer/engine';
 import type { SavedKiller, SavedX01 } from '../storage';
 import { computeX01 } from '../x01/engine';
@@ -50,6 +51,15 @@ export function killerHighlights({
     (event.target === event.player ? own : taken)[event.player] += event.lost;
   }
   return [...leader(fr.livesTaken, players, taken), ...leader(fr.ownLives, players, own)];
+}
+
+/** Temps forts d'un Tour de l'horloge gagné : tours joués par le gagnant et plus longue série de touches. */
+export function clockHighlights(players: string[], state: ClockState): Highlight[] {
+  const turns = Math.ceil(state.players[state.winner ?? 0].thrown / 3);
+  return [
+    { label: fr.clockTurns, who: '', value: String(turns) },
+    ...leader(fr.clockStreak, players, state.players.map(({ best }) => best)),
+  ];
 }
 
 /**

@@ -5,9 +5,11 @@ import { fr } from '../i18n/fr';
 import { applyNoel, isNoelSeason } from '../noel';
 import { computeKiller, isKillerHit, ranking } from '../killer/engine';
 import type { KillerState } from '../killer/types';
-import { SCHEMA_VERSION, type SavedCricket, type SavedGame, type SavedKiller, type SavedX01 } from '../storage';
+import { isClockDart } from '../clock/engine';
+import type { ClockState } from '../clock/types';
+import { SCHEMA_VERSION, type SavedClock, type SavedCricket, type SavedGame, type SavedKiller, type SavedX01 } from '../storage';
 import { fitText } from '../ui/fit';
-import { type Highlight, killerHighlights, x01Highlights } from '../ui/highlights';
+import { type Highlight, clockHighlights, killerHighlights, x01Highlights } from '../ui/highlights';
 import { PLAYER_COLORS } from '../ui/player-colors';
 import { praiseFor, showVolley, volleyMessageMs } from '../ui/volley-effects';
 import { formatAverage } from '../ui/x01-game';
@@ -15,6 +17,7 @@ import { MAX_VOLLEY, computeX01, isValidDart } from '../x01/engine';
 import { finishLabel, suggestFinishes } from '../x01/finish';
 import type { Dart, X01State } from '../x01/types';
 import { celebrate, pickCelebration } from './celebrations';
+import { blinkZone, clockBody, clockState, playNoon } from './clock';
 import { element } from './dom';
 import { showDraw } from './draw';
 import { canAnimate, landingSpot, throwDart, traceMark } from './effects';
@@ -52,6 +55,10 @@ const DESIGN_WIDTH = 960;
 const DESIGN_HEIGHT = 540;
 /** Nombre de fléchettes d'une volée. */
 const DARTS_PER_VOLLEY = 3;
+/** Tour de l'horloge : temps entre l'impact et le passage de la couleur au numéro suivant (ms). */
+const CLOCK_SETTLE_MS = 900;
+/** Dernier numéro du Tour de l'horloge avant la bulle. */
+const LAST_NUMBER = 20;
 /** Taille en dessous de laquelle un texte ajusté n'est plus réduit (px). */
 const MIN_FONT_PX = 14;
 /** Un score plus long que ce nombre de chiffres est écrit plus petit. */
@@ -97,6 +104,17 @@ function gameTitle(game: SavedGame): { title: string; tags: string[] } {
         fr.livesLeft(lives),
         ...(doublesOnly ? [fr.killerDoublesOnly] : []),
         ...(startLives ? [fr.handicap] : []),
+      ],
+    };
+  }
+  if (game.game === 'clock') {
+    const { fast, bull, starts } = game.settings;
+    return {
+      title: fr.gameClockFull,
+      tags: [
+        ...(fast ? [fr.tvClockFast] : []),
+        ...(bull ? [fr.tvClockBull] : []),
+        ...(starts ? [fr.handicap] : []),
       ],
     };
   }
@@ -279,6 +297,13 @@ function finalResult(game: SavedGame): FinalResult | null {
     const cards = players.map((p, player) => ({ player, text: String(p.remaining) }));
     return { winner, title: fr.finalScoresX01, cards, highlights: x01Highlights(game) };
   }
+  if (game.game === 'clock') {
+    const state = clockState(game);
+    const { winner, players } = state;
+    if (winner === null) return null;
+    const cards = players.map(({ target }, player) => ({ player, text: player === winner ? '✓' : fr.clockTarget(target) }));
+    return { winner, title: fr.clockReached, cards, highlights: clockHighlights(game.players, state) };
+  }
   const { winner, players } = cricketState(game);
   if (winner === null) return null;
   const cards = players.map((p, player) => ({ player, text: String(p.score) }));
@@ -376,6 +401,9 @@ function fitAll(container: HTMLElement): void {
  * (nouvelle version mise en ligne), la page se recharge une fois (`reload`),
  * mais jamais tant qu'une partie ou un tirage est affiché.
  *
+ * Au Tour de l'horloge, la fléchette gagnante est suivie de « Midi pile », qui
+ * tient lieu d'animation de victoire.
+ *
  * Une partie en préparation s'affiche à la place du message d'attente, tant que
  * le téléphone est relié.
  *
@@ -400,7 +428,7 @@ export function createTvScreen(root: HTMLElement, reload: () => void = () => loc
   let dealt: SavedKiller | null = null;
   /** Animations du Killer ; `null` tant qu'elles ne sont pas chargées. */
   let scenes: Scenes | null = null;
-  /** Une animation du Killer occupe tout l'écran. */
+  /** Une animation du Killer, ou « Midi pile », occupe tout l'écran. */
   let fullscreen = false;
   /** Partie d'avant les derniers « Corriger » : la suivre à nouveau est un « Rétablir ». */
   let corrected: SavedGame | null = null;
@@ -581,7 +609,8 @@ export function createTvScreen(root: HTMLElement, reload: () => void = () => loc
     const top = element('div', 'tv-stage', element('div', 'tv-header tv-victory-banner', banner));
     place(el, top);
     fitAll(el);
-    if (!live) return;
+    // Le Tour de l'horloge a déjà joué sa fin, « Midi pile ».
+    if (!live || (saved.game === 'clock' && canAnimate())) return;
     celebrating = true;
     stopCelebration = celebrate(el, {
       kind: pickCelebration(Math.random, decor !== null),
@@ -629,6 +658,7 @@ export function createTvScreen(root: HTMLElement, reload: () => void = () => loc
 
   const bodyOf = (saved: SavedGame): HTMLElement => {
     if (saved.game === 'killer') return killerBody(saved.players, killerState(saved), saved.settings);
+    if (saved.game === 'clock') return clockBody(saved, clockState(saved));
     return saved.game === 'x01'
       ? x01Body(saved, x01State(saved), decor !== null)
       : cricketBody(saved, cricketState(saved));
@@ -689,6 +719,58 @@ export function createTvScreen(root: HTMLElement, reload: () => void = () => loc
         return body.querySelector<HTMLElement>('.current .tv-score')!;
       },
       onEnd: () => endEffect(saved, last),
+    });
+  };
+
+  /**
+   * Fléchette du Tour de l'horloge, comme au 301 / 501 : elle vole vers le numéro
+   * visé. Le numéro touché clignote, puis le nouvel état apparaît ; tout de suite
+   * pour un raté. Celle qui finit le tour laisse
+   * d'abord le joueur à l'écran ; celle qui gagne est suivie de « Midi pile ».
+   */
+  const playClock = (saved: SavedClock, dart: Dart, before: ClockState): void => {
+    const state = clockState(saved);
+    const player = before.current;
+    const won = state.winner !== null;
+    const last = won || state.darts.length === 0;
+    const body = showBefore(withLog(saved, saved.log.length - 1));
+    const next = clockBody(saved, last && !won ? { ...state, current: player, darts: [...before.darts, dart] } : state);
+    const at = prepare(next, (stage) => landingSpot(stage, next.querySelector('.tv-target')!, dart));
+    const to = state.players[player].target;
+    // Seuls des numéros défilent, pas « Bulle » ni « ✓ ».
+    const counts = !won && to <= LAST_NUMBER;
+    stopEffect = throwDart(view, {
+      dart,
+      color: PLAYER_COLORS[player],
+      at,
+      last,
+      from: counts ? before.players[player].target : 0,
+      to: counts ? to : 0,
+      settle: dart.segment === 0 ? 0 : CLOCK_SETTLE_MS,
+      onLand() {
+        morph(body, clockBody(saved, { ...before, darts: [...before.darts, dart] }));
+        blinkZone(body);
+      },
+      onImpact() {
+        morph(body, next);
+        return body.querySelector<HTMLElement>('.current .tv-score')!;
+      },
+      onEnd() {
+        if (!won) {
+          endEffect(saved, last);
+          return;
+        }
+        fullscreen = true;
+        updateSnow();
+        const stop = playNoon(body, saved.players[player], PLAYER_COLORS[player], () => {
+          fullscreen = false;
+          endEffect(saved, true);
+        });
+        stopEffect = () => {
+          fullscreen = false;
+          stop();
+        };
+      },
     });
   };
 
@@ -777,6 +859,12 @@ export function createTvScreen(root: HTMLElement, reload: () => void = () => loc
       }
       stopAll();
       playKiller(saved, before, scenes);
+    } else if (saved.game === 'clock') {
+      const dart = saved.log.at(-1)!;
+      const before = clockState(withLog(saved, saved.log.length - 1));
+      if (!isClockDart(before, dart)) return false;
+      stopAll();
+      playClock(saved, dart, before);
     } else if (saved.game === 'x01') {
       const entry = saved.log.at(-1)!;
       const before = x01State(withLog(saved, saved.log.length - 1));
@@ -886,7 +974,9 @@ export function createTvScreen(root: HTMLElement, reload: () => void = () => loc
       }
       const redo = isRedo(next, message.live);
       game = next;
-      if (message.live && !redo && game && play(game)) return;
+      // Au Tour de l'horloge, « Midi pile » suit la fléchette : une victoire rétablie, ou refaite à l'identique, la rejoue.
+      const noon = game?.game === 'clock' && clockState(game).winner !== null;
+      if (message.live && (!redo || noon) && game && play(game)) return;
       render(message.live);
     },
     draw(message) {

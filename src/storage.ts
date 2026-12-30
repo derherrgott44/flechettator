@@ -10,16 +10,18 @@ import {
   type NumbersMode,
 } from './cricket/numbers';
 import { VARIANTS, type Mark, type Target, type Variant } from './cricket/types';
+import type { ClockSettings } from './clock/types';
 import type { KillerEntry, KillerLives, KillerSettings } from './killer/types';
 import { MAX_START, MIN_START } from './x01/engine';
-import { X01_INPUTS, type X01Entry, type X01Input, type X01Settings } from './x01/types';
+import { X01_INPUTS, type Dart, type X01Entry, type X01Input, type X01Settings } from './x01/types';
 
 /**
  * Version du format de sauvegarde ; à incrémenter à chaque changement incompatible.
  * v2 (évolution V1.4) : ajout des numéros de la partie (`numbers`).
  * v3 (évolution V1.5) : ajout de la variante de la partie (`variant`).
  * v4 (évolution 301 / 501) : ajout du jeu de la partie (`game`), Cricket ou X01.
- * v5 (évolution Killer) : ajout du jeu Killer ; Cricket et X01 inchangés.
+ * v5 (évolution Killer) : ajout du jeu Killer ; Cricket et X01 inchangés. Le Tour
+ * de l'horloge s'y est ajouté sans changer les autres jeux.
  */
 export const SCHEMA_VERSION = 5;
 
@@ -31,6 +33,7 @@ const VARIANT_KEY = 'flechettator.variant';
 const GAME_KIND_KEY = 'flechettator.gameKind';
 const X01_KEY = 'flechettator.x01';
 const KILLER_KEY = 'flechettator.killer';
+const CLOCK_KEY = 'flechettator.clock';
 const HANDICAPS_KEY = 'flechettator.handicaps';
 const TV_CODE_KEY = 'flechettator.tvCode';
 const TV_HOST_CODE_KEY = 'flechettator.tvHostCode';
@@ -46,8 +49,11 @@ const MAX_KILLER_NUMBER = 20;
 /** Plus grand nombre de vies d'un joueur de Killer. */
 const MAX_KILLER_LIVES = 5;
 
-/** Jeu d'une partie : Cricket, X01 (301, 501, 701 ou départ libre) ou Killer. */
-export type GameKind = 'cricket' | 'x01' | 'killer';
+/** Plus grand premier numéro d'un joueur au Tour de l'horloge, avec un handicap. */
+export const MAX_CLOCK_START = 15;
+
+/** Jeu d'une partie : Cricket, X01 (301, 501, 701 ou départ libre), Killer ou Tour de l'horloge. */
+export type GameKind = 'cricket' | 'x01' | 'killer' | 'clock';
 
 /**
  * Partie de Cricket telle que stockée : noms des joueurs, journal des marques,
@@ -86,8 +92,17 @@ export interface SavedKiller {
   log: KillerEntry[];
 }
 
+/** Partie de Tour de l'horloge telle que stockée : noms des joueurs, réglages et fléchettes, ratées comprises. */
+export interface SavedClock {
+  v: number;
+  game: 'clock';
+  players: string[];
+  settings: ClockSettings;
+  log: Dart[];
+}
+
 /** Partie en cours telle que stockée ; `game` indique le jeu. */
-export type SavedGame = SavedCricket | SavedX01 | SavedKiller;
+export type SavedGame = SavedCricket | SavedX01 | SavedKiller | SavedClock;
 
 /**
  * Réglages X01 mémorisés sur l'appareil : départ proposé (301, 501, 701 ou
@@ -237,6 +252,20 @@ export function isKillerNumbers(value: unknown, playerCount: number): value is n
   );
 }
 
+/** Premier numéro d'un joueur valide au Tour de l'horloge : entier de 1 à 15. */
+function isClockStart(value: unknown): boolean {
+  return Number.isInteger(value) && (value as number) >= 1 && (value as number) <= MAX_CLOCK_START;
+}
+
+/** Réglages d'une partie de Tour de l'horloge à `playerCount` joueurs, ou `null` s'ils sont invalides. */
+function readClockSettings(value: unknown, playerCount: number): ClockSettings | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const { fast, bull, starts } = value as Record<string, unknown>;
+  if (typeof fast !== 'boolean' || typeof bull !== 'boolean') return null;
+  if (starts === undefined) return { fast, bull };
+  return isHandicapList(starts, playerCount, isClockStart) ? { fast, bull, starts } : null;
+}
+
 /** Nombre de touches pour fermer un numéro valide, handicap compris : entier de 2 à 5. */
 function isClose(value: unknown): boolean {
   return Number.isInteger(value) && (value as number) >= 2 && (value as number) <= 5;
@@ -304,6 +333,12 @@ export function saveKillerGame(game: Omit<SavedKiller, 'v' | 'game'>): void {
   writeItem(GAME_KEY, JSON.stringify(saved));
 }
 
+/** Enregistre la partie de Tour de l'horloge en cours en y ajoutant la version du schéma et le jeu. */
+export function saveClockGame({ players, settings, log }: Omit<SavedClock, 'v' | 'game'>): void {
+  const saved: SavedClock = { v: SCHEMA_VERSION, game: 'clock', players, settings, log };
+  writeItem(GAME_KEY, JSON.stringify(saved));
+}
+
 /**
  * Partie au format courant ({@link SCHEMA_VERSION}), ou `null` si sa version
  * ou sa structure est invalide. Sans effet sur la sauvegarde : sert à
@@ -327,6 +362,10 @@ export function parseSavedGame(value: unknown): SavedGame | null {
     const { numbers } = record;
     if (!settings || players.length < MIN_KILLER_PLAYERS || !isKillerNumbers(numbers, players.length)) return null;
     return { v, game, players, numbers, settings, log: objectEntries<KillerEntry>(log) };
+  }
+  if (game === 'clock') {
+    const settings = readClockSettings(record.settings, players.length);
+    return settings && { v, game, players, settings, log: objectEntries<Dart>(log) };
   }
   if (game !== 'cricket') return null;
   const numbers = readGameNumbers(record.numbers);
@@ -379,6 +418,8 @@ function toCurrentFormat(record: Record<string, unknown>): Record<string, unknow
  *   (`settings.input`) encore présent est ignoré ;
  * - Killer à 1 joueur, dont les numéros ({@link isKillerNumbers}) ou les
  *   réglages sont invalides → `none` (sauvegarde conservée) ;
+ * - Tour de l'horloge dont les réglages sont invalides → `none` (sauvegarde
+ *   conservée) ;
  * - autre version → `incompatible`, et la sauvegarde est effacée (l'appel
  *   suivant renvoie donc `none`).
  *
@@ -492,7 +533,7 @@ export function saveVariant(variant: Variant): void {
 /** Jeu choisi à la préparation ; absent ou invalide → 301. */
 export function loadGameKind(): GameKind {
   const data = readJson(GAME_KIND_KEY);
-  return data === 'cricket' || data === 'killer' ? data : 'x01';
+  return data === 'cricket' || data === 'killer' || data === 'clock' ? data : 'x01';
 }
 
 /** Mémorise le jeu choisi à la préparation (à chaque changement). */
@@ -564,6 +605,18 @@ export function saveKillerSettings(settings: KillerSettings): void {
   writeItem(KILLER_KEY, JSON.stringify(settings));
 }
 
+/** Réglages du Tour de l'horloge de la préparation ; ce qui est absent ou invalide → règle de base (`false`). */
+export function loadClockSettings(): ClockSettings {
+  const data = readJson(CLOCK_KEY);
+  const { fast, bull } = typeof data === 'object' && data !== null ? (data as Record<string, unknown>) : {};
+  return { fast: fast === true, bull: bull === true };
+}
+
+/** Mémorise les réglages du Tour de l'horloge de la préparation (à chaque changement). */
+export function saveClockSettings(settings: ClockSettings): void {
+  writeItem(CLOCK_KEY, JSON.stringify(settings));
+}
+
 /** Handicaps d'un jeu : écart de chaque joueur avec le départ commun, par nom (`nameKey`). */
 export type Gaps = ReadonlyMap<string, number>;
 
@@ -572,6 +625,7 @@ export interface Handicaps {
   x01: Gaps;
   cricket: Gaps;
   killer: Gaps;
+  clock: Gaps;
 }
 
 /** Handicaps mémorisés ; ce qui est absent ou n'est pas un entier non nul est ignoré. */
@@ -584,15 +638,21 @@ export function loadHandicaps(): Handicaps {
         ([, gap]) => Number.isInteger(gap) && gap !== 0,
       ),
     );
-  return { x01: read(stored.x01), cricket: read(stored.cricket), killer: read(stored.killer) };
+  return {
+    x01: read(stored.x01),
+    cricket: read(stored.cricket),
+    killer: read(stored.killer),
+    clock: read(stored.clock),
+  };
 }
 
 /** Mémorise les handicaps (à chaque changement). */
-export function saveHandicaps({ x01, cricket, killer }: Handicaps): void {
+export function saveHandicaps({ x01, cricket, killer, clock }: Handicaps): void {
   const stored = {
     x01: Object.fromEntries(x01),
     cricket: Object.fromEntries(cricket),
     killer: Object.fromEntries(killer),
+    clock: Object.fromEntries(clock),
   };
   writeItem(HANDICAPS_KEY, JSON.stringify(stored));
 }

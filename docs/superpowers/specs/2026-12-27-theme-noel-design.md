@@ -28,6 +28,7 @@ Décor de fêtes sur le téléphone et la télé, validé par le PO sur maquette
 - **301 et assimilés** : couronne de sapin et boules autour de la cible, dont la taille, la place et les couleurs ne changent pas. Les suggestions de finish restent lisibles.
 - **Cricket** : neige immobile sur le bord haut de la grille, sans toucher les numéros.
 - **Killer** : neige immobile sur le bord haut de chaque carte.
+- **Tour de l'horloge** *(30/12/2026)* : fond de nuit et guirlande, comme les autres jeux ; la neige s'arrête pendant « Midi pile ». Sur le téléphone, neige sur le bord de l'écran, bonnet et décor complet à la victoire.
 - **Bull (50)** : à l'impact d'une fléchette dans le bull, en 301 et assimilés, « Ho ho ho ! » en grand pendant 1,2 s au plus. Il cède la place au message de volée, et n'apparaît pas sur la fléchette gagnante, un bust ou une correction.
 - **Victoire** : une quatrième animation, le traîneau, rejoint les trois autres dans le tirage au hasard. Il passe devant la lune, lâche des cadeaux qui restent au sol, le nom du gagnant surgit, puis l'écran final s'affiche.
 

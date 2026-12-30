@@ -18,6 +18,7 @@ const GAMES: readonly [GameKind, string][] = [
   ['x01', fr.gameX01],
   ['cricket', fr.gameCricket],
   ['killer', fr.gameKiller],
+  ['clock', fr.gameClock],
 ];
 
 /** Place des cartes des joueurs (px) : zone, écart entre deux cartes et hauteur maximale. */
@@ -57,7 +58,7 @@ function matchCards(cards: readonly Card[], names: readonly string[]): (Card | n
 }
 
 /**
- * Crée l'affiche, avec `logo` dans son en-tête : les trois jeux, dont celui
+ * Crée l'affiche, avec `logo` dans son en-tête : les jeux, dont celui
  * choisi en surbrillance, ses réglages, et une carte par joueur à sa couleur.
  * Tout bouge par `transform`, pour rester fluide sur un Fire Stick. Avec
  * `noel`, de la neige est posée sur les jeux et un bonnet suit celui choisi.

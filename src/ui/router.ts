@@ -8,12 +8,24 @@ import { render as renderX01 } from './x01-game';
 
 export type Screen = 'home' | 'setup' | 'game';
 
+/** Charge l'écran du Tour de l'horloge, à part pour alléger l'ouverture de l'application. */
+export const loadClock = () => import('./clock-game');
+
+/** Écran du Tour de l'horloge, une fois chargé et si on l'attend toujours ; introuvable → accueil, partie gardée. */
+async function renderClock(root: HTMLElement): Promise<void> {
+  const clock = await loadClock().catch(() => null);
+  if (current !== 'game' || root.childElementCount > 0) return;
+  if (clock) clock.render(root);
+  else navigate('home');
+}
+
 /** Ouvre l'écran du jeu de la partie sauvegardée ; à défaut celui du Cricket, qui renvoie à l'accueil sans partie. */
 function renderAnyGame(root: HTMLElement): void {
   const saved = loadGame();
   const game = saved.status === 'ok' ? saved.game.game : null;
   if (game === 'x01') renderX01(root);
   else if (game === 'killer') renderKiller(root);
+  else if (game === 'clock') void renderClock(root);
   else renderGame(root);
 }
 

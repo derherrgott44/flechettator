@@ -397,6 +397,111 @@ p {
   font-size: 16px;
 }
 
+/* Tour de l'horloge (src/tv/clock.ts) : lignes et cible du 301 / 501, la cible à gauche. */
+.tv-clock {
+  position: relative;
+  grid-template-columns: 370px minmax(0, 1fr);
+}
+
+.tv-clock .tv-side {
+  order: -1;
+}
+
+.tv-clock .tv-target {
+  overflow: visible;
+}
+
+/* Cible en retrait : seuls les numéros visés ressortent. */
+.tv-clock .tv-target-board {
+  opacity: 0.45;
+}
+
+.tv-clock-zone {
+  stroke: #15161a;
+  stroke-width: 2;
+}
+
+.tv-clock-zone.current {
+  stroke: #fff;
+  stroke-width: 4;
+}
+
+.tv-clock .tv-target-number.on {
+  fill: #fff;
+}
+
+.tv-clock .tv-clock-info {
+  flex-flow: row nowrap;
+  align-items: center;
+  margin-top: 6px;
+}
+
+.tv-clock-darts {
+  display: flex;
+  gap: 8px;
+}
+
+.tv-clock-darts i {
+  width: 20px;
+  height: 20px;
+  border: 3px solid #a4a8b3;
+  border-radius: 50%;
+}
+
+.tv-clock-darts .touched {
+  border-color: var(--color);
+  background: var(--color);
+}
+
+.tv-clock-darts .missed {
+  background: linear-gradient(45deg, transparent 40%, #a4a8b3 40% 60%, transparent 60%);
+}
+
+.tv-clock-bar {
+  flex: 1;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: #555a67;
+}
+
+.tv-clock-bar > div {
+  height: 100%;
+  background: var(--color);
+  transform: scaleX(var(--done));
+  transform-origin: left;
+}
+
+/* Ligne du joueur actif, pleine de sa couleur : fléchettes et avancement en sombre. */
+.current .tv-clock-darts i,
+.current .tv-clock-darts .touched {
+  border-color: var(--ink);
+}
+
+.current .tv-clock-darts .touched,
+.current .tv-clock-bar > div {
+  background: var(--ink);
+}
+
+.current .tv-clock-darts .missed {
+  background: linear-gradient(45deg, transparent 40%, var(--ink) 40% 60%, transparent 60%);
+}
+
+.current .tv-clock-bar {
+  background: rgb(0 0 0 / 22%);
+}
+
+.tv-clock-won {
+  position: absolute;
+  inset: 0 0 0 394px;
+  display: grid;
+  align-items: center;
+  font-size: 72px;
+  font-weight: 900;
+  text-align: center;
+  white-space: nowrap;
+}
+
 /* Cricket : une grille, dont chaque case trace son trait de gauche et chaque ligne celui du haut. */
 .tv-cricket {
   --name: 212px;
@@ -1379,7 +1484,7 @@ p {
   position: relative;
   display: grid;
   flex: none;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 12px;
   height: 128px;
 }
@@ -1391,7 +1496,7 @@ p {
   border: 3px solid #4a4d57;
   border-radius: 16px;
   color: #a4a8b3;
-  font-size: 50px;
+  font-size: 44px;
   font-weight: 900;
 }
 
@@ -1405,7 +1510,7 @@ p {
   position: absolute;
   top: 0;
   left: 0;
-  width: calc((100% - 24px) / 3);
+  width: calc((100% - 36px) / 4);
   height: 100%;
   border-radius: 16px;
   background: var(--aim);
@@ -1414,6 +1519,7 @@ p {
 }
 
 /* Thème de Noël : neige coupée à la largeur du jeu, bonnet sur le coin de la surbrillance. */
+
 .tv-setup-game .tv-snowcap {
   top: -7px;
   left: 4px;

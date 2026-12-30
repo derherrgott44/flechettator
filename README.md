@@ -2,7 +2,7 @@
 
 Application web de fléchettes installable (PWA), jouable hors ligne.
 
-Jeux, jusqu'à 6 joueurs : **Cricket** (Standard, Cut Throat), **301 / 501** et **Killer** (à partir de 2 joueurs).
+Jeux, jusqu'à 6 joueurs : **Cricket** (Standard, Cut Throat), **301 / 501**, **Killer** (à partir de 2 joueurs) et **Tour de l'horloge**.
 
 ## Application
 
@@ -44,7 +44,7 @@ Autres commandes :
 ```sh
 npm run build        # build de production dans dist/
 npm run preview      # sert le build sur http://localhost:4173/flechettator/
-npm run check-size   # budgets de poids gzip (hors icônes) : application < 50 Ko, partie télé < 50 Ko, animations du Killer < 40 Ko
+npm run check-size   # budgets de poids gzip (hors icônes) : application < 50 Ko, Tour de l'horloge < 10 Ko, partie télé < 50 Ko, animations du Killer < 40 Ko
 ```
 
 ## Déploiement
