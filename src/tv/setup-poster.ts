@@ -65,12 +65,14 @@ function matchCards(cards: readonly Card[], names: readonly string[]): (Card | n
  */
 export function createPoster(logo: HTMLElement, noel: boolean): Poster {
   const light = element('div', 'tv-setup-light');
+  /** Porte le bonnet : suit la surbrillance, mais devant la neige des jeux. */
+  const hatSpot = element('div', 'tv-setup-light hat');
   const games = GAMES.map(([, title]) => element('div', 'tv-setup-game', title));
   const options = element('div', 'tv-setup-options');
   const area = element('div', 'tv-setup-players');
   let cards: Card[] = [];
   if (noel) {
-    light.append(santaHat());
+    hatSpot.append(santaHat());
     for (const game of games) {
       const cap = snowcap();
       // Prévue pour la grille du Cricket : coupée à la largeur du jeu, pas réduite.
@@ -116,13 +118,13 @@ export function createPoster(logo: HTMLElement, noel: boolean): Poster {
       'div',
       'tv-stage tv-setup',
       element('header', 'tv-header', element('div', 'tv-game', fr.tvNextGame), logo),
-      element('div', 'tv-setup-games', light, ...games),
+      element('div', 'tv-setup-games', light, ...games, ...(noel ? [hatSpot] : [])),
       options,
       area,
     ),
     update(message) {
       const chosen = GAMES.findIndex(([kind]) => kind === message.kind);
-      light.style.setProperty('--at', String(chosen));
+      for (const el of [light, hatSpot]) el.style.setProperty('--at', String(chosen));
       games.forEach((game, i) => game.classList.toggle('on', i === chosen));
       const before = [...options.children].map((tag) => tag.textContent);
       if (before.join('\n') !== message.options.join('\n')) {

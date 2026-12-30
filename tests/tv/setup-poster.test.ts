@@ -116,6 +116,8 @@ describe('affiche de la prochaine partie', () => {
     state(true);
     setup(['Léa', 'Tom']);
     expect(root.querySelectorAll('.tv-setup-game > .tv-snowcap')).toHaveLength(4);
+    // Bonnet après les jeux : il passe devant leur neige.
+    expect(root.querySelector('.tv-setup-games')!.lastElementChild!.querySelector('.tv-hat')).not.toBeNull();
     expect(root.querySelectorAll('.tv-setup-light > .tv-hat')).toHaveLength(1);
     expect(root.querySelector('.tv')!.firstElementChild!.matches('.tv-noel:not(.still)')).toBe(true);
   });
