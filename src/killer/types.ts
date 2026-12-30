@@ -8,6 +8,8 @@ export interface KillerSettings {
   lives: KillerLives;
   /** Vrai : seuls les doubles comptent, pour 1 vie. Faux : simple, double, triple retirent 1, 2, 3 vies. */
   doublesOnly: boolean;
+  /** Handicap : vies de départ de chaque joueur (1 à 5), dans l'ordre de jeu ; absent si tous en ont `lives`. */
+  startLives?: number[];
 }
 
 /** Entrée du journal d'une partie de Killer ; le joueur se déduit de l'ordre de jeu. */

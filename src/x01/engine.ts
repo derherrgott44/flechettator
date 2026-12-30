@@ -85,11 +85,16 @@ function isBust(after: number, settings: X01Settings, onDouble: boolean): boolea
   return after === 1 || (after === 0 && !onDouble);
 }
 
+/** Score de départ du joueur `player` : le sien s'il a un handicap, sinon celui de la partie. */
+export function startOf(settings: X01Settings, player: number): number {
+  return settings.starts?.[player] ?? settings.start;
+}
+
 /**
  * Recalcule l'état d'une partie X01 à `playerCount` joueurs (1 en solo) en
  * rejouant le journal.
  *
- * Chaque joueur part de `settings.start`. Une volée appartient au joueur actif
+ * Chaque joueur part de son score de départ ({@link startOf}). Une volée appartient au joueur actif
  * et se termine après 3 fléchettes, une entrée « fin de volée », un bust ou la
  * victoire ; elle compte alors une volée de plus au joueur, ajoute les points
  * retenus (0 en cas de bust), devient sa dernière volée (`lastVolley`) et passe
@@ -120,8 +125,8 @@ export function computeX01(playerCount: number, settings: X01Settings, log: read
   const state: X01State = {
     players: Array.from(
       { length: playerCount },
-      (): X01PlayerState => ({
-        remaining: settings.start,
+      (_, player): X01PlayerState => ({
+        remaining: startOf(settings, player),
         opened: !settings.doubleIn,
         points: 0,
         volleys: 0,
@@ -134,7 +139,7 @@ export function computeX01(playerCount: number, settings: X01Settings, log: read
     lastBust: false,
   };
   // Score et ouverture du joueur actif au début de sa volée, restaurés en cas de bust.
-  let volleyStart = { remaining: settings.start, opened: !settings.doubleIn };
+  let volleyStart = { remaining: startOf(settings, 0), opened: !settings.doubleIn };
 
   /** Termine la volée du joueur actif et passe la main, sauf victoire. */
   const endVolley = (bust: boolean): void => {

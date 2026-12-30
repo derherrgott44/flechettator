@@ -47,11 +47,12 @@ interface VictoryPanel {
   undo: () => void;
   /**
    * Sauvegarde la partie relancée par « Rejouer », les joueurs dans l'ordre
-   * `players`. Un jeu qui a d'abord quelque chose à annoncer l'affiche dans
+   * `players` ; `order[k]` : indice, dans la partie terminée, de celui qui joue
+   * en position k. Un jeu qui a d'abord quelque chose à annoncer l'affiche dans
    * `container` (la fenêtre de victoire) et rend une promesse : `false` si
    * l'écran a été quitté entre-temps, sans rien sauvegarder.
    */
-  saveReplay: (players: string[], container: HTMLElement) => void | Promise<boolean>;
+  saveReplay: (players: string[], container: HTMLElement, order: readonly number[]) => void | Promise<boolean>;
 }
 
 /**
@@ -66,7 +67,7 @@ interface VictoryPanel {
  * - « Rejouer » repart des mêmes joueurs avec un journal vide, sur les mêmes
  *   numéros que la partie terminée (nouveau tirage si ses numéros étaient
  *   aléatoires, voir {@link nextNumbers}) et dans la même variante (Standard
- *   ou Cut Throat, évolution V1.5). Si la case
+ *   ou Cut Throat, évolution V1.5), chacun gardant son handicap. Si la case
  *   « Ordre aléatoire » de la préparation est cochée, l'ordre est d'abord tiré
  *   au sort en plein écran ({@link drawPlayers}).
  * - « Nouvelle partie » efface la sauvegarde et ouvre la préparation.
@@ -81,7 +82,7 @@ interface VictoryPanel {
  */
 export function showVictory(
   state: GameState,
-  { screen, players, numbers, variant, undo }: VictoryContext,
+  { screen, players, numbers, variant, closes, undo }: VictoryContext,
   live = false,
 ): void {
   if (state.winner === null) return;
@@ -93,7 +94,8 @@ export function showVictory(
       listTitle: fr.finalScores,
       values: state.players.map((p) => [String(p.score)]),
       undo,
-      saveReplay: (next) => saveGame({ players: next, log: [], numbers: nextNumbers(numbers), variant }),
+      saveReplay: (next, _, order) =>
+        saveGame({ players: next, log: [], numbers: nextNumbers(numbers), variant, closes: reorder(closes, order) }),
     },
     live,
   );
@@ -109,7 +111,7 @@ export function showVictory(
  *   « Fini sur un double ? » ; elle peut être rétablie depuis l'écran de
  *   partie (« Rétablir » rouvre alors cet écran).
  * - « Rejouer » relance avec les mêmes joueurs et les mêmes réglages (départ,
- *   entrée et sortie double), dans le même ordre ou, avec « Ordre
+ *   entrée et sortie double, handicaps), dans le même ordre ou, avec « Ordre
  *   aléatoire », dans un ordre tiré au sort comme au Cricket.
  * - « Nouvelle partie », verrou d'écran, sauvegarde et confettis : comme au
  *   Cricket.
@@ -130,7 +132,8 @@ export function showX01Victory(
       headers: [fr.remainingShort, fr.averageShort],
       highlights: x01Highlights({ players, settings, log: [...log] }),
       undo,
-      saveReplay: (next) => saveX01Game({ players: next, settings, log: [] }),
+      saveReplay: (next, _, order) =>
+        saveX01Game({ players: next, settings: { ...settings, starts: reorder(settings.starts, order) }, log: [] }),
     },
     live,
   );
@@ -171,10 +174,12 @@ export function showKillerVictory(
         log: [...log],
       }),
       undo,
-      saveReplay: async (next, container) => {
-        const numbers = await announceNumbers(container, normalizeNames(next), settings);
+      saveReplay: async (next, container, replayOrder) => {
+        const startLives = reorder(settings.startLives, replayOrder);
+        const replayed = startLives ? { ...settings, startLives } : settings;
+        const numbers = await announceNumbers(container, normalizeNames(next), replayed);
         if (numbers === null) return false;
-        saveKillerGame({ players: next, numbers, settings, log: [] });
+        saveKillerGame({ players: next, numbers, settings: replayed, log: [] });
         return true;
       },
     },
@@ -299,6 +304,11 @@ function showPanel(
   if (live) launchConfetti(overlay);
 }
 
+/** Handicaps remis dans l'ordre de la partie relancée : chacun garde le sien. */
+function reorder(values: readonly number[] | undefined, order: readonly number[]): number[] | undefined {
+  return values && order.map((i) => values[i]);
+}
+
 /**
  * Numéros de la partie relancée par « Rejouer » : les mêmes cases en Classique
  * et en Au choix ; en Aléatoire, un nouveau tirage avec la même règle pour le
@@ -326,17 +336,16 @@ async function replay(
   if (panel.hasAttribute('inert')) return;
   panel.setAttribute('inert', '');
   const container = panel.parentElement ?? panel;
-  let next = players;
+  let order = [...players.keys()];
   if (loadRandomOrder() && players.length > 1) {
-    const order = drawOrder(players.length);
+    order = drawOrder(players.length);
     const names = normalizeNames(players);
     publishDraw({ players: names, order, phase: 'shuffle' });
     const shown = await drawPlayers(container, names, order, () => publishDraw({ players: names, order, phase: 'reveal' }));
     if (!shown) return;
-    next = order.map((i) => players[i]);
   }
   // Attendre seulement s'il y a une annonce : sinon la partie s'ouvre dès le toucher.
-  const saved = saveReplay(next, container);
+  const saved = saveReplay(order.map((i) => players[i]), container, order);
   if (saved && !(await saved)) return;
   releaseScreen();
   navigate('game');

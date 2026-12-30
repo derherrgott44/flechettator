@@ -14,6 +14,8 @@ export interface X01Settings {
   start: number;
   doubleIn: boolean;
   doubleOut: boolean;
+  /** Handicap : score de départ de chaque joueur, dans l'ordre de jeu ; absent si tous partent de `start`. */
+  starts?: number[];
 }
 
 /**

@@ -200,7 +200,7 @@ describe('parsePhoneMessage : partie en préparation', () => {
   it.each([
     ['jeu inconnu', { kind: 'belote' }],
     ['réglages absents', { options: undefined }],
-    ['trop de réglages', { options: Array(5).fill('a') }],
+    ['trop de réglages', { options: Array(6).fill('a') }],
     ['réglage trop long', { options: ['a'.repeat(41)] }],
     ['aucun joueur', { players: [] }],
     ['7 joueurs', { players: Array(7).fill('') }],

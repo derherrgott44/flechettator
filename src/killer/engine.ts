@@ -6,6 +6,11 @@ import type { KillerEntry, KillerPlayerState, KillerSettings, KillerState } from
 /** Plus grand numéro attribuable : le bull n'appartient à personne. */
 const MAX_NUMBER = 20;
 
+/** Vies de départ du joueur `player` : les siennes s'il a un handicap, sinon celles de la partie. */
+export function startLivesOf(settings: KillerSettings, player: number): number {
+  return settings.startLives?.[player] ?? settings.lives;
+}
+
 /** Index du joueur en vie qui a le numéro `segment`, ou -1. */
 function ownerOf(state: KillerState, segment: number): number {
   return state.players.findIndex((p) => p.number === segment && p.lives > 0);
@@ -49,7 +54,9 @@ export function computeKiller(
   log: readonly KillerEntry[],
 ): KillerState {
   const state: KillerState = {
-    players: numbers.map((number): KillerPlayerState => ({ number, lives: settings.lives, killer: false })),
+    players: numbers.map(
+      (number, player): KillerPlayerState => ({ number, lives: startLivesOf(settings, player), killer: false }),
+    ),
     current: 0,
     darts: 0,
     eliminated: [],

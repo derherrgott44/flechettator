@@ -45,7 +45,7 @@ function savedLog() {
 
 describe('symbolFor', () => {
   it('donne le symbole de chaque nombre de marques', () => {
-    expect([0, 1, 2, 3, 4].map(symbolFor)).toEqual(['', '/', '✕', '⊗', '⊗']);
+    expect([0, 1, 2, 3, 4].map((marks) => symbolFor(marks))).toEqual(['', '/', '✕', '⊗', '⊗']);
   });
 });
 

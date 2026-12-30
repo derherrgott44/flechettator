@@ -1,37 +1,47 @@
+import { USUAL_CLOSE, markPaths, type MarkShape } from '../cricket/marks';
 import { svgElement } from './board';
 import { BOUNCE, animate, burst, countTo, flyText, shake } from './effects';
 
 /** Réactions du téléphone au Cricket (versions choisies par le PO sur maquette, 29/12/2026). */
 
-/** Nombre de marques qui ferment une case. */
-const CLOSED = 3;
+/** Marque d'une case (24 × 24). */
+const SHAPE: MarkShape = {
+  strokes: ['M5 19 19 5', 'M5 5 19 19'],
+  ring: 'M12 1.6A10.4 10.4 0 1 1 12 22.4A10.4 10.4 0 1 1 12 1.6Z',
+  center: 12,
+  radius: 10.4,
+};
 /** Extinction d'un numéro fermé par tous : départ, après le cachet, puis écart entre deux cases (ms). */
 const DEAD_DELAY_MS = 450;
 const DEAD_STEP_MS = 130;
 
-/** Marque d'une case, dessinée : « / », « ✕ », puis « ⊗ » à partir de 3 ; `null` sans marque. */
-export function markDrawing(marks: number): SVGSVGElement | null {
+/**
+ * Marque d'une case, dessinée : « / », « ✕ », puis « ⊗ » une fois fermée, en
+ * `close` touches ({@link markPaths}) ; `null` sans marque.
+ */
+export function markDrawing(marks: number, close = USUAL_CLOSE): SVGSVGElement | null {
   if (marks <= 0) return null;
   const svg = svgElement('svg', { class: 'mark', viewBox: '0 0 24 24' });
   svg.setAttribute('aria-hidden', 'true');
   // `pathLength` : tracé animé sans mesurer chaque trait.
-  const stroke = { pathLength: 1, 'stroke-dasharray': 1 };
-  svg.append(svgElement('path', { d: 'M5 19 19 5', ...stroke }));
-  if (marks > 1) svg.append(svgElement('path', { d: 'M5 5 19 19', ...stroke }));
-  if (marks >= CLOSED) svg.append(svgElement('circle', { cx: 12, cy: 12, r: 10.4, ...stroke }));
+  svg.append(
+    ...markPaths(SHAPE, marks, close).map((d) => svgElement('path', { d, pathLength: 1, 'stroke-dasharray': 1 })),
+  );
   return svg;
 }
 
 /**
  * Marque ajoutée dans `cell`, qui en a maintenant `marks` : son trait se
- * dessine ; la 3ᵉ, qui ferme la case, s'abat comme un cachet avec des éclats à
+ * dessine ; la dernière des `close`, qui ferme la case, s'abat comme un cachet avec des éclats à
  * la couleur `color` du joueur. Les éclats sont ajoutés à `screen`.
  */
-export function drawMark(screen: HTMLElement, cell: HTMLElement, marks: number, color: string): void {
+export function drawMark(screen: HTMLElement, cell: HTMLElement, marks: number, close: number, color: string): void {
   const drawing = cell.querySelector('svg.mark');
-  if (!drawing || marks > CLOSED) return;
-  if (marks < CLOSED) {
-    animate(drawing.lastElementChild!, [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], 140, { easing: 'ease-in-out' });
+  if (!drawing || marks > close) return;
+  if (marks < close) {
+    for (const path of [...drawing.children].slice(markPaths(SHAPE, marks - 1, close).length)) {
+      animate(path, [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], 140, { easing: 'ease-in-out' });
+    }
     return;
   }
   const stamp = animate(

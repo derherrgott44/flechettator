@@ -368,7 +368,8 @@ export function traceMark(
 
   const marks = after.players[player].marks[target];
   const added = marks > before.players[player].marks[target];
-  const closed = added && marks === 3;
+  const close = after.closes[player];
+  const closed = added && marks === close;
 
   let lit = cell;
   if (isDeadTarget(after, target) && !isDeadTarget(before, target)) {
@@ -384,14 +385,18 @@ export function traceMark(
   flash.style.background = color;
   fx.animate(flash, [{ opacity: 1 }, { opacity: 0 }], { duration: FLASH_MS, easing: 'ease-out', fill: 'forwards' });
 
-  if (added && marks <= 3) {
+  if (added && marks <= close) {
     // Longueur ramenée à 1 par `pathLength` (voir les marques de src/tv/screens.ts).
     const drawn = { strokeDasharray: '1 1', strokeDashoffset: '0' };
-    fx.animate(
-      lit.querySelectorAll('path')[marks - 1],
-      [{ ...drawn, strokeDashoffset: '1', stroke: color }, { ...drawn, stroke: color, offset: TRACE_DRAWN }, drawn],
-      { duration: closed ? TRACE_CLOSING_MS : TRACE_MS, easing: 'ease-out' },
-    );
+    // À 2 touches, la première en trace deux d'un coup.
+    const strokes = [...lit.querySelectorAll('path')].slice(close === 2 && marks === 1 ? -2 : -1);
+    for (const stroke of strokes) {
+      fx.animate(
+        stroke,
+        [{ ...drawn, strokeDashoffset: '1', stroke: color }, { ...drawn, stroke: color, offset: TRACE_DRAWN }, drawn],
+        { duration: closed ? TRACE_CLOSING_MS : TRACE_MS, easing: 'ease-out' },
+      );
+    }
   }
   if (closed) {
     ring(fx, center, CLOSING_RADIUS, color, WAVE_MS);

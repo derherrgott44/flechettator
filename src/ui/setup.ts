@@ -1,3 +1,4 @@
+import { USUAL_CLOSE } from '../cricket/marks';
 import {
   ALL_TARGETS,
   TARGET_COUNT,
@@ -14,6 +15,7 @@ import type { KillerLives, KillerSettings } from '../killer/types';
 import {
   forgetPlayer,
   loadGameKind,
+  loadHandicaps,
   loadKillerSettings,
   loadNumbersSettings,
   loadRandomOrder,
@@ -23,6 +25,7 @@ import {
   rememberPlayers,
   saveGame,
   saveGameKind,
+  saveHandicaps,
   saveKillerGame,
   saveKillerSettings,
   saveNumbersSettings,
@@ -44,6 +47,7 @@ import { onBack } from './back';
 import { boardPreview } from './board';
 import { openDialog } from './dialog';
 import { drawOrder, drawPlayers } from './draw';
+import { handicapSummary, openHandicap, startValues } from './handicap';
 import { announceNumbers } from './killer-numbers';
 import { MAX_NAME_LENGTH, duplicateIndices, moveItem, nameKey, normalizeNames } from './players';
 import { navigate } from './router';
@@ -60,17 +64,19 @@ const LONG_PRESS_TOLERANCE = 10;
  * Lance une partie sur les numéros `numbers`, dans la variante `variant`, à
  * partir des noms tels que saisis (nettoyés par {@link normalizeNames}) et les
  * mémorise parmi les joueurs récents. Ne fait rien si un nom est vide ou porté
- * par deux joueurs ({@link duplicateIndices}).
+ * par deux joueurs ({@link duplicateIndices}). `closes` : handicaps, dans l'ordre
+ * des joueurs.
  */
 export function startGame(
   players: string[],
   numbers: GameNumbers,
   variant: Variant = 'standard',
+  closes?: number[],
 ): void {
   const names = normalizeNames(players);
   if (names.some((name) => name === '') || duplicateIndices(names).size > 0) return;
   rememberPlayers(names);
-  saveGame({ players: names, log: [], numbers, variant });
+  saveGame({ players: names, log: [], numbers, variant, closes });
   navigate('game');
 }
 
@@ -228,6 +234,10 @@ function startProblem(
  * la partie se lance en Standard ; le réglage mémorisé n'est pas modifié et
  * réapparaît dès qu'on repasse à 2 joueurs ou plus ({@link variantForStart}).
  *
+ * À 2 joueurs ou plus, « Handicap » ouvre une fenêtre
+ * où chacun reçoit son propre départ ({@link openHandicap}) ; l'écart est
+ * mémorisé par nom et par jeu, et suit le joueur dans l'ordre tiré au sort.
+ *
  * Les 6 champs sont conservés en mémoire : réduire puis augmenter le nombre de
  * joueurs ne perd pas les noms déjà saisis.
  *
@@ -244,6 +254,7 @@ export function render(root: HTMLElement): void {
   let gameKind = loadGameKind();
   let x01 = loadX01Preferences();
   let killer = loadKillerSettings();
+  let handicaps = loadHandicaps();
   /**
    * Éléments mis à jour à chaque saisie sans redessiner l'écran (le champ en
    * cours de saisie garderait sinon mal le focus) : « Commencer » et son aide,
@@ -254,10 +265,27 @@ export function render(root: HTMLElement): void {
   let startHint: HTMLElement | null = null;
   let inputs: HTMLInputElement[] = [];
   let chipButtons: HTMLButtonElement[] = [];
+  /** Bouton « Handicap » et son résumé ; absent en solo. */
+  let handicapButton: { el: HTMLButtonElement; summary: HTMLElement } | null = null;
+
+  /** Départ commun du jeu choisi : score (`null` si le départ libre n'est pas valable), touches pour fermer ou vies. */
+  const commonStart = (): number | null => {
+    if (gameKind === 'x01') return startFromPreferences(x01);
+    return gameKind === 'cricket' ? USUAL_CLOSE : killer.lives;
+  };
+
+  /** Handicaps des joueurs, en toutes lettres (« Léa −100 ») ; vide si aucun. */
+  const handicapText = (): string => {
+    const base = commonStart();
+    return base === null ? '' : handicapSummary(gameKind, base, names.slice(0, count), handicaps[gameKind]);
+  };
 
   /** Réglages du jeu choisi, en toutes lettres pour la télé. */
   const optionLabels = (): string[] => {
-    const order = randomOrder && count > 1 ? [fr.tvRandomOrder] : [];
+    const order = [
+      ...(handicapText() ? [fr.handicap] : []),
+      ...(randomOrder && count > 1 ? [fr.tvRandomOrder] : []),
+    ];
     if (gameKind === 'killer') {
       return [fr.livesLeft(killer.lives), killer.doublesOnly ? fr.killerDoublesOnly : fr.killerAllHits, ...order];
     }
@@ -285,6 +313,13 @@ export function render(root: HTMLElement): void {
     if (startHint) {
       startHint.hidden = problem === null;
       startHint.textContent = problem ?? '';
+    }
+    if (handicapButton) {
+      // Les handicaps suivent les noms ; les numéros du Cricket, eux, n'y changent rien.
+      const unnamed = players.some((name) => name.trim() === '') || duplicateIndices(players).size > 0;
+      const missing = unnamed ? fr.handicapNames : commonStart() === null ? fr.handicapStart : null;
+      handicapButton.el.disabled = missing !== null;
+      handicapButton.summary.textContent = handicapText() || (missing ?? fr.handicapNone);
     }
     const duplicates = duplicateIndices(players);
     inputs.forEach((input, i) => {
@@ -346,18 +381,22 @@ export function render(root: HTMLElement): void {
   const launch = async (players: string[]): Promise<void> => {
     if (gameKind === 'killer') {
       // Dans `root`, comme l'annonce de l'ordre : hors de l'écran inerte.
-      const drawn = await announceNumbers(root, normalizeNames(players), killer);
-      if (drawn !== null) startKillerGame(players, drawn, killer);
+      const startLives = startValues('killer', killer.lives, players, handicaps.killer);
+      const settings = startLives ? { ...killer, startLives } : killer;
+      const drawn = await announceNumbers(root, normalizeNames(players), settings);
+      if (drawn !== null) startKillerGame(players, drawn, settings);
       return;
     }
     if (gameKind === 'x01') {
       const { doubleIn, doubleOut } = x01;
       const startScore = startFromPreferences(x01);
       if (startScore === null) return;
-      startX01Game(players, { start: startScore, doubleIn, doubleOut });
+      const starts = startValues('x01', startScore, players, handicaps.x01);
+      startX01Game(players, { start: startScore, doubleIn, doubleOut, ...(starts && { starts }) });
       return;
     }
-    startGame(players, numbersForStart(numbers), variantForStart(variant, count));
+    const closes = startValues('cricket', USUAL_CLOSE, players, handicaps.cricket);
+    startGame(players, numbersForStart(numbers), variantForStart(variant, count), closes);
   };
 
   /**
@@ -424,7 +463,7 @@ export function render(root: HTMLElement): void {
   /** Jeu choisi et ses réglages, pour ses règles ; 501 si le départ libre n'est pas valable. */
   const currentRules = (): RulesGame => {
     if (gameKind === 'killer') return { game: 'killer', settings: killer };
-    if (gameKind === 'cricket') return { game: 'cricket', variant: variantForStart(variant, count), solo: count === 1 };
+    if (gameKind === 'cricket') return { game: 'cricket', variant: variantForStart(variant, count), solo: count === 1, handicap: handicapText() !== '' };
     const { doubleIn, doubleOut } = x01;
     return { game: 'x01', settings: { start: startFromPreferences(x01) ?? 501, doubleIn, doubleOut } };
   };
@@ -504,7 +543,36 @@ export function render(root: HTMLElement): void {
     doubles.className = 'x01-doubles';
     doubles.append(doubleIn, doubleOut);
 
-    return [startGroup, doubles];
+    return [startGroup, doubles, ...handicapBlock()];
+  };
+
+  /**
+   * Bouton « Handicap », avec le résumé des écarts, qui ouvre la fenêtre de
+   * réglage ({@link openHandicap}) ; rien en solo. Bloqué tant que les noms ou
+   * le départ ne sont pas valables : les handicaps suivent les noms.
+   */
+  const handicapBlock = (): HTMLElement[] => {
+    if (count < 2) return [];
+    const el = button('', 'button handicap');
+    const text = document.createElement('span');
+    const summary = document.createElement('small');
+    text.append(fr.handicap, summary);
+    const arrow = document.createElement('span');
+    arrow.textContent = '›';
+    arrow.setAttribute('aria-hidden', 'true');
+    el.append(text, arrow);
+    el.addEventListener('click', () => {
+      const base = commonStart();
+      const game = gameKind;
+      if (base === null) return;
+      openHandicap(game, base, names.slice(0, count), handicaps[game], (gaps) => {
+        handicaps = { ...handicaps, [game]: gaps };
+        saveHandicaps(handicaps);
+        updateValidity();
+      });
+    });
+    handicapButton = { el, summary };
+    return [el];
   };
 
   /** Mémorise les réglages du Killer modifiés puis redessine l'écran. */
@@ -558,6 +626,7 @@ export function render(root: HTMLElement): void {
     return [
       killerGroup('killer-lives', fr.killerLives, lives),
       killerGroup('killer-hits', fr.killerHits, [all, doubles]),
+      ...handicapBlock(),
     ];
   };
 
@@ -651,6 +720,7 @@ export function render(root: HTMLElement): void {
   const draw = (): void => {
     inputs = [];
     chipButtons = [];
+    handicapButton = null;
     const screen = document.createElement('section');
     screen.className = 'screen setup';
 
@@ -732,7 +802,7 @@ export function render(root: HTMLElement): void {
 
     if (gameKind === 'x01') screen.append(...x01Block());
     else if (gameKind === 'killer') screen.append(...killerBlock());
-    else screen.append(variantBlock(), numbersBlock());
+    else screen.append(variantBlock(), numbersBlock(), ...handicapBlock());
 
     const startButton = button(fr.start, 'button start-game');
     startButton.addEventListener('click', () => void begin(screen));

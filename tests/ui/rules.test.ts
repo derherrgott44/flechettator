@@ -38,12 +38,12 @@ describe('règles du jeu', () => {
   });
 
   it('Cricket : Standard, Cut Throat et solo', () => {
-    expect(open({ game: 'cricket', variant: 'standard', solo: false }).goal).toContain('mener au score');
-    const low = open({ game: 'cricket', variant: 'cutthroat', solo: false });
+    expect(open({ game: 'cricket', variant: 'standard', solo: false, handicap: false }).goal).toContain('mener au score');
+    const low = open({ game: 'cricket', variant: 'cutthroat', solo: false, handicap: false });
     expect(low.title).toBe('Cut Throat');
     expect(low.goal).toContain('le plus bas');
     expect(low.text).toContain('donne ses points à ceux');
-    expect(open({ game: 'cricket', variant: 'standard', solo: true }).text).not.toMatch(/score|autres/);
+    expect(open({ game: 'cricket', variant: 'standard', solo: true, handicap: false }).text).not.toMatch(/score|autres/);
   });
 
   it('Killer : nombre de vies, et doubles seulement', () => {

@@ -466,9 +466,9 @@ describe('partie de Killer', () => {
   it('isKillerNumbers et readKillerSettings', () => {
     expect(isKillerNumbers([1, 20, 7], 3)).toBe(true);
     expect(isKillerNumbers([1, 20, 7], 2)).toBe(false);
-    expect(readKillerSettings({ lives: 5, doublesOnly: false, autre: 1 })).toEqual({ lives: 5, doublesOnly: false });
-    expect(readKillerSettings({ lives: '5', doublesOnly: false })).toBeNull();
-    expect(readKillerSettings(null)).toBeNull();
+    expect(readKillerSettings({ lives: 5, doublesOnly: false, autre: 1 }, 2)).toEqual({ lives: 5, doublesOnly: false });
+    expect(readKillerSettings({ lives: '5', doublesOnly: false }, 2)).toBeNull();
+    expect(readKillerSettings(null, 2)).toBeNull();
   });
 
   it('réglages : défauts, mémorisation, nettoyage champ par champ', () => {

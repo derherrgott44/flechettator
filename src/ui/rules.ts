@@ -11,7 +11,7 @@ import { PLAYER_COLORS } from './player-colors';
 /** Jeu dont on montre les règles, avec les réglages qui les changent. */
 export type RulesGame =
   | { game: 'x01'; settings: X01Settings }
-  | { game: 'cricket'; variant: Variant; solo: boolean }
+  | { game: 'cricket'; variant: Variant; solo: boolean; handicap: boolean }
   | { game: 'killer'; settings: KillerSettings };
 
 /** Règle : son dessin (décoratif) et sa phrase. */
@@ -69,7 +69,7 @@ function openRules(game: RulesGame): void {
 
 function rulesOf(game: RulesGame): Rules {
   if (game.game === 'x01') return x01Rules(game.settings);
-  return game.game === 'killer' ? killerRules(game.settings) : cricketRules(game.variant, game.solo);
+  return game.game === 'killer' ? killerRules(game.settings) : cricketRules(game.variant, game.solo, game.handicap);
 }
 
 function x01Rules({ start, doubleIn, doubleOut }: X01Settings): Rules {
@@ -87,9 +87,12 @@ function x01Rules({ start, doubleIn, doubleOut }: X01Settings): Rules {
   };
 }
 
-function cricketRules(variant: Variant, solo: boolean): Rules {
+function cricketRules(variant: Variant, solo: boolean, handicap: boolean): Rules {
   const t = fr.cricketRules;
-  const close: Rule = [[markDrawing(1)!, markDrawing(3)!], t.close];
+  // Avec un handicap, un cercle entamé : il ne se ferme pas toujours d'un coup.
+  const close: Rule = handicap
+    ? [[markDrawing(4, 5)!, markDrawing(5, 5)!], t.closeHandicap]
+    : [[markDrawing(1)!, markDrawing(3)!], t.close];
   const all = mark('rule-win', '7 / 7');
   if (solo) return { title: fr.gameCricket, goal: t.goalSolo, rules: [close, [[all], t.winSolo]] };
   const low = variant === 'cutthroat';

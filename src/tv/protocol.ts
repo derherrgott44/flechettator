@@ -14,7 +14,7 @@ import { MAX_NAME_LENGTH } from '../ui/players';
  * changement incompatible, et aussi quand `SCHEMA_VERSION` (format de la
  * partie, transmise telle quelle) change.
  */
-export const TV_PROTOCOL = 2;
+export const TV_PROTOCOL = 3;
 
 /**
  * Silence de l'autre côté au bout duquel la liaison est perdue (ms) : PeerJS ne
@@ -64,7 +64,7 @@ export interface SetupMessage {
 }
 
 /** Bornes des réglages d'une préparation : nombre, et longueur de chacun. */
-const MAX_OPTIONS = 4;
+const MAX_OPTIONS = 5;
 const MAX_OPTION_LENGTH = 40;
 
 /** Messages du téléphone vers la télé. */
@@ -94,8 +94,9 @@ function parseDraw({ players, order, phase }: Record<string, unknown>): DrawMess
 
 /** Numéros du Killer relus de `record`, ou `null` s'ils sont invalides. */
 function parseNumbers({ players, numbers, settings }: Record<string, unknown>): NumbersMessage | null {
-  const read = readKillerSettings(settings);
-  if (!read || !isDrawPlayers(players) || !isKillerNumbers(numbers, players.length)) return null;
+  if (!isDrawPlayers(players)) return null;
+  const read = readKillerSettings(settings, players.length);
+  if (!read || !isKillerNumbers(numbers, players.length)) return null;
   return { t: 'numbers', players, numbers, settings: read };
 }
 

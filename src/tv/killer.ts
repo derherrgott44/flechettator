@@ -1,4 +1,5 @@
 import { fr } from '../i18n/fr';
+import { startLivesOf } from '../killer/engine';
 import type { KillerSettings, KillerState } from '../killer/types';
 import { PLAYER_COLORS } from '../ui/player-colors';
 import { element } from './dom';
@@ -52,7 +53,7 @@ export function killerBody(players: readonly string[], state: KillerState, setti
       'tv-card',
       element('div', 'tv-card-number', String(number)),
       element('div', 'tv-name', name),
-      shownIf(!out, hearts(settings.lives, lives)),
+      shownIf(!out, hearts(startLivesOf(settings, player), lives)),
       shownIf(out, element('div', 'tv-ko', fr.knockedOut)),
       shownIf(killer && !out, element('div', 'tv-card-sign', fr.killerSign)),
     );

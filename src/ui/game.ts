@@ -1,4 +1,5 @@
 import { computeState, isDeadTarget, isMarkAllowed } from '../cricket/engine';
+import { USUAL_CLOSE } from '../cricket/marks';
 import type { GameNumbers } from '../cricket/numbers';
 import { BULL, type GameState, type Mark, type Target, type Variant } from '../cricket/types';
 import { fr } from '../i18n/fr';
@@ -17,15 +18,19 @@ import { PLAYER_COLORS } from './player-colors';
 import { navigate } from './router';
 import { rulesButton } from './rules';
 
+/** Au-delà, une colonne est trop étroite pour « 5 touches » sous le nom. */
+const ROOMY_PLAYERS = 4;
 /** Délai minimal entre l'armement et la confirmation de l'abandon (ms). */
 const ABANDON_CONFIRM_DELAY_MS = 300;
 
-/** Symbole d'une case selon le nombre de marques : `/`, `✕`, puis `⊗` à partir de 3. */
-export function symbolFor(marks: number): '' | '/' | '✕' | '⊗' {
+/**
+ * Symbole d'une case selon le nombre de marques : `/`, `✕`, puis `⊗` une fois
+ * fermée, en `close` touches ; à 2 touches, la première donne déjà `✕`.
+ */
+export function symbolFor(marks: number, close = USUAL_CLOSE): '' | '/' | '✕' | '⊗' {
   if (marks <= 0) return '';
-  if (marks === 1) return '/';
-  if (marks === 2) return '✕';
-  return '⊗';
+  if (marks >= close) return '⊗';
+  return marks === 1 && close > 2 ? '/' : '✕';
 }
 
 /**
@@ -49,6 +54,8 @@ export interface VictoryContext {
   numbers: GameNumbers;
   /** Variante de la partie, gardée par « Rejouer » (évolution V1.5). */
   variant: Variant;
+  /** Handicaps de la partie, dans l'ordre des joueurs, gardés par « Rejouer ». */
+  closes?: number[];
   /**
    * Retire la dernière marque (sauvegarde et grille mises à jour, vibration et
    * clignotement de sa case) et la rend disponible pour « Rétablir ».
@@ -99,9 +106,12 @@ export function render(root: HTMLElement): void {
     navigate('home');
     return;
   }
-  const { players, numbers, variant } = saved.game;
+  const { players, numbers, variant, closes } = saved.game;
   const { targets } = numbers;
   const log: Mark[] = [...saved.game.log];
+  const compute = (): GameState => computeState(players.length, log, targets, variant, closes);
+  /** Touches qui ferment un numéro pour le joueur `player`. */
+  const closeOf = (player: number): number => closes?.[player] ?? USUAL_CLOSE;
   /** Marques corrigées, la dernière corrigée en fin de tableau. */
   const redoStack: Mark[] = [];
 
@@ -115,7 +125,8 @@ export function render(root: HTMLElement): void {
   const namesRow = document.createElement('tr');
   namesRow.append(document.createElement('td'));
   const nameLabels: HTMLElement[] = [];
-  for (const name of players) {
+  const closeLabels: HTMLElement[] = [];
+  players.forEach((name, player) => {
     const th = document.createElement('th');
     th.scope = 'col';
     th.className = 'player-head';
@@ -124,9 +135,18 @@ export function render(root: HTMLElement): void {
     label.className = 'player-head-label';
     label.textContent = name;
     th.append(label);
+    if (closes) {
+      // Une ligne pour tous, même vide : les noms restent à la même hauteur.
+      const touches = document.createElement('small');
+      touches.className = 'player-head-close';
+      const text = players.length > ROOMY_PLAYERS ? fr.touchesShort : fr.touches;
+      touches.textContent = closeOf(player) === USUAL_CLOSE ? '\u00a0' : text(closeOf(player));
+      closeLabels.push(touches);
+      th.append(touches);
+    }
     nameLabels.push(label);
     namesRow.append(th);
-  }
+  });
   const scoreRow = document.createElement('tr');
   scoreRow.className = 'score-row';
   const scoreLabel = document.createElement('th');
@@ -180,10 +200,13 @@ export function render(root: HTMLElement): void {
       setText(scores[player], String(p.score));
       for (const target of targets) {
         const cell = cells.get(target)![player];
-        const symbol = symbolFor(p.marks[target]);
-        if (cell.dataset.symbol === SYMBOL_NAMES[symbol]) continue;
+        const close = closeOf(player);
+        const marks = String(Math.min(p.marks[target], close));
+        if (cell.dataset.marks === marks) continue;
+        const symbol = symbolFor(p.marks[target], close);
+        cell.dataset.marks = marks;
         cell.dataset.symbol = SYMBOL_NAMES[symbol];
-        cell.replaceChildren(symbol, markDrawing(p.marks[target]) ?? '');
+        cell.replaceChildren(symbol, markDrawing(p.marks[target], close) ?? '');
       }
     });
     for (const target of targets) {
@@ -209,7 +232,8 @@ export function render(root: HTMLElement): void {
   const react = (entry: Mark, before: GameState, after: GameState): void => {
     const cell = cellOf(entry);
     press(cell);
-    drawMark(screen, cell, after.players[entry.player].marks[entry.target], PLAYER_COLORS[entry.player]);
+    const { player: by, target } = entry;
+    drawMark(screen, cell, after.players[by].marks[target], closeOf(by), PLAYER_COLORS[by]);
     after.players.forEach((p, player) => {
       const from = before.players[player].score;
       if (p.score > from) scorePoints(screen, cell, scores[player], from, p.score, PLAYER_COLORS[player]);
@@ -232,11 +256,11 @@ export function render(root: HTMLElement): void {
    * d'une case et à « Rétablir ».
    */
   const addMark = (entry: Mark): void => {
-    const before = computeState(players.length, log, targets, variant);
+    const before = compute();
     log.push(entry);
-    saveGame({ players, log, numbers, variant });
+    saveGame({ players, log, numbers, variant, closes });
     publishGame(true);
-    const state = computeState(players.length, log, targets, variant);
+    const state = compute();
     update(state);
     updateHistoryButtons();
     flash(cellOf(entry));
@@ -254,7 +278,7 @@ export function render(root: HTMLElement): void {
   const mark = (cell: HTMLButtonElement): void => {
     const player = Number(cell.dataset.player);
     const target = Number(cell.dataset.target) as Target;
-    if (!isMarkAllowed(computeState(players.length, log, targets, variant), player, target)) return;
+    if (!isMarkAllowed(compute(), player, target)) return;
     redoStack.length = 0;
     addMark({ player, target });
   };
@@ -266,12 +290,12 @@ export function render(root: HTMLElement): void {
    */
   const undoLast = (): void => {
     if (log.length === 0) return;
-    const before = computeState(players.length, log, targets, variant);
+    const before = compute();
     const removed = log.pop()!;
     redoStack.push(removed);
-    saveGame({ players, log, numbers, variant });
+    saveGame({ players, log, numbers, variant, closes });
     publishGame(false);
-    const after = computeState(players.length, log, targets, variant);
+    const after = compute();
     update(after);
     updateHistoryButtons();
     flash(cellOf(removed));
@@ -290,7 +314,7 @@ export function render(root: HTMLElement): void {
     if (restored) addMark(restored);
   };
 
-  const context: VictoryContext = { screen, players, numbers, variant, undo: undoLast };
+  const context: VictoryContext = { screen, players, numbers, variant, closes, undo: undoLast };
 
   table.addEventListener('click', (event) => {
     const cell = (event.target as Element).closest<HTMLButtonElement>('button.cell');
@@ -311,7 +335,7 @@ export function render(root: HTMLElement): void {
   const quit = button(fr.quit, 'button quit');
   quit.id = 'quit';
   quit.addEventListener('click', confirmQuit);
-  const rules = rulesButton(() => ({ game: 'cricket', variant, solo: players.length === 1 }));
+  const rules = rulesButton(() => ({ game: 'cricket', variant, solo: players.length === 1, handicap: closes !== undefined }));
   actions.append(undo, redo, quit, rules);
 
   if (variant === 'cutthroat') {
@@ -328,8 +352,9 @@ export function render(root: HTMLElement): void {
   onBack(confirmQuit);
   // Les largeurs ne sont connues qu'une fois la grille dans le document.
   for (const label of nameLabels) fitText(label);
+  for (const label of closeLabels) fitText(label, 12, 10);
 
-  const state = computeState(players.length, log, targets, variant);
+  const state = compute();
   update(state);
   void keepScreenOn();
   if (state.winner !== null) victoryCallback?.(state, context, false);

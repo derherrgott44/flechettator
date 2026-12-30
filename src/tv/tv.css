@@ -472,6 +472,30 @@ p {
   font-size: 34px;
 }
 
+/* Handicap : touches pour fermer, sous le nom. */
+.tv-cell.with-info {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.tv-cell.with-info > * {
+  flex: none;
+}
+
+.tv-cricket .tv-info {
+  font-size: 21px;
+}
+
+/* À 6 joueurs, le nom et ses touches tiennent tout juste dans la ligne. */
+.tv-cricket.count-6 .with-info .tv-name {
+  line-height: 1;
+}
+
+.tv-cricket.count-6 .tv-info {
+  font-size: 18px;
+  line-height: 1.1;
+}
+
 .tv-cricket .tv-score {
   overflow: hidden;
   text-align: right;
@@ -1416,6 +1440,12 @@ p {
 
 .tv-setup-options .tv-tag {
   font-size: 27px;
+}
+
+/* 5 réglages : un peu plus petits, pour garder la marge de droite. */
+.tv-setup-options .tv-tag:first-child:nth-last-child(n + 5),
+.tv-setup-options .tv-tag:first-child:nth-last-child(n + 5) ~ .tv-tag {
+  font-size: 25px;
 }
 
 .tv-setup-options .new {

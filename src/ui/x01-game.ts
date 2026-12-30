@@ -116,11 +116,12 @@ function dartsText(darts: readonly Dart[]): string {
   return Array.from({ length: DARTS_PER_VOLLEY }, (_, i) => (darts[i] ? dartLabel(darts[i]) : '–')).join(' · ');
 }
 
-/** Rappel des options actives (« Entrée double · Sortie double ») ; vide si aucune. */
+/** Rappel des options actives (« Entrée double · Sortie double · Handicap ») ; vide si aucune. */
 function rulesText(settings: X01Settings): string {
   const rules: string[] = [];
   if (settings.doubleIn) rules.push(fr.doubleIn);
   if (settings.doubleOut) rules.push(fr.doubleOut);
+  if (settings.starts) rules.push(fr.handicap);
   return rules.join(' · ');
 }
 

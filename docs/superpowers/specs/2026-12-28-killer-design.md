@@ -60,6 +60,7 @@ Pour les 6 joueurs, l'alternative (6 au Killer seulement) a été écartée par 
 - Sélecteur « Jeu » : 301 / 501, Cricket, **Killer**.
 - Nombre de joueurs : **1 à 6**. Avec Killer, « 1 » est désactivé ; si 1 était choisi, on passe à 2.
 - Réglages du Killer, mémorisés sur l'appareil : **Vies** (3 ou 5, 5 par défaut *(choix assistant : en « Tout compte », un triple élimine d'un coup à 3 vies)*) et **Touches** (Tout compte, Doubles seulement).
+- **Handicap** *(évolution du 30/12/2026, demande PO)* : de 1 à 5 vies par joueur, voir `2026-12-04-x01-design.md` § 4.3.
 - « Ordre aléatoire » marche comme aujourd'hui ; son tirage passe avant celui des numéros.
 
 ### 5.2 Tirage des numéros

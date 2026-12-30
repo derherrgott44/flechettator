@@ -31,6 +31,7 @@ const VARIANT_KEY = 'flechettator.variant';
 const GAME_KIND_KEY = 'flechettator.gameKind';
 const X01_KEY = 'flechettator.x01';
 const KILLER_KEY = 'flechettator.killer';
+const HANDICAPS_KEY = 'flechettator.handicaps';
 const TV_CODE_KEY = 'flechettator.tvCode';
 const TV_HOST_CODE_KEY = 'flechettator.tvHostCode';
 const TV_CELEBRATION_KEY = 'flechettator.tvCelebration';
@@ -42,6 +43,8 @@ export const MAX_PLAYERS = 6;
 export const MIN_KILLER_PLAYERS = 2;
 /** Plus grand numéro d'un joueur de Killer : le bull n'appartient à personne. */
 const MAX_KILLER_NUMBER = 20;
+/** Plus grand nombre de vies d'un joueur de Killer. */
+const MAX_KILLER_LIVES = 5;
 
 /** Jeu d'une partie : Cricket, X01 (301, 501, 701 ou départ libre) ou Killer. */
 export type GameKind = 'cricket' | 'x01' | 'killer';
@@ -57,6 +60,8 @@ export interface SavedCricket {
   log: Mark[];
   numbers: GameNumbers;
   variant: Variant;
+  /** Handicap : touches qui ferment un numéro, pour chaque joueur (2 à 5) ; absent si 3 pour tous. */
+  closes?: number[];
 }
 
 /** Partie X01 telle que stockée : noms des joueurs, réglages et journal de la partie. */
@@ -186,27 +191,40 @@ function isStart(value: unknown): value is number {
   return Number.isInteger(value) && (value as number) >= MIN_START && (value as number) <= MAX_START;
 }
 
+/** Handicaps d'une partie valides : une valeur par joueur, toutes acceptées par `isValue`. */
+function isHandicapList(value: unknown, playerCount: number, isValue: (item: unknown) => boolean): value is number[] {
+  return Array.isArray(value) && value.length === playerCount && value.every(isValue);
+}
+
 /**
- * Réglages d'une partie X01 relus du stockage, ou `null` s'ils sont invalides.
+ * Réglages d'une partie X01 à `playerCount` joueurs relus du stockage, ou `null` s'ils sont invalides.
  * Un champ `input` (mode de saisie, enregistré par les premières versions du
  * format v4) est ignoré : le mode de saisie n'est plus un réglage de partie.
  */
-function readX01Settings(value: unknown): X01Settings | null {
+function readX01Settings(value: unknown, playerCount: number): X01Settings | null {
   if (typeof value !== 'object' || value === null) return null;
-  const { start, doubleIn, doubleOut } = value as Record<string, unknown>;
+  const { start, doubleIn, doubleOut, starts } = value as Record<string, unknown>;
   if (!isStart(start) || typeof doubleIn !== 'boolean' || typeof doubleOut !== 'boolean') return null;
-  return { start, doubleIn, doubleOut };
+  if (starts === undefined) return { start, doubleIn, doubleOut };
+  return isHandicapList(starts, playerCount, isStart) ? { start, doubleIn, doubleOut, starts } : null;
 }
 
 function isKillerLives(value: unknown): value is KillerLives {
   return value === 3 || value === 5;
 }
 
-/** Réglages d'une partie de Killer relus de `value`, ou `null` s'ils sont invalides. */
-export function readKillerSettings(value: unknown): KillerSettings | null {
+/** Nombre de vies de départ d'un joueur valide, handicap compris : entier de 1 à 5. */
+function isStartLives(value: unknown): boolean {
+  return Number.isInteger(value) && (value as number) >= 1 && (value as number) <= MAX_KILLER_LIVES;
+}
+
+/** Réglages d'une partie de Killer à `playerCount` joueurs relus de `value`, ou `null` s'ils sont invalides. */
+export function readKillerSettings(value: unknown, playerCount: number): KillerSettings | null {
   if (typeof value !== 'object' || value === null) return null;
-  const { lives, doublesOnly } = value as Record<string, unknown>;
-  return isKillerLives(lives) && typeof doublesOnly === 'boolean' ? { lives, doublesOnly } : null;
+  const { lives, doublesOnly, startLives } = value as Record<string, unknown>;
+  if (!isKillerLives(lives) || typeof doublesOnly !== 'boolean') return null;
+  if (startLives === undefined) return { lives, doublesOnly };
+  return isHandicapList(startLives, playerCount, isStartLives) ? { lives, doublesOnly, startLives } : null;
 }
 
 /** Numéros d'une partie de Killer valides : un par joueur, différents, entiers de 1 à 20. */
@@ -217,6 +235,11 @@ export function isKillerNumbers(value: unknown, playerCount: number): value is n
     new Set(value).size === playerCount &&
     value.every((n) => Number.isInteger(n) && n >= 1 && n <= MAX_KILLER_NUMBER)
   );
+}
+
+/** Nombre de touches pour fermer un numéro valide, handicap compris : entier de 2 à 5. */
+function isClose(value: unknown): boolean {
+  return Number.isInteger(value) && (value as number) >= 2 && (value as number) <= 5;
 }
 
 /** Garde les entrées du journal qui sont des objets (`null`, nombres… écartés). */
@@ -246,6 +269,7 @@ export function saveGame(game: Omit<SavedCricket, 'v' | 'game' | 'variant'> & { 
     log: game.log,
     numbers: game.numbers,
     variant: game.variant ?? 'standard',
+    ...(game.closes && { closes: game.closes }),
   };
   writeItem(GAME_KEY, JSON.stringify(saved));
 }
@@ -253,15 +277,15 @@ export function saveGame(game: Omit<SavedCricket, 'v' | 'game' | 'variant'> & { 
 /**
  * Enregistre la partie X01 en cours en y ajoutant la version du schéma et le
  * jeu. Seuls les réglages de partie sont enregistrés (départ, entrée et sortie
- * double) : le mode de saisie n'en fait pas partie.
+ * double, handicaps) : le mode de saisie n'en fait pas partie.
  */
 export function saveX01Game(game: Omit<SavedX01, 'v' | 'game'>): void {
-  const { start, doubleIn, doubleOut } = game.settings;
+  const { start, doubleIn, doubleOut, starts } = game.settings;
   const saved: SavedX01 = {
     v: SCHEMA_VERSION,
     game: 'x01',
     players: game.players,
-    settings: { start, doubleIn, doubleOut },
+    settings: { start, doubleIn, doubleOut, ...(starts && { starts }) },
     log: game.log,
   };
   writeItem(GAME_KEY, JSON.stringify(saved));
@@ -295,11 +319,11 @@ export function parseSavedGame(value: unknown): SavedGame | null {
   if (v !== SCHEMA_VERSION || !isStringArray(players) || !Array.isArray(log)) return null;
   if (players.length < 1 || players.length > MAX_PLAYERS) return null;
   if (game === 'x01') {
-    const settings = readX01Settings(record.settings);
+    const settings = readX01Settings(record.settings, players.length);
     return settings && { v, game, players, settings, log: objectEntries<X01Entry>(log) };
   }
   if (game === 'killer') {
-    const settings = readKillerSettings(record.settings);
+    const settings = readKillerSettings(record.settings, players.length);
     const { numbers } = record;
     if (!settings || players.length < MIN_KILLER_PLAYERS || !isKillerNumbers(numbers, players.length)) return null;
     return { v, game, players, numbers, settings, log: objectEntries<KillerEntry>(log) };
@@ -308,7 +332,10 @@ export function parseSavedGame(value: unknown): SavedGame | null {
   const numbers = readGameNumbers(record.numbers);
   if (!numbers || !isVariant(record.variant)) return null;
   const variant: Variant = players.length === 1 ? 'standard' : record.variant;
-  return { v, game, players, log: objectEntries<Mark>(log), numbers, variant };
+  const saved: SavedCricket = { v, game, players, log: objectEntries<Mark>(log), numbers, variant };
+  const { closes } = record;
+  if (closes === undefined) return saved;
+  return isHandicapList(closes, players.length, isClose) ? { ...saved, closes } : null;
 }
 
 /**
@@ -342,11 +369,12 @@ function toCurrentFormat(record: Record<string, unknown>): Record<string, unknow
  * - version 4 (avant l'évolution Killer) → même partie, Cricket ou X01,
  *   renvoyée au format courant ;
  * - Cricket en version 2 à 5 dont les numéros sont invalides, ou en version 3
- *   à 5 dont la variante est inconnue → `none` (sauvegarde conservée) ;
+ *   à 5 dont la variante est inconnue, ou dont les handicaps sont invalides → `none` (sauvegarde conservée) ;
  * - partie à 1 joueur → toujours Standard, même si `cutthroat` est stocké
  *   (le Cut Throat n'a pas de sens sans adversaire) ;
  * - version 4 ou 5 en X01 dont les réglages sont invalides (départ qui n'est
- *   pas un entier de 2 à 9999, entrée ou sortie double non booléenne), ou d'un
+ *   pas un entier de 2 à 9999, entrée ou sortie double non booléenne,
+ *   handicaps qui ne donnent pas un départ valide à chaque joueur), ou d'un
  *   jeu inconnu → `none` (sauvegarde conservée) ; un mode de saisie
  *   (`settings.input`) encore présent est ignoré ;
  * - Killer à 1 joueur, dont les numéros ({@link isKillerNumbers}) ou les
@@ -534,6 +562,39 @@ export function loadKillerSettings(): KillerSettings {
 /** Mémorise les réglages du Killer de la préparation (à chaque changement). */
 export function saveKillerSettings(settings: KillerSettings): void {
   writeItem(KILLER_KEY, JSON.stringify(settings));
+}
+
+/** Handicaps d'un jeu : écart de chaque joueur avec le départ commun, par nom (`nameKey`). */
+export type Gaps = ReadonlyMap<string, number>;
+
+/** Handicaps mémorisés pour chaque jeu ; ils suivent les joueurs d'une partie à l'autre. */
+export interface Handicaps {
+  x01: Gaps;
+  cricket: Gaps;
+  killer: Gaps;
+}
+
+/** Handicaps mémorisés ; ce qui est absent ou n'est pas un entier non nul est ignoré. */
+export function loadHandicaps(): Handicaps {
+  const data = readJson(HANDICAPS_KEY);
+  const stored = typeof data === 'object' && data !== null ? (data as Record<string, unknown>) : {};
+  const read = (value: unknown): Gaps =>
+    new Map(
+      Object.entries(typeof value === 'object' && value !== null ? value : {}).filter(
+        ([, gap]) => Number.isInteger(gap) && gap !== 0,
+      ),
+    );
+  return { x01: read(stored.x01), cricket: read(stored.cricket), killer: read(stored.killer) };
+}
+
+/** Mémorise les handicaps (à chaque changement). */
+export function saveHandicaps({ x01, cricket, killer }: Handicaps): void {
+  const stored = {
+    x01: Object.fromEntries(x01),
+    cricket: Object.fromEntries(cricket),
+    killer: Object.fromEntries(killer),
+  };
+  writeItem(HANDICAPS_KEY, JSON.stringify(stored));
 }
 
 function loadString(key: string): string | null {

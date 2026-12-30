@@ -1,4 +1,5 @@
 import { computeState, isDeadTarget } from '../cricket/engine';
+import { USUAL_CLOSE, markPaths, type MarkShape } from '../cricket/marks';
 import { BULL, type GameState, type Mark } from '../cricket/types';
 import { fr } from '../i18n/fr';
 import { applyNoel, isNoelSeason } from '../noel';
@@ -57,8 +58,13 @@ const MIN_FONT_PX = 14;
 const USUAL_DIGITS = 3;
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-/** Traits d'une case de Cricket, dans l'ordre des marques : « / », « ✕ » puis « ⊗ » (40 × 40). */
-const MARK_PATHS = ['M11 29L29 11', 'M11 11L29 29', 'M3 20A17 17 0 1 1 37 20A17 17 0 1 1 3 20Z'];
+/** Marque d'une case de Cricket (40 × 40). */
+const MARK_SHAPE: MarkShape = {
+  strokes: ['M11 29L29 11', 'M11 11L29 29'],
+  ring: 'M3 20A17 17 0 1 1 37 20A17 17 0 1 1 3 20Z',
+  center: 20,
+  radius: 17,
+};
 
 function logo(): HTMLElement {
   const img = document.createElement('img');
@@ -77,17 +83,31 @@ function gameTitle(game: SavedGame): { title: string; tags: string[] } {
     const cutThroat = game.variant === 'cutthroat';
     return {
       title: fr.gameCricket,
-      tags: cutThroat ? [fr.variantCutThroat, fr.tvLowestWins] : [fr.variantStandard],
+      tags: [
+        ...(cutThroat ? [fr.variantCutThroat, fr.tvLowestWins] : [fr.variantStandard]),
+        ...(game.closes ? [fr.handicap] : []),
+      ],
     };
   }
   if (game.game === 'killer') {
-    const { lives, doublesOnly } = game.settings;
-    return { title: fr.gameKiller, tags: [fr.livesLeft(lives), ...(doublesOnly ? [fr.killerDoublesOnly] : [])] };
+    const { lives, doublesOnly, startLives } = game.settings;
+    return {
+      title: fr.gameKiller,
+      tags: [
+        fr.livesLeft(lives),
+        ...(doublesOnly ? [fr.killerDoublesOnly] : []),
+        ...(startLives ? [fr.handicap] : []),
+      ],
+    };
   }
-  const { start, doubleIn, doubleOut } = game.settings;
+  const { start, doubleIn, doubleOut, starts } = game.settings;
   return {
     title: String(start),
-    tags: [...(doubleIn ? [fr.doubleIn] : []), ...(doubleOut ? [fr.doubleOut] : [])],
+    tags: [
+      ...(doubleIn ? [fr.doubleIn] : []),
+      ...(doubleOut ? [fr.doubleOut] : []),
+      ...(starts ? [fr.handicap] : []),
+    ],
   };
 }
 
@@ -135,7 +155,7 @@ function x01State(game: SavedX01): X01State {
 }
 
 function cricketState(game: SavedCricket): GameState {
-  return computeState(game.players.length, game.log, game.numbers.targets, game.variant);
+  return computeState(game.players.length, game.log, game.numbers.targets, game.variant, game.closes);
 }
 
 function killerState(game: SavedKiller): KillerState {
@@ -176,11 +196,11 @@ function x01Body(game: SavedX01, state: X01State, noel: boolean, volleyOver = fa
 }
 
 /** Marques d'une case de Cricket, dessinées pour être nettes à toute taille. */
-function markSvg(marks: number): SVGSVGElement {
+function markSvg(marks: number, close: number): SVGSVGElement {
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', '0 0 40 40');
   svg.setAttribute('aria-hidden', 'true');
-  for (const d of MARK_PATHS.slice(0, marks)) {
+  for (const d of markPaths(MARK_SHAPE, marks, close)) {
     const path = document.createElementNS(SVG_NS, 'path');
     path.setAttribute('d', d);
     // Longueur ramenée à 1, pour que l'animation du tracé n'ait rien à mesurer.
@@ -213,12 +233,18 @@ function cricketBody(game: SavedCricket, state: GameState): HTMLElement {
   );
   const rows = game.players.map((name, player) => {
     const { marks, score } = state.players[player];
+    const close = state.closes[player];
     const row = playerRow(player);
     row.append(
-      element('div', 'tv-cell', element('div', 'tv-name', name)),
+      element(
+        'div',
+        close === USUAL_CLOSE ? 'tv-cell' : 'tv-cell with-info',
+        element('div', 'tv-name', name),
+        ...(close === USUAL_CLOSE ? [] : [element('div', 'tv-info', fr.touches(close))]),
+      ),
       ...targets.map((t) => {
-        const cell = column('tv-marks', t, markSvg(marks[t]));
-        cell.dataset.marks = String(Math.min(marks[t], MARK_PATHS.length));
+        const cell = column('tv-marks', t, markSvg(marks[t], close));
+        cell.dataset.marks = String(Math.min(marks[t], close));
         return cell;
       }),
       element('div', 'tv-cell', scoreElement(score)),

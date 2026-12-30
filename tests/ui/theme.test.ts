@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { classicNumbers } from '../../src/cricket/numbers';
 import { saveGame, saveKillerGame, saveX01Game } from '../../src/storage';
 import { openDialog } from '../../src/ui/dialog';
+import { openHandicap } from '../../src/ui/handicap';
 import { showReveal } from '../../src/ui/draw';
 import { navigate } from '../../src/ui/router';
 import { showVolleyMessage } from '../../src/ui/volley-message';
@@ -44,6 +45,11 @@ const SURFACES: [name: string, show: () => void, decor: string][] = [
       navigate('setup');
       document.querySelector<HTMLElement>('#rules')!.click();
     },
+    '.dialog-panel > .noel-panel .noel-edge',
+  ],
+  [
+    'handicap',
+    () => openHandicap('x01', 501, ['Tom', 'Léa'], new Map(), () => {}),
     '.dialog-panel > .noel-panel .noel-edge',
   ],
   ['annonce d’un tirage', () => void showReveal(app(), 'Titre', document.createElement('ol'), 1000), '.order-reveal > .noel-decor'],

@@ -325,6 +325,78 @@ input {
   gap: 12px;
 }
 
+/* Handicap : bouton de la préparation, avec les écarts en résumé. */
+.handicap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 8px;
+  text-align: left;
+}
+
+.handicap small {
+  display: block;
+  color: #ffd23f;
+}
+
+/* Fenêtre du handicap : une ligne par joueur, −, valeur de départ, +. */
+.handicap-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.handicap-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 48px 64px 48px;
+  align-items: center;
+  gap: 6px;
+}
+
+.handicap-list .button {
+  padding: 0;
+  font-size: 1.5rem;
+}
+
+.handicap-name {
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.handicap-list output {
+  font-size: 1.4rem;
+  font-weight: bold;
+  line-height: 1.05;
+  text-align: center;
+}
+
+.handicap-list small {
+  --color: #ff6b6b;
+  display: flex;
+  justify-content: center;
+  gap: 1px;
+  height: 16px;
+  color: #ffd23f;
+  font-size: 0.8rem;
+  font-weight: normal;
+  line-height: 16px;
+}
+
+/* Sans écart, la valeur reste centrée entre − et +, qui fixent la hauteur de la ligne. */
+.handicap-list small:empty {
+  display: none;
+}
+
+.handicap-list .killer-heart {
+  flex: 0 1 14px;
+}
+
 .checkbox input {
   width: 24px;
   height: 24px;
@@ -720,6 +792,14 @@ input {
   overflow: hidden;
   font-size: 20px;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Handicap : touches pour fermer, sous le nom. */
+.player-head-close {
+  display: block;
+  font-size: 0.75rem;
+  opacity: 0.7;
   white-space: nowrap;
 }
 

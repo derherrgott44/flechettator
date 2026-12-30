@@ -4,7 +4,7 @@
  */
 export type Target = number;
 
-/** Valeur du Bull, qui est aussi le nombre de points de chaque marque au-delà de la 3ᵉ. */
+/** Valeur du Bull, qui est aussi le nombre de points de chaque marque sur un numéro déjà fermé. */
 export const BULL: Target = 25;
 
 /**
@@ -36,5 +36,7 @@ export interface GameState {
   /** Variante jouée, qui fixe les règles de points et de victoire. */
   variant: Variant;
   players: PlayerState[];
+  /** Touches qui ferment un numéro, pour chaque joueur : 3, ou de 2 à 5 avec un handicap. */
+  closes: number[];
   winner: number | null;
 }

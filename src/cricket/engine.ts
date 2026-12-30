@@ -1,3 +1,4 @@
+import { USUAL_CLOSE, isClosed } from './marks';
 import { applyExtraMark, leads } from './scoring';
 import type { GameState, Mark, PlayerState, Target, Variant } from './types';
 
@@ -17,13 +18,12 @@ function emptyPlayer(targets: readonly Target[]): PlayerState {
  */
 export function isMarkAllowed(state: GameState, player: number, target: Target): boolean {
   if (state.winner !== null) return false;
-  if (state.players[player].marks[target] < 3) return true;
-  return state.players.some((p, i) => i !== player && p.marks[target] < 3);
+  return !isClosed(state, player, target) || !isDeadTarget(state, target);
 }
 
-/** Un numéro est mort quand tous les joueurs l'ont fermé (≥ 3 marques). */
+/** Un numéro est mort quand tous les joueurs l'ont fermé. */
 export function isDeadTarget(state: GameState, target: Target): boolean {
-  return state.players.every((p) => p.marks[target] >= 3);
+  return state.players.every((_, player) => isClosed(state, player, target));
 }
 
 /**
@@ -31,8 +31,7 @@ export function isDeadTarget(state: GameState, target: Target): boolean {
  * variante (voir {@link leads}).
  */
 function hasWon(state: GameState, player: number): boolean {
-  const me = state.players[player];
-  return state.targets.every((t) => me.marks[t] >= 3) && leads(state, player);
+  return state.targets.every((t) => isClosed(state, player, t)) && leads(state, player);
 }
 
 /**
@@ -41,8 +40,11 @@ function hasWon(state: GameState, player: number): boolean {
  *
  * Sont ignorées les entrées dont l'index de joueur est invalide ou dont la
  * case n'est pas une case de la partie (le journal vient du stockage local) et celles non autorisées au moment du
- * rejeu (case inerte, partie terminée). Une marque au-delà de la 3ᵉ rapporte
+ * rejeu (case inerte, partie terminée). Une marque sur un numéro déjà fermé rapporte
  * des points selon `variant` (voir `applyExtraMark`, Standard par défaut).
+ *
+ * `closes` : touches qui ferment un numéro, pour chaque joueur (handicap) ; 3 pour
+ * tous si absent.
  *
  * Après chaque marque, la victoire est vérifiée pour chaque joueur, dans l'ordre
  * du tour en partant de celui qui vient de marquer : le premier à remplir la
@@ -56,11 +58,13 @@ export function computeState(
   log: readonly Mark[],
   targets: readonly Target[],
   variant: Variant = 'standard',
+  closes?: readonly number[],
 ): GameState {
   const state: GameState = {
     targets: [...targets],
     variant,
     players: Array.from({ length: playerCount }, () => emptyPlayer(targets)),
+    closes: Array.from({ length: playerCount }, (_, player) => closes?.[player] ?? USUAL_CLOSE),
     winner: null,
   };
   for (const { player, target } of log) {
@@ -68,7 +72,7 @@ export function computeState(
     if (!targets.includes(target)) continue;
     if (!isMarkAllowed(state, player, target)) continue;
     const me = state.players[player];
-    if (me.marks[target] >= 3) applyExtraMark(state, player, target);
+    if (isClosed(state, player, target)) applyExtraMark(state, player, target);
     me.marks[target] += 1;
     for (let k = 0; k < playerCount; k++) {
       const candidate = (player + k) % playerCount;

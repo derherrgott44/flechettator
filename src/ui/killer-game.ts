@@ -1,5 +1,5 @@
 import { fr } from '../i18n/fr';
-import { computeKiller, isKillerHit } from '../killer/engine';
+import { computeKiller, isKillerHit, startLivesOf } from '../killer/engine';
 import type { KillerEntry, KillerSettings, KillerState } from '../killer/types';
 import { isNoelOn } from '../noel';
 import { keepScreenOn, vibrate } from '../platform';
@@ -153,7 +153,7 @@ export function render(root: HTMLElement): void {
     const lives = document.createElement('span');
     lives.className = 'killer-lives-left';
     lives.setAttribute('role', 'img');
-    const hearts = Array.from({ length: settings.lives }, heart);
+    const hearts = Array.from({ length: startLivesOf(settings, player) }, heart);
     lives.append(...hearts);
     info.append(label, lives);
     const keys = document.createElement('span');
